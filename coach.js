@@ -2,7 +2,7 @@
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
 import { SPORTS, addOwn, calories, cleanAnswers } from './plan.js';
 import { cleanLook } from './sprites.js';
-import { cleanFood } from './meals.js';
+import { cleanFood, cleanMate } from './meals.js';
 
 /* ---------- dates (local calendar days as YYYY-MM-DD) ---------- */
 export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -136,7 +136,13 @@ export function setsDone(state, s, base) {
 }
 export const exercisesDone = (state, s) => sessionEx(s).filter(b => setsDone(state, s, b) >= setCount(b, s.light)).length;
 // Counts by workout, not by day, so doing Saturday's session on Friday still counts.
+export const noLifts = () => !Object.keys(PROGRAM).length;
 export function weekProgress(state, date) {
+  if (noLifts()) { // no workouts: the week is done when each activity has been done as often as planned
+    const m = monday(date), days = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => !state.planFrom || d >= state.planFrom); let done = 0, total = 0;
+    for (const id of state.sports) { const plan = days.filter(d => state.sportDays?.[id]?.includes(parse(d).getDay())).length; total += plan; done += Math.min(plan, days.filter(d => didActivity(state, id, d)).length); }
+    return { done, total, full: total > 0 && done >= total };
+  }
   const m = monday(date), left = everySession(state).filter(s => monday(s.date) === m && !(state.planFrom && s.date < state.planFrom)).map(s => ({ w: s.workout, n: exercisesDone(state, s) })).sort((a, b) => b.n - a.n);
   let done = 0, total = 0;
   for (let i = 0; i < 7; i++) {
@@ -147,14 +153,14 @@ export function weekProgress(state, date) {
   return { done: Math.min(done, total), total, full: total > 0 && done >= total };
 }
 export function progress(state) {
-  const all = everySession(state), weeks = new Set(all.map(s => monday(s.date)));
+  const all = everySession(state);
   // Weeks finished under an earlier plan are banked, so changing plan never costs a level.
-  const bank = state.banked || [], full = new Set([...bank, ...[...weeks].filter(w => weekProgress(state, w).full)]).size;
+  const full = fullWeeks(state).length;
   const sets = all.reduce((n, s) => n + sessionEx(s).reduce((k, b) => k + setsDone(state, s, b), 0), 0);
   return { level: 1 + full, xp: sets * XP.set + Object.values(state.act || {}).reduce((n, d) => n + Object.keys(d).length, 0) * XP.activity + full * XP.week };
 }
 
-export const fullWeeks = state => [...new Set([...(state.banked || []), ...everySession(state).map(s => monday(s.date)).filter(w => weekProgress(state, w).full)])];
+export const fullWeeks = state => [...new Set([...(state.banked || []), ...[...new Set([...everySession(state).map(s => s.date), ...(noLifts() ? Object.values(state.act || {}).flatMap(Object.keys) : [])].map(monday))].filter(w => weekProgress(state, w).full)])];
 
 /* ---------- lighter week and lift trends ---------- */
 export const est1RM = (sets, add = 0) => Math.max(...sets.map(s => (s.w + add) * (1 + s.r / 30)));
@@ -195,7 +201,7 @@ export function weightAdvice(state, today) {
   const start = p.deficitStart ? monday(p.deficitStart) : '';
   const inDef = full.filter(w => w.week >= start);
   const a = inDef[inDef.length - 3], b = inDef[inDef.length - 1];
-  if (!a || daysBetween(b.week, today) > 14 || daysBetween(a.week, b.week) > 28) return { tone: 'info', text: 'Needs three full weeks of weigh-ins before it can judge your rate of loss.' };
+  if (!a || daysBetween(b.week, today) > 14 || daysBetween(a.week, b.week) > 28) return { tone: 'info', text: 'Needs three full weeks of weigh-ins before it can judge your trend.' };
   const rate = (a.avg - b.avg) / (daysBetween(a.week, b.week) / 7);
   const r = `${Math.abs(rate).toFixed(2)} kg a week`;
   if (me && !food.cut) {
@@ -245,13 +251,14 @@ export function toMarkdown(state, today) {
   if (state.mdHead) L.push(state.mdHead.trim().replace('Wed rest or Pilates', 'Wed rest'), '');
   else {
     L.push('# +EXP training plan', '', '## Program', '');
+    if (noLifts()) L.push('No workouts. Activities and meals only.', '');
     for (const w of Object.values(PROGRAM)) { L.push(`### ${w.name}`); w.ex.forEach((e, i) => L.push(`${i + 1}. ${e.name} ${e.sets}x${e.lo}-${e.hi}${e.each ? ' each side' : ''}`)); L.push(''); }
   }
   const pl = state.plan || {}, kg = latestWeight(state), me = [kg && `- Weight: ${kg} kg`, pl.heightCm && `- Height: ${pl.heightCm} cm`, pl.goalHigh && `- Goal: ${pl.goalLow}-${pl.goalHigh} kg`, pl.deficitStart && `- Deficit starts: ${longDate(pl.deficitStart)}`].filter(Boolean);
   if (me.length) L.push('## Current details', '', ...me, '');
   const moved = Object.keys(state.overrides || {}).filter(d => d >= today).sort();
   if (moved.length) L.push('## Schedule changes', '', ...moved.map(d => `- ${longDate(d)}: ${PROGRAM[state.overrides[d]]?.name || 'Rest'}`), '');
-  L.push('## Next targets', '');
+  if (!noLifts()) L.push('## Next targets', '');
   for (const w of Object.values(PROGRAM)) {
     L.push(`### ${w.name}`, '', '| Exercise | Target |', '|---|---|');
     for (const b of w.ex) for (const id of [null, ...(b.swaps || []).map(s => s.id)]) {
@@ -285,7 +292,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a +EXP backup file.');
@@ -307,10 +314,10 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.planFrom = isDate(raw.planFrom) ? raw.planFrom : null;
   s.banked = Array.isArray(raw.banked) ? raw.banked.filter(isDate) : [];
   const me = raw.me ? cleanAnswers(raw.me) : null;
-  s.me = me && me.sex && me.age && me.cm && me.kg && me.goal && me.level && me.place && me.days.length > 1 ? me : null;
+  s.me = me && me.sex && me.age && me.cm && me.kg && me.goal && (me.mode === 'moves' || (me.level && me.place && me.days.length > 1)) ? me : null;
   s.onboarded = raw.onboarded === true;
   s.look = cleanLook(raw.look);
-  s.food = cleanFood(raw.food);
+  s.food = cleanFood(raw.food); s.mate = cleanMate(raw.mate);
   s.name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 12) : '';
   s.lightWeeks = obj(raw.lightWeeks);
   const p = obj(raw.plan); s.plan = {};

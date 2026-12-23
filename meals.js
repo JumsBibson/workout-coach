@@ -1,8 +1,8 @@
 // Weekly meal plan. Reads the training calendar, sets each day's calories, picks meals that suit it,
 // then sizes the portions. All weights are raw or dry unless the name says otherwise.
 import { PROGRAM, WEEK } from './program.js';
-import { planFor, monday, addDays, activitiesOn } from './coach.js';
-import { SPORTS } from './plan.js';
+import { parse, planFor, monday, addDays, activitiesOn } from './coach.js';
+import { SPORTS, cleanText } from './plan.js';
 
 // name, kcal and protein per 100 g, aisle, contains, [unit name, grams each]
 const I = (name, kcal, prot, aisle, has = '', unit) => ({ name, kcal, prot, aisle, has: has.split(' ').filter(Boolean), unit });
@@ -107,13 +107,32 @@ export function dayKind(state, date) {
   const w = state.sessions.find(s => s.done && s.date === date)?.workout || planFor(state, date), acts = activitiesOn(state, date);
   return (w !== 'rest' && liftKind(w)) || (acts.some(a => SPORTS[a].hard) ? 'sport' : acts.length ? 'easy' : 'rest');
 }
-// Different weeks have different numbers of training days, so scale to keep the weekly average on target.
-function balance(state) {
-  if (!state.program) return 1;
-  let sum = 0;
-  for (let i = 0; i < 7; i++) { const a = state.sports.filter(s => state.sportDays[s]?.includes(i)); sum += KIND[(WEEK[i] !== 'rest' && liftKind(WEEK[i])) || (a.some(s => SPORTS[s].hard) ? 'sport' : a.length ? 'easy' : 'rest')].mult; }
-  return sum / 7;
+// What each weekday usually is, Sunday first. Different weeks have different numbers of training days, so targets are scaled to keep the average right.
+export const weekKinds = state => WEEK.map((w, i) => { const a = state.sports.filter(s => state.sportDays[s]?.includes(i)); return (w !== 'rest' && liftKind(w)) || (a.some(s => SPORTS[s].hard) ? 'sport' : a.length ? 'easy' : 'rest'); });
+const average = kinds => kinds.reduce((n, k) => n + KIND[k].mult, 0) / 7;
+const balance = state => state.program ? average(weekKinds(state)) : 1;
+
+/* ---------- cooking for two ---------- */
+// The partner is stored as { name, kcal, protein, diet, avoid, week: kinds by weekday, slots: meals eaten together }.
+export function cleanMate(o) {
+  const num = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
+  if (!o || typeof o !== 'object' || !num(o.kcal, 1200, 6000) || !num(o.protein, 40, 400) || !Array.isArray(o.week) || o.week.length !== 7 || !o.week.every(k => Object.hasOwn(KIND, k))) return null;
+  const { diet, avoid } = cleanFood(o), slots = Object.keys(SLOTS).filter(s => !Array.isArray(o.slots) || o.slots.includes(s));
+  return { name: cleanText(o.name, 12) || 'Partner', kcal: Math.round(o.kcal), protein: Math.round(o.protein), diet, avoid, week: [...o.week], slots: slots.length ? slots : ['dinner'] };
 }
+// Everything the other phone needs, and nothing else. It goes after the # so it is never sent to the web server.
+export function mateLink(state, base) {
+  const b = baseTargets(state), data = [state.name, b.kcal, b.protein, state.food.diet, state.food.avoid, weekKinds(state), state.mate?.slots || Object.keys(SLOTS)];
+  return `${base}#mate=${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
+}
+export function readMate(text) {
+  const m = /#mate=([\w-]+)/.exec(String(text ?? '')); if (!m || m[1].length > 2000) return null;
+  try { const [name, kcal, protein, diet, avoid, week, slots] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); return cleanMate({ name, kcal, protein, diet, avoid, week, slots }); } catch { return null; }
+}
+const STRICT = ['any', 'fish', 'veggie', 'vegan'], FIT = 'lmh';
+const together = (a, b) => ({ diet: STRICT[Math.max(STRICT.indexOf(a.diet), STRICT.indexOf(b.diet))], avoid: [...new Set([...a.avoid, ...b.avoid])] });
+export const mateTarget = (mate, date) => { const k = KIND[mate.week[parse(date).getDay()]]; return { title: k.title || 'Activity day', kcal: Math.round(mate.kcal * k.mult / average(mate.week) / 10) * 10, protein: mate.protein }; };
+
 export function dayTarget(state, date) {
   const b = baseTargets(state), kind = dayKind(state, date), k = KIND[kind], early = !!state.plan.deficitStart && date < state.plan.deficitStart;
   const acts = activitiesOn(state, date), hard = acts.find(a => SPORTS[a].hard), name = SPORTS[hard || acts[0]]?.name, extra = hard && kind !== 'sport' ? .04 : 0;
@@ -121,14 +140,17 @@ export function dayTarget(state, date) {
 }
 
 function pick(state, date) { // a week's choices: suit the day, then least used, rotating week to week
-  const pool = allowed(state.food), start = monday(date), wk = Math.round(Date.parse(start) / 6048e5), used = {}, out = {};
+  const mate = state.mate, both = mate && together(state.food, mate), own = weekKinds(state);
+  // Shared meals use only what both phones know (usual week, both diets), so each partner's app lands on the same menu.
+  const pools = [allowed(state.food), both && allowed(both)], start = monday(date), wk = Math.round(Date.parse(start) / 6048e5), used = {}, out = {};
   for (let i = 0; i < 7; i++) {
-    const d = addDays(start, i), fit = dayTarget(state, d).fit; out[d] = {};
+    const d = addDays(start, i), mine = dayTarget(state, d).fit, day = parse(d).getDay(); out[d] = {};
+    const joint = mate && FIT[Math.ceil((FIT.indexOf(KIND[own[day]].fit) + FIT.indexOf(KIND[mate.week[day]].fit)) / 2)];
     for (const slot of Object.keys(SLOTS)) {
-      const list = pool.filter(m => m.slot === slot);
+      const share = !!mate?.slots.includes(slot), fit = share ? joint : mine, diet = share ? both.diet : state.food.diet, list = pools[+share].filter(m => m.slot === slot);
       // Plant swaps stay available, but don't put pea powder on the list of someone who can use whey, or tofu on every meat eater's.
       const uses = (m, k) => m.items.some(x => x[0] === k), whey = list.some(m => uses(m, 'whey'));
-      const niche = m => (uses(m, 'pea') && whey ? 20 : 0) + (state.food.diet === 'any' && uses(m, 'tofu') ? 5 : 0);
+      const niche = m => (uses(m, 'pea') && whey ? 20 : 0) + (diet === 'any' && uses(m, 'tofu') ? 5 : 0);
       const score = (m, j) => niche(m) + (used[m.id] || 0) * 3 + (m.fit === fit ? 0 : m.fit === 'm' || fit === 'm' ? 2 : 4) + ((j + wk) % list.length) / 100;
       const ranked = list.map((m, j) => [score(m, j), m]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
       used[ranked[0].id] = (used[ranked[0].id] || 0) + 1;
@@ -139,7 +161,12 @@ function pick(state, date) { // a week's choices: suit the day, then least used,
 }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function dayPlan(state, date) {
-  const target = dayTarget(state, date), chosen = pick(state, date);
+  const chosen = pick(state, date), plan = portions(chosen, dayTarget(state, date));
+  if (state.mate) { const p = portions(chosen, mateTarget(state.mate, date)); plan.mate = { target: p.target, meals: p.meals.filter(m => state.mate.slots.includes(m.slot)) }; }
+  return plan;
+}
+function portions(menu, target) {
+  const chosen = { ...menu };
   // Small and large appetites: resize the veg, oil and extras too, not just the protein and carbs.
   const size = target.kcal < 1900 ? target.kcal / 1900 : target.kcal > 2700 ? target.kcal / 2300 : 1;
   for (const k of Object.keys(chosen)) if (size !== 1) chosen[k] = { ...chosen[k], items: chosen[k].items.map(([f, g, r]) => [f, g * size, r]) };
@@ -170,6 +197,7 @@ export function dayPlan(state, date) {
   });
   return { target, meals, kcal: meals.reduce((n, m) => n + m.kcal, 0), prot: meals.reduce((n, m) => n + m.prot, 0) };
 }
+export const serve = (k, g) => FOOD[k].unit ? `${Math.round(g / FOOD[k].unit[1])}` : `${g} g`;
 export function amount(k, g) {
   const F = FOOD[k];
   if (!F.unit) return `${g >= 1000 ? `${+(g / 1000).toFixed(2)} kg` : `${g} g`} ${F.name}`;
@@ -178,7 +206,7 @@ export function amount(k, g) {
 }
 export function shopping(state, from) { // from the given day to the end of its week
   const need = {}, aisles = {};
-  for (let d = from; monday(d) === monday(from); d = addDays(d, 1)) for (const m of dayPlan(state, d).meals) for (const x of m.items) need[x.k] = (need[x.k] || 0) + x.g;
+  for (let d = from; monday(d) === monday(from); d = addDays(d, 1)) { const p = dayPlan(state, d); for (const m of [...p.meals, ...(p.mate?.meals || [])]) for (const x of m.items) need[x.k] = (need[x.k] || 0) + x.g; }
   for (const [k, g] of Object.entries(need)) (aisles[FOOD[k].aisle] ||= []).push({ k, text: amount(k, FOOD[k].unit ? g : g < 100 ? g : Math.ceil(g / 10) * 10) });
   return ['Fruit and veg', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Frozen', 'Cupboard'].filter(a => aisles[a]).map(a => [a, aisles[a]]);
 }

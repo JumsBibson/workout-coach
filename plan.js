@@ -4,6 +4,7 @@ import { matchActivity, matchInjury } from './match.js';
 
 export const GOALS = { lose: 'Lose fat', build: 'Build muscle', strong: 'Get stronger', fit: 'Keep fit' };
 export const LEVELS = { fresh: 'New to it', some: '6 months to 2 years', exp: 'More than 2 years' };
+export const MODES = { full: 'Full workout plan', moves: 'Just my activities and meals' };
 export const PLACES = { gym: 'Full gym', home: 'Some equipment', none: 'No equipment' };
 export const KIT = { dumbbells: 'Dumbbells', bench: 'Bench', barbell: 'Barbell and plates', rack: 'Squat rack', pullbar: 'Pull-up bar', bands: 'Resistance bands', machines: 'Cables and machines' };
 export const SORE = { k: 'Knees', b: 'Lower back', s: 'Shoulders', n: 'Neck', e: 'Elbows', w: 'Wrists or hands', h: 'Hips or hamstrings', a: 'Ankles or feet', c: 'Stomach or ribs' };
@@ -98,7 +99,8 @@ function layout(a) { // put workouts on the chosen days, keeping leg work off th
 export function calories(a) {
   const bmr = 10 * a.kg + 6.25 * a.cm - 5 * a.age + { m: 5, f: -161, x: -78 }[a.sex], bmi = a.kg / (a.cm / 100) ** 2;
   const hard = new Set(a.sports.filter(s => SPORTS[s].hard).flatMap(s => a.sportDays[s] || [])).size;
-  const keep = bmr * Math.min(1.8, 1.4 + .035 * a.days.length + .03 * hard);
+  const light = new Set(a.sports.flatMap(s => a.sportDays[s] || [])).size - hard;
+  const keep = bmr * Math.min(1.8, 1.4 + .035 * a.days.length + .03 * hard + .015 * light);
   const cut = a.goal === 'lose' && a.age >= 18 && bmi >= 18.5;
   const kcal = cut ? Math.max(keep * .82, bmr, { m: 1500, f: 1300, x: 1400 }[a.sex]) : keep * (a.age < 18 ? 1 : { build: 1.08, strong: 1.03 }[a.goal] || 1);
   const ref = Math.min(a.kg, 27 * (a.cm / 100) ** 2); // very high weights don't need more protein in proportion
@@ -106,6 +108,7 @@ export function calories(a) {
 }
 
 export function buildPlan(a) {
+  if (a.mode === 'moves') return { ex: {}, week: Array(7).fill('rest') };
   const week = layout(a), ex = {};
   for (const w of splitFor(a)) ex[w] ||= exercises(w, a);
   return { ex, week };
@@ -113,6 +116,8 @@ export function buildPlan(a) {
 export const listOf = areas => areas.map(s => SORE[s].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
 export function reasons(a) {
   const r = [], c = calories(a), n = a.days.length;
+  const food = a.goal === 'lose' && !c.cut ? 'Food is set to keep your weight steady rather than lose, which is the safer choice for your age or weight.' : `About ${c.kcal} calories and ${c.protein} g protein a day.`;
+  if (a.mode === 'moves') return ['No workouts to follow. Just tick off what you do.', 'Do everything you planned for the week to level up.', 'Meals follow your week, with more food on harder days.', food];
   r.push(n <= 3 ? `${n} days a week, so every session trains your whole body.` : n === 4 ? '4 days a week, split into upper and lower body.' : `${n} days a week, split so each muscle rests before it works again.`);
   r.push({ gym: 'Uses the full gym.', home: 'Only uses the equipment you have.', none: 'No equipment needed. You progress by adding reps.' }[a.place]);
   if (a.level === 'fresh') r.push('Starts with simpler lifts and fewer sets while you learn the movements.');
@@ -122,7 +127,7 @@ export function reasons(a) {
   if (Object.values(buildPlan(a).ex).some(l => l.length < 4)) r.push('That leaves only a few lifts. A physio can suggest more that are safe for you.');
   if (risky.length) r.push(`You mentioned ${risky.join(', ')}. Check with a doctor or physio before you start.`);
   if (a.sports.some(s => SPORTS[s].legs && a.sportDays[s]?.length)) r.push('Leg work is kept away from your sport days where your week allows it.');
-  r.push(a.goal === 'lose' && !c.cut ? 'Food is set to keep your weight steady rather than lose, which is the safer choice for your age or weight.' : `About ${c.kcal} calories and ${c.protein} g protein a day.`);
+  r.push(food);
   return r;
 }
 
@@ -131,6 +136,6 @@ const dayList = v => Array.isArray(v) ? [...new Set(v)].filter(d => Number.isInt
 export function cleanAnswers(o = {}) {
   const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b ? v : null, sports = many(o?.sports, SPORTS);
   return { sex: ['m', 'f', 'x'].includes(o?.sex) ? o.sex : null, age: num(o?.age, 13, 100), cm: num(o?.cm, 120, 230), kg: num(o?.kg, 30, 300), target: num(o?.target, 30, 300),
-    goal: pick(o?.goal, GOALS, null), level: pick(o?.level, LEVELS, null), place: pick(o?.place, PLACES, null), kit: many(o?.kit, KIT), sore: many(o?.sore, SORE), hurt: Array.isArray(o?.hurt) ? [...new Set(o.hurt.map(h => cleanText(h, 40)).filter(Boolean))].slice(0, 8) : [],
-    days: dayList(o?.days), mins: [30, 45, 60].includes(o?.mins) ? o.mins : 60, sports, sportDays: Object.fromEntries(sports.map(s => [s, dayList(o?.sportDays?.[s])])) };
+    goal: pick(o?.goal, GOALS, null), mode: pick(o?.mode, MODES, 'full'), level: pick(o?.level, LEVELS, null), place: pick(o?.place, PLACES, null), kit: many(o?.kit, KIT), sore: many(o?.sore, SORE), hurt: Array.isArray(o?.hurt) ? [...new Set(o.hurt.map(h => cleanText(h, 40)).filter(Boolean))].slice(0, 8) : [],
+    days: o?.mode === 'moves' ? [] : dayList(o?.days), mins: [30, 45, 60].includes(o?.mins) ? o.mins : 60, sports, sportDays: Object.fromEntries(sports.map(s => [s, dayList(o?.sportDays?.[s])])) };
 }

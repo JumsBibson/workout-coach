@@ -1,6 +1,6 @@
 // First-run screens: welcome, questions and plan summary. Returns HTML; app.js handles the taps.
 import { PROGRAM, NAMES, LIB } from './program.js';
-import { GOALS, LEVELS, PLACES, KIT, SORE, SPORTS, DAYS, buildPlan, reasons, maxDays, calories, cleanAnswers, poseOf, listOf } from './plan.js';
+import { GOALS, MODES, LEVELS, PLACES, KIT, SORE, SPORTS, DAYS, buildPlan, reasons, maxDays, calories, cleanAnswers, poseOf, listOf } from './plan.js';
 import { matchActivity, matchInjury } from './match.js';
 import { sprite } from './sprites.js';
 import { DIETS, AVOID } from './meals.js';
@@ -13,7 +13,7 @@ const dayRow = (k, list) => `<div class="days">${[1, 2, 3, 4, 5, 6, 0].map(i => 
 const field = (d, k, label, ph = '') => `<label>${label}<input data-q="${k}" inputmode="decimal" autocomplete="off" value="${esc(d[k])}" placeholder="${ph}"></label>`;
 const num = v => { const n = Number(String(v ?? '').trim().replace(',', '.')); return String(v ?? '').trim() === '' || !isFinite(n) ? null : n; };
 export const answers = d => cleanAnswers({ ...d, age: num(d.age), cm: num(d.cm), kg: num(d.kg), target: num(d.target) });
-export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, age: '', cm: '', kg: '', target: '', goal: null, level: null, place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], ...from });
+export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, age: '', cm: '', kg: '', target: '', goal: null, mode: null, level: null, place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], ...from });
 
 // "Other": type anything, see straight away what the app makes of it.
 export function preview(kind, text, char) {
@@ -36,15 +36,17 @@ const STEPS = [
     check: d => !between(num(d.age), 13, 100) ? 'Enter your age. You need to be 13 or over.' : !between(num(d.cm), 120, 230) ? 'Enter your height in cm, 120 to 230.' : !between(num(d.kg), 30, 300) && 'Enter your weight in kg, 30 to 300.' },
   { title: "What's your main goal?", body: d => `${one(d, 'goal', GOALS)}${d.goal === 'lose' ? field(d, 'target', 'Target weight (kg), if you have one') : ''}`,
     check: d => { if (!d.goal) return 'Pick a goal.'; const t = num(d.target), min = 18.5 * (num(d.cm) / 100) ** 2; if (d.goal === 'lose' && String(d.target).trim()) { if (t === null) return 'Use a number for your target weight.'; if (t >= num(d.kg)) return 'Your target should be below your weight now.'; if (t < min) return `That is below a healthy weight for your height. Try ${Math.ceil(min)} kg or more.`; } return false; } },
-  { title: 'How long have you been lifting?', body: d => one(d, 'level', LEVELS), check: d => !d.level && 'Pick your experience.' },
-  { title: 'Where do you train?', body: d => `${one(d, 'place', PLACES)}${d.place === 'home' ? `<p class="dim">What do you have?</p>${many(d, 'kit', KIT)}` : ''}`,
+  { title: 'What do you want from +EXP?', body: d => `${one(d, 'mode', MODES)}<p class="dim">${d.mode === 'moves' ? 'Pick things like Pilates or a sport, tick them off, and get meals to match. No gym questions.' : d.mode ? 'Workouts with sets, reps and weights, plus meals and any activities you do.' : 'You can change this later under More.'}</p>`,
+    check: d => !d.mode && 'Pick one.' },
+  { lift: true, title: 'How long have you been lifting?', body: d => one(d, 'level', LEVELS), check: d => !d.level && 'Pick your experience.' },
+  { lift: true, title: 'Where do you train?', body: d => `${one(d, 'place', PLACES)}${d.place === 'home' ? `<p class="dim">What do you have?</p>${many(d, 'kit', KIT)}` : ''}`,
     check: d => !d.place ? 'Pick where you train.' : d.place === 'home' && !d.kit.length && 'Tick what you have, or choose No equipment.' },
-  { title: 'Which days can you train?', body: d => `${dayRow('days', d.days)}<p class="dim">${d.days.length ? `${d.days.length} day${d.days.length > 1 ? 's' : ''} a week. ` : ''}${d.level === 'fresh' ? 'Pick 2 to 4. Three is a great start.' : 'Pick 2 to 6. Three or four suits most people.'}</p>
+  { lift: true, title: 'Which days can you train?', body: d => `${dayRow('days', d.days)}<p class="dim">${d.days.length ? `${d.days.length} day${d.days.length > 1 ? 's' : ''} a week. ` : ''}${d.level === 'fresh' ? 'Pick 2 to 4. Three is a great start.' : 'Pick 2 to 6. Three or four suits most people.'}</p>
       <p class="dim">How long is a session?</p><div class="chips three-up">${[30, 45, 60].map(m => chip('mins', m, `${m} min`, d.mins === m)).join('')}</div>`,
     check: d => d.days.length < 2 ? 'Pick at least 2 days.' : d.days.length > maxDays(d) && `Pick ${maxDays(d)} days at most.` },
-  { title: 'Anything sore or injured?', body: (d, h) => `<div class="chips two-up">${Object.entries(SORE).map(([v, l]) => chip('sore', v, l, d.sore.includes(v))).join('')}${d.hurt.map(x => chip('hurt', esc(x), esc(x), true)).join('')}${otherChip('hurt', h.other)}</div>${otherBox('hurt', h.other, h.char)}<p class="dim">Leave blank if you're fine. The plan will avoid the lifts that load these most.</p><p class="dim small">This is general fitness guidance, not medical advice. If you have an injury, a health condition or are pregnant, check with a doctor or physio first, and stop if something hurts.</p>` },
-  { title: 'Do you do anything else?', body: (d, h) => `<div class="chips two-up">${Object.entries(SPORTS).filter(([k, s]) => !s.own || d.own.includes(s.name) || d.sports.includes(k)).map(([k, s]) => chip('sports', k, s.name, d.sports.includes(k), sprite(poseOf(k), 'upperA', h.char, 48))).join('')}${otherChip('sports', h.other)}</div>${otherBox('sports', h.other, h.char)}
-      ${d.sports.length ? `<h2>Which days?</h2><p class="dim">Optional. Your plan works around them.</p>${d.sports.map(s => `<p>${SPORTS[s].name}</p>${dayRow(`sd:${s}`, d.sportDays[s] || [])}`).join('')}` : '<p class="dim">Each one gets its own tick box, and EXP. Skip this if you just lift.</p>'}` },
+  { lift: true, title: 'Anything sore or injured?', body: (d, h) => `<div class="chips two-up">${Object.entries(SORE).map(([v, l]) => chip('sore', v, l, d.sore.includes(v))).join('')}${d.hurt.map(x => chip('hurt', esc(x), esc(x), true)).join('')}${otherChip('hurt', h.other)}</div>${otherBox('hurt', h.other, h.char)}<p class="dim">Leave blank if you're fine. The plan will avoid the lifts that load these most.</p><p class="dim small">This is general fitness guidance, not medical advice. If you have an injury, a health condition or are pregnant, check with a doctor or physio first, and stop if something hurts.</p>` },
+  { title: d => d.mode === 'moves' ? 'What do you do?' : 'Do you do anything else?', check: d => d.mode === 'moves' && (!d.sports.length ? 'Pick at least one activity.' : !d.sports.some(s => d.sportDays[s]?.length) && 'Pick at least one day.'), body: (d, h) => `<div class="chips two-up">${Object.entries(SPORTS).filter(([k, s]) => !s.own || d.own.includes(s.name) || d.sports.includes(k)).map(([k, s]) => chip('sports', k, s.name, d.sports.includes(k), sprite(poseOf(k), 'upperA', h.char, 48))).join('')}${otherChip('sports', h.other)}</div>${otherBox('sports', h.other, h.char)}
+      ${d.sports.length ? `<h2>Which days?</h2><p class="dim">${d.mode === 'moves' ? 'Do all of these in a week to level up.' : 'Optional. Your plan works around them.'}</p>${d.sports.map(s => `<p>${SPORTS[s].name}</p>${dayRow(`sd:${s}`, d.sportDays[s] || [])}`).join('')}` : `<p class="dim">Each one gets its own tick box, and EXP.${d.mode === 'moves' ? '' : ' Skip this if you just lift.'}</p>`}${d.mode === 'moves' ? '<p class="dim small">This is general fitness guidance, not medical advice. If you have an injury, a health condition or are pregnant, check with a doctor or physio first, and stop if something hurts.</p>' : ''}` },
   { title: 'How do you eat?', body: d => `${one(d, 'diet', DIETS)}<p class="dim">Leave out</p>${many(d, 'avoid', AVOID)}<p class="dim small">With an allergy, always check the packet as well. The app only knows the main ingredients.</p>` },
   { title: 'Your plan', body: (d, h) => {
     const a = answers(d), p = buildPlan(a);
@@ -56,13 +58,15 @@ const STEPS = [
 // The living room under the questions. The character is separate from the sofa so it can get up and leave.
 export const sceneArt = char => `<h1>Let's go!</h1><div class="room">${sprite('sofa', 'upperA', char, 160)}${sprite('tv', 'upperA', char, 160)}<div class="hero-me">${['sit', 'leap', 'dash'].map(k => `<div class="${k}">${sprite(k, 'upperA', char, 160)}</div>`).join('')}</div></div>`;
 export const LAST = STEPS.length - 1;
+// Activities-only people skip the lifting questions.
+export const move = (d, by) => { do d.step += by; while (STEPS[d.step]?.lift && d.mode === 'moves'); };
 export const problem = d => STEPS[d.step]?.check?.(d) || false;
 
 export function setupView(d, h) {
   if (d.step === 0) return `<div class="welcome"><div class="logo"><h1>+EXP</h1><p>Training Master</p></div>
     <div class="stack"><button class="btn main" data-act="qnext">Press start</button>${h.redo ? '<button class="link center" data-act="qcancel">Back to my app</button>' : '<button class="link center" data-act="import">I have a backup file</button>'}</div></div>`;
-  const s = STEPS[d.step];
-  return `<div class="stack setup"><div data-s="upperB">${h.bar(d.step, LAST, 'steps')}</div><h1>${s.title}</h1>${s.body(d, h)}
+  const s = STEPS[d.step], shown = STEPS.map((x, i) => i).filter(i => i && !(STEPS[i].lift && d.mode === 'moves'));
+  return `<div class="stack setup"><div data-s="upperB">${h.bar(shown.indexOf(d.step) + 1, shown.length, 'steps')}</div><h1>${typeof s.title === 'function' ? s.title(d) : s.title}</h1>${s.body(d, h)}
     <div class="row"><button class="btn" data-act="qback">Back</button><button class="btn main" data-act="${d.step === LAST ? 'qdone' : 'qnext'}">${d.step === LAST ? 'Use this plan' : 'Next'}</button></div>
     ${h.redo ? '<button class="link center" data-act="qcancel">Cancel and keep my current plan</button>' : ''}</div>`;
 }

@@ -41,3 +41,23 @@ test('swapping changes only that meal; shopping covers the rest of the week', ()
   assert.deepEqual(C.validate(JSON.parse(JSON.stringify(s))).food, s.food);
   assert.equal(C.validate({ app: 'workout-coach', version: 1, sessions: [], body: [] }).food.diet, 'any');
 });
+
+test('cooking for two: both phones show the same shared meals, each with their own portions', () => {
+  const mk = o => Object.assign(C.emptyState(), { body: [{ date: '2026-12-01', kg: 80 }], ...o }), base = 'https://x.test/app/';
+  const DIETS = Object.keys(F.DIETS), AV = Object.keys(F.AVOID);
+  for (let n = 0; n < 60; n++) {
+    const a = mk({ name: 'Ana & Zoë' }), b = mk({ name: 'Ben' });
+    a.food = F.cleanFood({ kcal: 1500 + n * 10, protein: 110, diet: DIETS[n % 4], avoid: AV.filter((_, i) => n >> i & 1) }); b.food = F.cleanFood({ kcal: 2900, protein: 170, diet: DIETS[(n >> 2) % 4], avoid: [AV[n % 7]] });
+    b.sports = ['pilates', 'football']; b.sportDays = { pilates: [1, 3], football: [6, n % 7] };
+    b.mate = F.readMate(`look: ${F.mateLink(a, base)}`); b.mate.slots = ['lunch', 'dinner']; a.mate = F.readMate(F.mateLink(b, base)); assert.deepEqual(a.mate.slots, ['lunch', 'dinner']);
+    for (let i = 0; i < 7; i++) {
+      const d = C.addDays('2027-01-04', i), p = F.dayPlan(a, d), q = F.dayPlan(b, d);
+      assert.deepEqual(p.mate.meals.map(m => m.id), q.mate.meals.map(m => m.id)); assert.deepEqual(p.meals.filter(m => a.mate.slots.includes(m.slot)).map(m => m.id), q.mate.meals.map(m => m.id));
+      for (const m of p.mate.meals) { assert.ok(F.allowed(a.food).some(x => x.id === m.id) && F.allowed(b.food).some(x => x.id === m.id)); const mine = p.meals.find(x => x.slot === m.slot); assert.deepEqual(mine.items.map(x => x.k), m.items.map(x => x.k)); }
+    }
+  }
+  const s = mk({}), one = F.shopping(s, '2027-01-04'); s.mate = F.cleanMate({ name: '<b>', kcal: 1700, protein: 100, week: Array(7).fill('rest') }); assert.equal(s.mate.name, 'b');
+  assert.notDeepEqual(F.shopping(s, '2027-01-04'), one); assert.deepEqual(C.validate(JSON.parse(JSON.stringify(s))).mate, s.mate);
+  for (const bad of ['', null, '#mate=', '#mate=abc', '#mate=' + btoa('[1,2]'), '#mate=' + btoa('["x",99999,1,"any",[],[]]'), 'https://x.test']) assert.equal(F.readMate(bad), null);
+  assert.ok(!decodeURIComponent(atob(F.mateLink(mk({ name: 'A' }), '').slice(6).replace(/-/g, '+').replace(/_/g, '/'))).includes('80'), 'weight stays private');
+});

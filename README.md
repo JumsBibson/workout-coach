@@ -22,6 +22,7 @@ Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit
 |---|---|
 | `program.js` | Exercises, sets, rep ranges, weekly schedule, rest times |
 | `plan.js`, `setup.js` | Turning answers into a plan, and the first-run screens |
+| `match.js` | Recognising typed activities and injuries |
 | `coach.js` | Progression, lighter weeks, weight advice, export |
 | `app.js`, `style.css` | Interface |
 | `meals.js` | Ingredients, recipes, day targets, portion sizes, shopping list |

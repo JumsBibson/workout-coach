@@ -88,3 +88,14 @@ test('any mix of sore areas still gives a safe plan', () => {
   }
   assert.ok(few > 0);
 });
+test('activities and meals only: no workouts, levels from ticks, and changing plan keeps the level', () => {
+  const a = A({ mode: 'moves', level: null, place: null, days: [1, 2], sports: ['pilates', 'cricket'], sportDays: { pilates: [1, 3], cricket: [6] } }), s = C.emptyState();
+  assert.deepEqual(a.days, []); assert.ok(goodProgram(P.buildPlan(a))); assert.ok(P.calories(a).kcal > 1500); assert.match(P.reasons(a).join(' '), /No workouts/);
+  Object.assign(s, { me: a, program: P.buildPlan(a), planFrom: '2027-01-04', sports: a.sports, sportDays: a.sportDays, onboarded: true }); useProgram(s.program);
+  assert.deepEqual(C.weekProgress(s, '2027-01-04'), { done: 0, total: 3, full: false });
+  s.act = { pilates: { '2027-01-05': true, '2027-01-06': true }, cricket: {} }; assert.equal(C.weekProgress(s, '2027-01-04').done, 2); assert.equal(C.progress(s).level, 1);
+  s.act.cricket['2027-01-09'] = true; assert.equal(C.progress(s).level, 2); assert.equal(C.progress(s).xp, 350);
+  const back = C.validate(JSON.parse(JSON.stringify(s))); assert.equal(back.me.mode, 'moves'); assert.deepEqual(back.program, s.program); assert.match(C.toMarkdown(s, '2027-01-10'), /No workouts/);
+  assert.equal(F.dayPlan(s, '2027-01-09').target.title, 'Cricket day');
+  s.banked = C.fullWeeks(s); s.program = P.buildPlan(A()); s.planFrom = '2027-01-11'; useProgram(s.program); assert.equal(C.progress(s).level, 2); useProgram(null);
+});

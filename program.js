@@ -111,6 +111,7 @@ export const LIB = lib;
 export const NAMES = { upperA: 'Upper A', lowerA: 'Lower A', upperB: 'Upper B', lowerB: 'Lower B', fullA: 'Full Body A', fullB: 'Full Body B', fullC: 'Full Body C', push: 'Push', pull: 'Pull', legs: 'Legs' };
 
 /* ---------- the program in use ---------- */
+// An empty ex means no lifting: just activities and meals.
 // A stored plan is { ex: { workoutId: [{ id, sets, lo, hi, main, compound, swaps: [id] }] }, week: [Sunday..Saturday] }.
 export const PROGRAM = {}, WEEK = [];
 export const fullEx = p => ({ bar: undefined, each: undefined, ...LIB[p.id], sets: p.sets, lo: p.lo, hi: p.hi, main: !!p.main, compound: !!p.compound, swaps: p.swaps?.length ? p.swaps.map(id => ({ bar: undefined, each: undefined, ...LIB[id] })) : undefined });
@@ -124,5 +125,5 @@ export function useProgram(p) {
 export const sessionEx = s => s.plan ? s.plan.map(fullEx) : ORIGINAL[s.workout]?.ex || PROGRAM[s.workout]?.ex || [];
 const n = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 export const goodPlan = l => Array.isArray(l) && l.length > 0 && l.every(p => p && Object.hasOwn(LIB, p.id) && n(p.sets, 1, 10) && n(p.lo, 1, 50) && n(p.hi, p.lo, 50) && (!p.swaps || (Array.isArray(p.swaps) && p.swaps.every(i => Object.hasOwn(LIB, i)))));
-export const goodProgram = p => !!p && !!p.ex && Object.entries(p.ex).length > 0 && Object.entries(p.ex).every(([k, l]) => Object.hasOwn(NAMES, k) && goodPlan(l)) && Array.isArray(p.week) && p.week.length === 7 && p.week.every(w => w === 'rest' || Object.hasOwn(p.ex, w));
+export const goodProgram = p => !!p && !!p.ex && typeof p.ex === 'object' && Object.entries(p.ex).every(([k, l]) => Object.hasOwn(NAMES, k) && goodPlan(l)) && Array.isArray(p.week) && p.week.length === 7 && p.week.every(w => w === 'rest' || Object.hasOwn(p.ex, w));
 useProgram(null);

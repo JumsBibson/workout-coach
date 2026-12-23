@@ -174,3 +174,5 @@ body { --u: 96px; } body.at-welcome, #scene.go { --u: min(45vw, 230px); }
 @media (prefers-reduced-motion: reduce) { .doing { animation: none; opacity: 0; } .yay { animation: none; opacity: 1; } .yay .sprite { animation: none; } }
 .chip { overflow-wrap: anywhere; }
 .card { scroll-margin-top: 20px; }
+
+[data-s=act] { --c: #a63aa6; --on: #fff; } .split { display: block; color: var(--dim); } .how { margin: 0; padding-left: 24px; } .how li + li { margin-top: 6px; }
