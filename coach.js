@@ -44,7 +44,7 @@ export function nextTarget(e, done) {
 
   // Every set at the top of the range: add load.
   if (complete && atTop.length >= need && atTop.every(s => s.r >= e.hi)) {
-    return { up: true, sets: sets.map(() => ({ w: round(top + e.step), r: e.lo })) };
+    return { up: true, why: `Every set hit ${e.hi}, so the weight goes up.`, sets: sets.map(() => ({ w: round(top + e.step), r: e.lo })) };
   }
 
   let out = sets.map(s => {
@@ -60,11 +60,15 @@ export function nextTarget(e, done) {
     return { w: s.w, r: Math.min(s.r, e.hi) };
   });
   // Add one rep to the weakest set that still has room.
+  const why = [];
+  const eased = out.filter((s, i) => s.w < sets[i].w).length;
+  if (eased) why.push(`${eased === 1 ? 'One set' : `${eased} sets`} fell well short of ${e.lo}, so ${eased === 1 ? 'it drops' : 'they drop'} a little.`);
   const room = out.filter(s => !s.moved && s.r < e.hi);
-  if (room.length) room.reduce((a, b) => (b.r < a.r ? b : a)).r++;
+  if (room.length) { const s = room.reduce((a, b) => (b.r < a.r ? b : a)); s.r++; why.push(`One more rep on set ${out.indexOf(s) + 1}.`); }
+  if (!why.length) why.push(complete ? `Get every set to ${e.hi} before adding weight.` : `Log all ${e.sets} sets before adding weight.`);
   out = out.map(({ w, r }) => ({ w, r }));
   while (out.length < e.sets) out.push({ w: out[out.length - 1].w, r: e.lo });
-  return { up: false, sets: out };
+  return { up: false, why: why.join(' '), sets: out };
 }
 
 const finished = state => state.sessions.filter(s => s.done).sort((a, b) => a.date.localeCompare(b.date));
@@ -75,9 +79,20 @@ export function historyFor(state, id) {
     return en ? [{ date: s.date, light: !!s.light, sets: en.sets }] : [];
   });
 }
+// A weight and reps typed in by hand -> a starting target across all sets.
+// Uses a one-rep-max estimate, leaves a rep in hand, and rounds down in steps from the weight given.
+export function startingTarget(e, k, bodyKg) {
+  const add = e.unit === 'body' ? bodyKg ?? 75 : 0;
+  const ideal = (k.w + add) * (1 + k.r / 30) / (1 + (e.hi + 1) / 30) - add;
+  let w = round(k.w + Math.floor((ideal - k.w) / e.step + 1e-9) * e.step);
+  if (e.unit !== 'body') w = Math.max(e.bar || 0, w, 0);
+  return { sets: Array.from({ length: e.sets }, () => ({ w, r: e.lo })), hi: e.hi, why: `Starting point from your ${weightText(e, k.w)} x ${k.r}.` };
+}
 // Targets are always derived from the log, so editing the log corrects them.
 export function targetFor(state, e) {
   const last = historyFor(state, e.id).filter(h => !h.light).pop();
+  const known = state.known?.[e.id];
+  if (known && (!last || known.date >= last.date)) return startingTarget(e, known, latestWeight(state));
   const seed = state.targets?.[e.id];
   if (seed && (!last || seed.after >= last.date)) return { sets: seed.sets, hi: seed.hi, note: seed.note };
   return last ? nextTarget(e, last.sets) : null;
@@ -129,7 +144,7 @@ export function weightAdvice(state, today) {
 }
 
 /* ---------- formatting ---------- */
-export const num = n => String(round(n)).replace('-', '\u2212');
+export const num = n => String(round(n));
 export function weightText(e, w) {
   if (e.unit === 'hand') return `${num(w)} kg per hand`;
   if (e.unit === 'stack') return `${num(w)} (stack number)`;
@@ -165,6 +180,8 @@ export function toMarkdown(state, today) {
     L.push('# Workout coach', '', '## Program', '');
     for (const w of Object.values(PROGRAM)) { L.push(`### ${w.name}`); w.ex.forEach((e, i) => L.push(`${i + 1}. ${e.name} ${e.sets}x${e.lo}-${e.hi}${e.each ? ' each side' : ''}`)); L.push(''); }
   }
+  const pl = state.plan || {}, kg = latestWeight(state), me = [kg && `- Weight: ${kg} kg`, pl.heightCm && `- Height: ${pl.heightCm} cm`, pl.goalHigh && `- Goal: ${pl.goalLow}-${pl.goalHigh} kg`, pl.deficitStart && `- Deficit starts: ${longDate(pl.deficitStart)}`].filter(Boolean);
+  if (me.length) L.push('## Current details', '', ...me, '');
   const moved = Object.keys(state.overrides || {}).filter(d => d >= today).sort();
   if (moved.length) L.push('## Schedule changes', '', ...moved.map(d => `- ${longDate(d)}: ${PROGRAM[state.overrides[d]]?.name || 'Rest'}`), '');
   L.push('## Next targets', '');
@@ -200,7 +217,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(PROGRAM, s.workout) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a Workout Coach backup file.');
@@ -211,7 +228,13 @@ export function validate(raw) {
   s.overrides = Object.fromEntries(Object.entries(obj(raw.overrides)).filter(([d, w]) => isDate(d) && (w === 'rest' || Object.hasOwn(PROGRAM, w))));
   s.targets = Object.fromEntries(Object.entries(obj(raw.targets)).filter(([, t]) => t && isDate(t.after) && okSets(t.sets) && t.sets.length));
   s.steps = Object.fromEntries(Object.entries(obj(raw.steps)).filter(([, v]) => n(v, 0.1, 100)));
-  s.lightWeeks = obj(raw.lightWeeks); s.plan = obj(raw.plan);
+  s.known = Object.fromEntries(Object.entries(obj(raw.known)).filter(([, k]) => k && isDate(k.date) && n(k.w, -500, 2000) && n(k.r, 1, 30)));
+  s.lightWeeks = obj(raw.lightWeeks);
+  const p = obj(raw.plan); s.plan = {};
+  if (n(p.heightCm, 100, 250)) s.plan.heightCm = p.heightCm;
+  if (n(p.goalLow, 20, 400) && n(p.goalHigh, 20, 400)) Object.assign(s.plan, { goalLow: p.goalLow, goalHigh: p.goalHigh });
+  if (isDate(p.deficitStart)) s.plan.deficitStart = p.deficitStart;
+  if (Array.isArray(p.daily)) s.plan.daily = p.daily.filter(x => Array.isArray(x) && x.length === 2);
   if (!goodSession(raw.active)) s.active = null;
   return s;
 }

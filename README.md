@@ -10,7 +10,7 @@ No server, account, tracking or dependencies. Your log is kept in the browser on
 
 1. Open the GitHub Pages address in Chrome.
 2. Menu, then **Add to home screen**, then **Install**.
-3. Open the app and choose **Import data file**.
+3. Open the app. Enter your info and lifts, or choose **Load data file**.
 
 ## Change the program
 
@@ -26,3 +26,5 @@ Edit `program.js`, then bump `VERSION` in `sw.js`. Installed copies show "An upd
 | `sw.js` | Offline cache and updates |
 
 Run the logic tests with `npm test`.
+
+Fonts: Press Start 2P and VT323, both under the SIL Open Font License (see `fonts/`).

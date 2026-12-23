@@ -20,7 +20,7 @@ test('adds one rep to the weakest set', () => {
   assert.deepEqual(c.nextTarget(by('pulldown'), S(57.5, 10, 8, 8)).sets, S(57.5, 10, 9, 8));
 });
 test('adds load only when every set tops the range', () => {
-  assert.deepEqual(c.nextTarget(by('squat'), S(100, 8, 8, 8)), { up: true, sets: S(102.5, 6, 6, 6) });
+  const t = c.nextTarget(by('squat'), S(100, 8, 8, 8)); assert.equal(t.up, true); assert.deepEqual(t.sets, S(102.5, 6, 6, 6));
   assert.equal(c.nextTarget(by('squat'), S(100, 8, 8)).up, false);
   assert.equal(c.nextTarget(by('squat'), S(100, 8, 8, 7)).up, false);
 });
@@ -76,4 +76,20 @@ test('backup round trip and rejection', () => {
   assert.throws(() => c.validate({}));
   assert.throws(() => c.validate({ ...s, sessions: [{ date: 'x' }] }));
   assert.match(c.toMarkdown(s, '2026-12-24'), /Bench press \| 80 kg x 8 \|/);
+});
+test('typed-in lifts give a starting target until a newer session', () => {
+  const s = c.emptyState();
+  s.known.squat = { date: '2026-12-23', w: 100, r: 8 };
+  assert.deepEqual(c.targetFor(s, by('squat')).sets, S(95, 6, 6, 6));
+  s.known.squat = { date: '2026-12-23', w: 120, r: 1 };
+  assert.deepEqual(c.targetFor(s, by('squat')).sets, S(95, 6, 6, 6));
+  s.sessions = [sess('2026-12-24', 'squat', S(90, 7, 7, 7))];
+  assert.equal(c.targetFor(s, by('squat')).sets[0].w, 90);
+  assert.equal(c.startingTarget(by('pushdown'), { w: 95, r: 12 }).sets[0].w, 80);
+  assert.equal(c.startingTarget(by('pullup'), { w: 0, r: 5 }, 79).sets[0].w, -12.5);
+});
+test('recommendations explain themselves', () => {
+  assert.match(c.nextTarget(by('squat'), S(100, 8, 8, 8)).why, /goes up/);
+  assert.match(c.nextTarget(by('squat'), S(100, 8, 7, 7)).why, /One more rep on set 2/);
+  assert.match(c.nextTarget(by('bench'), S(80, 8, 8, 8, 4)).why, /drops/);
 });

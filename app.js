@@ -38,6 +38,17 @@ const need = i => C.setCount(activeEx(i), state.active.light);
 const range = e => `${e.lo}-${e.hi}${e.each ? ' each side' : ''}`;
 const targetLine = e => { const t = C.targetFor(state, e); return t ? C.setsText(e, t.sets, t.hi) : `${range(e)} reps. No weight logged yet`; };
 const nextIncomplete = from => { const n = state.active.entries.length; for (let k = 0; k < n; k++) { const i = (from + k) % n; if (state.active.entries[i].sets.length < need(i)) return i; } return -1; };
+// Pixel-art weight plate, drawn on a 16x16 grid from circle tests so it stays crisp at any size.
+const PLATE = ['', ''];
+for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+  const r = Math.hypot(x - 7.5, y - 7.5), cell = `M${x} ${y}h1v1h-1z`;
+  if (r < 8 && r > 1.6) PLATE[0] += cell;
+  if (r < 8 && r > 4.6) PLATE[1] += cell;
+}
+const TICK = '<path d="M4 7h2v2h2v-1h1v-1h1v-1h1v-1h2v2h-1v1h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1z" fill="var(--on)"/>';
+const plateIcon = (s, kind) => `<svg class="px" data-s="${s}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${kind === 'done' ? `<path d="${PLATE[0]}M6 6h4v4h-4z"/>${TICK}` : kind === 'big' ? `<path d="${PLATE[0]}"/><path d="M4 3h3v1h-2v1h-1v2h-1v-3h1z" fill="#fff" opacity=".7"/><path d="M6 5h4v1h1v4h-1v1h-4v-1h-1v-4h1zM7 7v2h2v-2z" fill="var(--steel)" fill-rule="evenodd"/>` : `<path d="${PLATE[1]}"/>`}</svg>`;
+const bar = (on, n) => `<div class="bar" role="img" aria-label="${on} of ${n} sets done">${[...Array(n)].map((_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</div>`;
+const nextTraining = d => { let n = d, k = 0; do n = C.addDays(n, 1); while ((C.planFor(state, n) === 'rest' || doneOn(n)) && ++k < 60); return n; };
 const note = (tone, title, text, extra = '') => `<div class="card note ${tone}"><p><b>${esc(title)}</b>${esc(text)}</p>${extra}</div>`;
 
 /* ---------- today ---------- */
@@ -45,14 +56,14 @@ function weekStrip() {
   const m = C.monday(ui.day);
   return `<div class="week">${[...Array(7)].map((_, i) => {
     const d = C.addDays(m, i), done = doneOn(d), w = done?.workout || C.planFor(state, d);
-    return `<button class="day ${d === today() ? 'today' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === ui.day}" aria-label="${dayName(d)}, ${sName(w)}${done ? ', done' : ''}"><span>${'MTWTFSS'[i]} ${C.parse(d).getDate()}</span><span class="disc ${done ? 'done' : ''}" data-s="${w}">${done ? '&#10003;' : ''}</span></button>`;
+    return `<button class="day ${d === today() ? 'today' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === ui.day}" aria-label="${dayName(d)}, ${sName(w)}${done ? ', done' : ''}"><span>${'MTWTFSS'[i]} ${C.parse(d).getDate()}</span>${w === 'rest' ? '<i class="rest"></i>' : plateIcon(w, done ? 'done' : '')}</button>`;
   }).join('')}</div>`;
 }
 function alerts() {
   const t = today(), out = [];
   if (broken) out.push(note('warn', 'Your saved data could not be read. ', 'Save the raw copy before doing anything else, then import your last backup.', '<button class="btn" data-act="raw">Save raw copy</button>'));
   if (ui.update) out.push(note('', 'An update is ready. ', 'Your log is not affected.', '<button class="btn" data-act="update">Update now</button>'));
-  if (!broken && !state.sessions.length && !state.active) out.push(note('', 'Bring in your existing log. ', 'Import your data file to load your targets, schedule changes and first session.', '<button class="btn" data-act="import">Import data file</button>'));
+  if (!broken && !state.sessions.length && !state.active && !Object.keys(state.known).length) out.push(note('', 'New game', 'Enter your details and recent lifts to get weights for your next session, or load a saved file.', '<button class="btn main" data-act="tab" data-t="you">Enter my info</button><button class="btn" data-act="import">Load data file</button>'));
   const fall = C.fallingLifts(state, t), weeks = C.trainedWeeksSinceLight(state, t), light = C.isLight(state, t);
   if (light) out.push(note('good', 'Lighter week. ', 'Half the sets at about the same weights. Targets stay where they are.', '<button class="link" data-act="light">Go back to a normal week</button>'));
   else {
@@ -64,26 +75,36 @@ function alerts() {
   if (n >= 4) out.push(note('', `${n} sessions since your last backup. `, 'Clearing Chrome site data would erase them.', '<button class="btn" data-act="backup">Save backup</button>'));
   return out.join('');
 }
+function planList(w, light) {
+  return `<ul class="list">${PROGRAM[w].ex.map(b => {
+    const e = C.resolve(state, b), t = C.targetFor(state, e), why = t?.why || t?.note;
+    return `<li class="item"><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, C.setCount(e, light)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span><span class="count">${C.setCount(e, light)}&times;${e.lo}-${e.hi}</span></li>`;
+  }).join('')}</ul>${PROGRAM[w].ex.some(b => !C.targetFor(state, C.resolve(state, b))) ? '<button class="btn" data-act="lifts">Enter my lifts</button>' : ''}`;
+}
+function upNext(d) {
+  const n = nextTraining(d), w = C.planFor(state, n);
+  if (w === 'rest') return '';
+  return `<div class="row between"><h2>Next: ${sName(w)}</h2><span class="dim">${C.longDate(n).slice(0, -5)}</span></div>${planList(w, C.isLight(state, n))}`;
+}
 function viewToday() {
   if (state.active) return viewSession();
   const d = ui.day, t = today(), done = doneOn(d), w = done?.workout || C.planFor(state, d), p = PROGRAM[w];
   const light = done ? done.light : C.isLight(state, d);
   let body;
   if (done) {
-    body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item"><span class="grow"><b>${esc(e.name)}</b><span>${C.setsText(e, en.sets)}</span><br><span class="dim small">Next: ${targetLine(e)}</span></span></li>` : ''; }).join('')}</ul>
-      ${done.note ? `<div class="card"><p>${esc(done.note)}</p></div>` : ''}<button class="btn" data-act="reopen" data-id="${done.id}">Edit this session</button>`;
+    body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item"><span class="grow"><b>${esc(e.name)}</b><span>${C.setsText(e, en.sets)}</span></span></li>` : ''; }).join('')}</ul>
+      ${done.note ? `<div class="card"><p>${esc(done.note)}</p></div>` : ''}<button class="btn" data-act="reopen" data-id="${done.id}">Edit this session</button>${upNext(d)}`;
   } else if (p) {
     const label = d === t ? 'Start session' : d > t ? 'Do it today instead' : `Log it for ${C.longDate(d).slice(0, -5)}`;
     body = `<button class="btn main" data-s="${w}" data-act="start" data-w="${w}" data-d="${d > t ? t : d}">${label}</button>
-      <ul class="list">${p.ex.map(b => { const e = C.resolve(state, b), tg = C.targetFor(state, e); return `<li class="item"><span class="grow"><b>${esc(e.name)}</b><span class="${tg ? '' : 'dim'}">${targetLine(e)}</span>${tg?.note ? `<br><span class="dim small">${esc(tg.note)}</span>` : ''}</span><span class="count">${C.setCount(e, light)}&times;${e.lo}-${e.hi}</span></li>`; }).join('')}</ul>`;
+      ${planList(w, light)}`;
   } else {
-    let n = d; do n = C.addDays(n, 1); while (C.planFor(state, n) === 'rest');
-    body = `<div class="card"><p>Next session: <b>${sName(C.planFor(state, n))}</b>, ${dayName(n)}.</p></div>`;
+    body = upNext(d);
   }
   return `<div class="stack">
     <div class="row between"><button class="link" data-act="day" data-d="${C.addDays(d, -7)}">Previous week</button>${d !== t ? `<button class="link" data-act="day" data-d="${t}">Today</button>` : ''}<button class="link" data-act="day" data-d="${C.addDays(d, 7)}">Next week</button></div>
     ${weekStrip()}
-    <div class="hero" data-s="${w}"><div class="plate" aria-hidden="true"></div><div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${p ? p.name : (!state.overrides[d] && WEEK_NOTES[C.parse(d).getDay()]) || 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
+    <div class="hero" data-s="${w}">${plateIcon(w, 'big')}<div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${p ? p.name : (!state.overrides[d] && WEEK_NOTES[C.parse(d).getDay()]) || 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
     ${alerts()}${body}
     ${done ? '' : `<label>Change this day<select data-act="plan" data-d="${d}">${[...Object.keys(PROGRAM), 'rest'].map(k => `<option value="${k}" ${k === w ? 'selected' : ''}>${sName(k)}</option>`).join('')}</select></label>`}
   </div>`;
@@ -106,15 +127,15 @@ function viewSession() {
     card = `<section class="card lift">
       <div class="row between"><h2>${esc(e.name)}</h2><span class="count">${n}&times;${range(e)}</span></div>
       <p>${t ? `Target: ${C.setsText(e, t.sets.slice(0, n), t.hi)}` : `First time logging this. Pick a weight you could do ${e.lo}-${e.hi} times with 1-2 reps left.`}</p>
-      ${t?.note ? `<p class="dim small">${esc(t.note)}</p>` : ''}
+      ${t?.why || t?.note ? `<p class="dim small">${esc(t.why || t.note)}</p>` : ''}
       ${prev ? `<p class="dim small">Last time: ${C.setsText(e, prev.sets)}</p>` : ''}
       <div class="sets">${[...Array(n)].map((_, j) => { const s = en.sets[j], tg = t?.sets[j]; return `<button class="set ${j === k ? 'now' : s ? 'done' : ''}" ${s ? '' : 'disabled'} data-act="edit" data-j="${j}" aria-label="Set ${j + 1}${s ? ', edit' : ''}">${s ? `${C.num(s.w)}<small>x ${s.r}</small>` : tg ? `${C.num(tg.w)}<small>x ${tg.r}${t.hi > tg.r ? '-' + t.hi : ''}</small>` : j + 1}</button>`; }).join('')}</div>
       ${full ? '<p>All sets done. Tap a set to correct it.</p>' : `
       <label>${e.unit === 'hand' ? 'Weight per hand (kg)' : e.unit === 'stack' ? 'Stack number' : e.unit === 'body' ? 'Added weight (kg). Go below zero for assistance' : 'Weight (kg)'}
-        <span class="steps"><button class="step" data-act="bump" data-f="w" data-n="${-e.step}" aria-label="Less weight">&minus;</button><input id="w" inputmode="decimal" autocomplete="off" value="${v.w}"><button class="step" data-act="bump" data-f="w" data-n="${e.step}" aria-label="More weight">+</button></span></label>
+        <span class="steps"><button class="step" data-act="bump" data-f="w" data-n="${-e.step}" aria-label="Less weight">-</button><input id="w" inputmode="decimal" autocomplete="off" value="${v.w}"><button class="step" data-act="bump" data-f="w" data-n="${e.step}" aria-label="More weight">+</button></span></label>
       ${e.bar ? `<p class="small" id="plates">${plateHtml(v.w, e.bar)}</p>` : ''}
       <label>Reps${e.each ? ' each side' : ''}
-        <span class="steps"><button class="step" data-act="bump" data-f="r" data-n="-1" aria-label="Fewer reps">&minus;</button><input id="r" inputmode="numeric" autocomplete="off" value="${v.r}"><button class="step" data-act="bump" data-f="r" data-n="1" aria-label="More reps">+</button></span></label>
+        <span class="steps"><button class="step" data-act="bump" data-f="r" data-n="-1" aria-label="Fewer reps">-</button><input id="r" inputmode="numeric" autocomplete="off" value="${v.r}"><button class="step" data-act="bump" data-f="r" data-n="1" aria-label="More reps">+</button></span></label>
       <button class="btn main" data-act="log">${ui.edit != null ? `Save set ${k + 1}` : `Log set ${k + 1} of ${n}`}</button>
       <p class="dim small">${lastIso ? 'Last set: stop with 0-1 reps left.' : 'Stop with 1-2 reps left.'}</p>
       ${ui.edit != null ? '<div class="row"><button class="link grow" data-act="unedit">Cancel edit</button><button class="link grow" data-act="delset">Remove set</button></div>' : ''}`}
@@ -122,10 +143,11 @@ function viewSession() {
     </section>`;
   } else card = `<section class="card lift"><h2>That's every set</h2><p>Finish to save the session and set your next targets.</p></section>`;
   return `<div class="stack" data-s="${a.workout}">
-    <div class="row between"><div><p class="dim">${dayName(a.date)}${a.light ? ', lighter week' : ''}</p><h1>${sName(a.workout)}</h1></div><span class="count">${got} / ${total} sets</span></div>
-    ${ui.doneMsg ? note('good', ui.doneMsg[0] + ' ', ui.doneMsg[1]) : ''}
+    <div class="row between"><div><p class="dim">${dayName(a.date)}${a.light ? ', lighter week' : ''}</p><h1>${sName(a.workout)}</h1></div><span class="count">${got}/${total}</span></div>
+    ${bar(got, total)}
+    ${ui.doneMsg ? note('good', ui.doneMsg[0], ui.doneMsg[1]) : ''}
     ${card}
-    <ul class="list">${a.entries.map((en, j) => { const x = activeEx(j), ok = en.sets.length >= need(j); return `<li><button class="item" data-act="go" data-i="${j}" ${j === i ? 'aria-current="step"' : ''}><span class="grow"><b>${esc(x.name)}</b><span class="dim small">${en.sets.length ? C.setsText(x, en.sets) : targetLine(x)}</span></span><span class="count ${ok ? 'ok' : ''}">${ok ? '&#10003; ' : ''}${en.sets.length}/${need(j)}</span></button></li>`; }).join('')}</ul>
+    <ul class="list">${a.entries.map((en, j) => { const x = activeEx(j), ok = en.sets.length >= need(j); return `<li><button class="item" data-act="go" data-i="${j}" ${j === i ? 'aria-current="step"' : ''}><span class="grow"><b>${esc(x.name)}</b><span class="dim small">${en.sets.length ? C.setsText(x, en.sets) : targetLine(x)}</span></span><span class="count ${ok ? 'ok' : ''}">${en.sets.length}/${need(j)}</span></button></li>`; }).join('')}</ul>
     <label>Session note<textarea id="note" rows="2" maxlength="500">${esc(a.note)}</textarea></label>
     <button class="btn ${i < 0 ? 'main' : ''}" data-act="finish">Finish session</button>
     <button class="link" data-act="discard">${a.prior ? 'Discard changes' : 'Discard session'}</button>
@@ -152,8 +174,8 @@ function chart(pts, unit) {
     ${[0, .5, 1].map(f => { const v = lo + pad + (hi - lo - 2 * pad) * f; return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`; }).slice(0, hi - lo - 2 * pad < .2 ? 1 : 3).join('')}
     <text x="${L}" y="${H - 6}">${short(pts[0].d)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${short(last.d)}</text>
     <line class="cross" y1="${T}" y2="${H - B}" x1="${x(last.d)}" x2="${x(last.d)}" stroke="var(--dim)" stroke-dasharray="3 3"/>
-    <polyline points="${pts.map(p => `${x(p.d)},${y(p.v)}`).join(' ')}" fill="none" stroke="var(--chart)" stroke-width="2" stroke-linejoin="round"/>
-    <circle class="mark" cx="${x(last.d)}" cy="${y(last.v)}" r="5" fill="var(--chart)" stroke="var(--card)" stroke-width="2"/>
+    <polyline points="${pts.map(p => `${x(p.d)},${y(p.v)}`).join(' ')}" fill="none" stroke="var(--chart)" stroke-width="3" shape-rendering="crispEdges"/>
+    <rect class="mark" x="${x(last.d) - 5}" y="${y(last.v) - 5}" width="10" height="10" fill="var(--chart)" stroke="var(--card)" stroke-width="2"/>
   </svg></div>`;
 }
 function bindCharts() {
@@ -163,7 +185,7 @@ function bindCharts() {
       const b = svg.getBoundingClientRect(), px = (ev.clientX - b.left) / b.width * 340;
       const p = pts.reduce((a, c) => Math.abs(c[0] - px) < Math.abs(a[0] - px) ? c : a);
       const m = el.querySelector('.mark'), c = el.querySelector('.cross');
-      m.setAttribute('cx', p[0]); m.setAttribute('cy', p[1]); c.setAttribute('x1', p[0]); c.setAttribute('x2', p[0]);
+      m.setAttribute('x', p[0] - 5); m.setAttribute('y', p[1] - 5); c.setAttribute('x1', p[0]); c.setAttribute('x2', p[0]);
       el.querySelector('.tip b').textContent = p[2];
     };
     svg.addEventListener('pointerdown', at); svg.addEventListener('pointermove', at);
@@ -183,11 +205,31 @@ function viewProgress() {
   </div>`;
 }
 
-/* ---------- body ---------- */
-function viewBody() {
+/* ---------- my lifts: type a recent set, get a starting target ---------- */
+const recommend = e => { const t = C.targetFor(state, e); return t ? `Next: ${C.setsText(e, t.sets, t.hi)}` : 'Fill in both boxes'; };
+function viewLifts() {
+  const seen = new Set();
+  return `<div class="stack"><button class="link" data-act="tab" data-t="you">Back</button><h1>My lifts</h1>
+    <p>Type a recent hard set for each lift: the weight and the reps you got. Your next target appears underneath. Skip any you don't know.</p>
+    ${Object.entries(PROGRAM).map(([k, w]) => `<h2>${w.name}</h2><ul class="list" data-s="${k}">${w.ex.filter(b => !seen.has(b.id) && seen.add(b.id)).map(b => {
+      const e = C.resolve(state, b), n = state.known[e.id], last = C.historyFor(state, e.id).pop(), top = last?.sets.reduce((a, x) => x.w > a.w || (x.w === a.w && x.r > a.r) ? x : a);
+      return `<li class="know" data-id="${e.id}"><h2>${esc(e.name)}</h2><div class="two"><label>${{ hand: 'Kg per hand', stack: 'Stack number', body: 'Added kg (- for assisted)' }[e.unit] || 'Weight (kg)'}<input data-act="known" data-f="w" inputmode="${e.unit === 'body' ? 'text' : 'decimal'}" autocomplete="off" value="${n?.w ?? ''}" placeholder="${top?.w ?? ''}"></label><label>Reps<input data-act="known" data-f="r" inputmode="numeric" autocomplete="off" value="${n?.r ?? ''}" placeholder="${top?.r ?? ''}"></label></div><p class="dim">${recommend(e)}</p></li>`;
+    }).join('')}</ul>`).join('')}
+    <button class="btn main" data-act="tab" data-t="today">See my next session</button></div>`;
+}
+
+/* ---------- you ---------- */
+function viewYou() {
   const p = state.plan, adv = C.weightAdvice(state, today()), wk = C.weeklyAverages(state), t = today(), cur = state.body.find(b => b.date === t);
   const rows = [...state.body].sort((a, b) => b.date.localeCompare(a.date));
-  return `<div class="stack"><h1>Body</h1>${note(adv.tone, '', adv.text)}
+  return `<div class="stack"><h1>You</h1>
+    <div class="card"><h2>My info</h2>
+      <div class="two"><label>Height (cm)<input id="ph" inputmode="decimal" autocomplete="off" value="${p.heightCm ?? ''}"></label><label>Weight today (kg)<input id="pw" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}" placeholder="${C.latestWeight(state) ?? ''}"></label></div>
+      <div class="two"><label>Goal from (kg)<input id="pl" inputmode="decimal" autocomplete="off" value="${p.goalLow ?? ''}"></label><label>Goal to (kg)<input id="pg" inputmode="decimal" autocomplete="off" value="${p.goalHigh ?? ''}"></label></div>
+      <label>Calorie deficit starts<input id="pd" type="date" value="${p.deficitStart ?? ''}"></label>
+      <button class="btn main" data-act="saveinfo">Save my info</button></div>
+    <div class="card"><h2>My lifts</h2><p class="dim">Tell the app what you can lift now and it works out your next session.</p><button class="btn" data-act="lifts">Enter my lifts</button></div>
+    ${note(adv.tone, 'Weight check', adv.text)}
     <div class="card"><h2>Weigh-in</h2><label>Date<input id="bd" type="date" max="${t}" value="${t}"></label>
       <div class="two"><label>Weight (kg)<input id="bk" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}"></label><label>Waist at navel (cm)<input id="bw" inputmode="decimal" autocomplete="off" value="${cur?.waist ?? ''}"></label></div>
       <button class="btn main" data-act="weigh">Save weigh-in</button></div>
@@ -211,10 +253,10 @@ function viewMore() {
 }
 
 /* ---------- render ---------- */
-const VIEWS = { today: viewToday, progress: viewProgress, body: viewBody, more: viewMore };
+const VIEWS = { today: viewToday, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore };
 function render(top) {
   $('#app').innerHTML = VIEWS[ui.tab]();
-  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['progress', 'Progress'], ['body', 'Body'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ui.tab ? 'aria-current="page"' : ''}>${l}</button>`).join('');
+  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === (ui.tab === 'lifts' ? 'you' : ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake();
   if (top) scrollTo(0, 0);
 }
@@ -224,7 +266,7 @@ let audio, beeped = true;
 function unlockAudio() { try { audio ||= new AudioContext(); audio.resume(); } catch { /* no sound, vibration still works */ } }
 function beep() {
   navigator.vibrate?.([250, 120, 250]);
-  if (audio) [0, .25].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = 880; g.gain.value = .25; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .15); });
+  if (audio) [0, .25].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = t ? 1319 : 988; g.gain.value = .12; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .15); });
 }
 function tick() {
   const el = $('#timer'), end = state.active?.restEnd;
@@ -232,7 +274,7 @@ function tick() {
   const left = Math.ceil((end - Date.now()) / 1000);
   if (left < -300) { state.active.restEnd = null; save(); el.hidden = true; return; }
   if (left <= 0 && !beeped) { beeped = true; beep(); }
-  if (el.hidden || !el.firstChild) el.innerHTML = '<div class="in"><strong></strong><button data-act="rest" data-n="-15">&minus;15</button><button data-act="rest" data-n="15">+15</button><button data-act="rest" data-n="0">Skip</button></div>';
+  if (el.hidden || !el.firstChild) el.innerHTML = '<div class="in"><strong></strong><button data-act="rest" data-n="-15">-15</button><button data-act="rest" data-n="15">+15</button><button data-act="rest" data-n="0">Skip</button></div>';
   el.hidden = false; el.classList.toggle('over', left <= 0);
   el.querySelector('strong').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Go';
 }
@@ -288,8 +330,8 @@ const ACT = {
     let moved = false;
     if (en.sets.length >= need(i)) {
       const nx = nextIncomplete(i); a.cur = nx; moved = true;
-      const seed = state.targets[e.id], keep = a.light || (seed && seed.after >= a.date);
-      ui.doneMsg = [`${e.name} done.`, (keep ? 'Your target stays the same.' : `Next time: ${C.setsText(e, C.nextTarget(e, en.sets).sets)}.`) + (nx >= 0 ? ` Now: ${activeEx(nx).name}.` : '')];
+      const seed = state.targets[e.id], keep = a.light || (seed && seed.after >= a.date), nt = C.nextTarget(e, en.sets);
+      ui.doneMsg = [!keep && nt.up ? `Level up! ${e.name}` : `${e.name} clear`, (keep ? 'Your target stays the same.' : `Next time: ${C.setsText(e, nt.sets)}. ${nt.why}`) + (nx >= 0 ? ` Now: ${activeEx(nx).name}.` : '')];
     }
     a.restEnd = a.cur < 0 || a.prior ? null : Date.now() + (i < 2 ? REST_LONG : REST_SHORT) * 1000; beeped = false;
     save(); render(moved);
@@ -304,6 +346,7 @@ const ACT = {
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
     state.sessions.push({ id: a.id, date: a.date, workout: a.workout, light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length).map(({ id, sets }) => ({ id, sets })) });
+    a.entries.forEach(x => { if (x.sets.length && !a.light && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
     state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true); toast('Session saved. Next targets are set.');
   },
   discard: async () => {
@@ -318,6 +361,20 @@ const ACT = {
     const entries = PROGRAM[s.workout].ex.map(b => { const en = s.entries.find(x => x.id === b.id || b.swaps?.some(w => w.id === x.id)); return en ? { id: en.id, sets: en.sets.map(x => ({ ...x })) } : { id: b.id, sets: [] }; });
     state.active = { id: s.id, date: s.date, workout: s.workout, light: !!s.light, note: s.note || '', cur: 0, restEnd: null, entries, prior: s };
     save(); render(true);
+  },
+  lifts: () => { ui.tab = 'lifts'; render(true); },
+  saveinfo: () => {
+    const v = { h: readNum('#ph'), w: readNum('#pw'), lo: readNum('#pl'), hi: readNum('#pg') }, d = $('#pd').value, bad = (x, a, b) => !isNaN(x) && (x < a || x > b);
+    if (['#ph', '#pw', '#pl', '#pg'].some(q => $(q).value.trim() && isNaN(readNum(q)))) return toast('Use numbers only.');
+    if (bad(v.h, 100, 250)) return toast('Height should be in cm, 100 to 250.');
+    if (bad(v.w, 20, 400) || bad(v.lo, 20, 400) || bad(v.hi, 20, 400)) return toast('Weights should be in kg. Check the numbers.');
+    if (isNaN(v.lo) !== isNaN(v.hi) || v.lo > v.hi) return toast('Fill in both goal weights, lowest first.');
+    const p = state.plan = { ...state.plan };
+    isNaN(v.h) ? delete p.heightCm : p.heightCm = v.h;
+    if (isNaN(v.lo)) { delete p.goalLow; delete p.goalHigh; } else Object.assign(p, { goalLow: v.lo, goalHigh: v.hi });
+    d ? p.deficitStart = d : delete p.deficitStart;
+    if (!isNaN(v.w)) { const t = today(), old = state.body.find(b => b.date === t); state.body = [...state.body.filter(b => b !== old), { waist: null, ...old, date: t, kg: v.w }]; }
+    save(); navigator.storage?.persist?.(); render(); toast('Info saved');
   },
   weigh: () => {
     const date = $('#bd').value, kg = readNum('#bk'), waist = readNum('#bw');
@@ -340,11 +397,21 @@ const CHANGE = {
   plan: (d, v) => { v === WEEK[C.parse(d.d).getDay()] ? delete state.overrides[d.d] : state.overrides[d.d] = v; save(); render(); },
   lift: (d, v) => { ui.lift = v; render(); },
   swap: (d, v) => { const a = state.active; a.entries[a.cur].id = v || PROGRAM[a.workout].ex[a.cur].id; save(); render(); },
+  known: (d, v, el) => {
+    const li = el.closest('.know'), id = li.dataset.id, e = C.allExercises(state).find(x => x.id === id);
+    const get = f => { const t = li.querySelector(`[data-f=${f}]`).value.trim().replace(',', '.'); return t === '' ? null : Number(t); };
+    const w = get('w'), r = get('r');
+    if (w === null || r === null) delete state.known[id];
+    else if (!(w <= 2000 && w >= (e.unit === 'body' ? -500 : 0))) { li.querySelector('p').textContent = 'Check the weight'; return; }
+    else if (!(Number.isInteger(r) && r >= 1 && r <= 30)) { li.querySelector('p').textContent = 'Reps should be 1 to 30'; return; }
+    else state.known[id] = { date: today(), w, r };
+    save(); li.querySelector('p').textContent = recommend(e);
+  },
   step: (d, v) => { const n = Number(v.replace(',', '.')); if (!(n >= .1 && n <= 100)) { toast('Use a number from 0.1 to 100.'); return; } state.steps[d.id] = n; save(); toast('Saved'); },
 };
 const showPlates = () => { const p = $('#plates'); if (p) p.innerHTML = plateHtml(readNum('#w'), activeEx(state.active.cur).bar); };
 document.addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b.dataset); } });
-document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value); });
+document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('input', e => { if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
