@@ -41,6 +41,5 @@ export const PROGRAM = {
 
 // Index 0 = Sunday
 export const WEEK = ['rest', 'upperA', 'lowerA', 'rest', 'upperB', 'lowerB', 'rest'];
-export const WEEK_NOTES = { 3: 'Rest or Pilates' };
 export const REST_LONG = 150;  // first two lifts, seconds
 export const REST_SHORT = 75;  // everything else

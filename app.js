@@ -1,5 +1,6 @@
-import { PROGRAM, WEEK, WEEK_NOTES, REST_LONG, REST_SHORT } from './program.js';
+import { PROGRAM, WEEK, REST_LONG, REST_SHORT } from './program.js';
 import * as C from './coach.js';
+import { sprite, SKINS, HAIRS, STYLES } from './sprites.js';
 
 const KEY = 'workout-coach:v1';
 const $ = s => document.querySelector(s);
@@ -56,7 +57,7 @@ function weekStrip() {
   const m = C.monday(ui.day);
   return `<div class="week">${[...Array(7)].map((_, i) => {
     const d = C.addDays(m, i), done = doneOn(d), w = done?.workout || C.planFor(state, d);
-    return `<button class="day ${d === today() ? 'today' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === ui.day}" aria-label="${dayName(d)}, ${sName(w)}${done ? ', done' : ''}"><span>${'MTWTFSS'[i]} ${C.parse(d).getDate()}</span>${w === 'rest' ? '<i class="rest"></i>' : plateIcon(w, done ? 'done' : '')}</button>`;
+    return `<button class="day ${d === today() ? 'today' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === ui.day}" aria-label="${dayName(d)}, ${sName(w)}${done ? ', done' : ''}${state.pilates[d] ? ', Pilates done' : ''}"><span>${'MTWTFSS'[i]} ${C.parse(d).getDate()}</span>${w === 'rest' ? '<i class="rest"></i>' : plateIcon(w, done ? 'done' : '')}<i class="pil ${state.pilates[d] ? 'on' : ''}"></i></button>`;
   }).join('')}</div>`;
 }
 function alerts() {
@@ -75,10 +76,15 @@ function alerts() {
   if (n >= 4) out.push(note('', `${n} sessions since your last backup. `, 'Clearing Chrome site data would erase them.', '<button class="btn" data-act="backup">Save backup</button>'));
   return out.join('');
 }
+const pilates = d => {
+  if (d > today() || C.beforeStart(state, d)) return '';
+  const on = !!state.pilates[d], n = C.pilatesInWeek(state, d);
+  return `<button class="check" role="checkbox" aria-checked="${on}" data-act="pilates" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>Pilates</b><span class="dim">${on ? 'Done' : 'Tick if you did it'}. ${n} this week</span></span></button>`;
+};
 function planList(w, light) {
   return `<ul class="list">${PROGRAM[w].ex.map(b => {
     const e = C.resolve(state, b), t = C.targetFor(state, e), why = t?.why || t?.note;
-    return `<li class="item"><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, C.setCount(e, light)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span><span class="count">${C.setCount(e, light)}&times;${e.lo}-${e.hi}</span></li>`;
+    return `<li class="item"><span class="fig">${sprite(e.id, w, state.look)}<span class="dim small">${C.setCount(e, light)}&times;${e.lo}-${e.hi}</span></span><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, C.setCount(e, light)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span></li>`;
   }).join('')}</ul>${PROGRAM[w].ex.some(b => !C.targetFor(state, C.resolve(state, b))) ? '<button class="btn" data-act="lifts">Enter my lifts</button>' : ''}`;
 }
 function upNext(d) {
@@ -92,7 +98,7 @@ function viewToday() {
   const light = done ? done.light : C.isLight(state, d);
   let body;
   if (done) {
-    body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item"><span class="grow"><b>${esc(e.name)}</b><span>${C.setsText(e, en.sets)}</span></span></li>` : ''; }).join('')}</ul>
+    body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item">${sprite(e.id, done.workout, state.look)}<span class="grow"><b>${esc(e.name)}</b><span>${C.setsText(e, en.sets)}</span></span></li>` : ''; }).join('')}</ul>
       ${done.note ? `<div class="card"><p>${esc(done.note)}</p></div>` : ''}<button class="btn" data-act="reopen" data-id="${done.id}">Edit this session</button>${upNext(d)}`;
   } else if (p) {
     const label = d === t ? 'Start session' : d > t ? 'Do it today instead' : `Log it for ${C.longDate(d).slice(0, -5)}`;
@@ -104,8 +110,8 @@ function viewToday() {
   return `<div class="stack">
     <div class="row between"><button class="link" data-act="day" data-d="${C.addDays(d, -7)}">Previous week</button>${d !== t ? `<button class="link" data-act="day" data-d="${t}">Today</button>` : ''}<button class="link" data-act="day" data-d="${C.addDays(d, 7)}">Next week</button></div>
     ${weekStrip()}
-    <div class="hero" data-s="${w}">${plateIcon(w, 'big')}<div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${p ? p.name : (!state.overrides[d] && WEEK_NOTES[C.parse(d).getDay()]) || 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
-    ${alerts()}${body}
+    <div class="hero" data-s="${w}">${plateIcon(w, 'big')}<div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${p ? p.name : C.beforeStart(state, d) ? 'Not started' : 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
+    ${alerts()}${pilates(d)}${body}
     ${done ? '' : `<label>Change this day<select data-act="plan" data-d="${d}">${[...Object.keys(PROGRAM), 'rest'].map(k => `<option value="${k}" ${k === w ? 'selected' : ''}>${sName(k)}</option>`).join('')}</select></label>`}
   </div>`;
 }
@@ -125,7 +131,7 @@ function viewSession() {
     const prev = C.historyFor(state, e.id).pop();
     const lastIso = !e.compound && k === n - 1;
     card = `<section class="card lift">
-      <div class="row between"><h2>${esc(e.name)}</h2><span class="count">${n}&times;${range(e)}</span></div>
+      <div class="row">${sprite(e.id, a.workout, state.look, 64)}<div class="grow"><h2>${esc(e.name)}</h2><p class="dim">${n} sets of ${range(e)}</p></div></div>
       <p>${t ? `Target: ${C.setsText(e, t.sets.slice(0, n), t.hi)}` : `First time logging this. Pick a weight you could do ${e.lo}-${e.hi} times with 1-2 reps left.`}</p>
       ${t?.why || t?.note ? `<p class="dim small">${esc(t.why || t.note)}</p>` : ''}
       ${prev ? `<p class="dim small">Last time: ${C.setsText(e, prev.sets)}</p>` : ''}
@@ -147,7 +153,8 @@ function viewSession() {
     ${bar(got, total)}
     ${ui.doneMsg ? note('good', ui.doneMsg[0], ui.doneMsg[1]) : ''}
     ${card}
-    <ul class="list">${a.entries.map((en, j) => { const x = activeEx(j), ok = en.sets.length >= need(j); return `<li><button class="item" data-act="go" data-i="${j}" ${j === i ? 'aria-current="step"' : ''}><span class="grow"><b>${esc(x.name)}</b><span class="dim small">${en.sets.length ? C.setsText(x, en.sets) : targetLine(x)}</span></span><span class="count ${ok ? 'ok' : ''}">${en.sets.length}/${need(j)}</span></button></li>`; }).join('')}</ul>
+    <ul class="list">${a.entries.map((en, j) => { const x = activeEx(j), ok = en.sets.length >= need(j); return `<li><button class="item" data-act="go" data-i="${j}" ${j === i ? 'aria-current="step"' : ''}>${sprite(x.id, a.workout, state.look, 48)}<span class="grow"><b>${esc(x.name)}</b><span class="dim small">${en.sets.length ? C.setsText(x, en.sets) : targetLine(x)}</span></span><span class="count ${ok ? 'ok' : ''}">${en.sets.length}/${need(j)}</span></button></li>`; }).join('')}</ul>
+    ${pilates(a.date)}
     <label>Session note<textarea id="note" rows="2" maxlength="500">${esc(a.note)}</textarea></label>
     <button class="btn ${i < 0 ? 'main' : ''}" data-act="finish">Finish session</button>
     <button class="link" data-act="discard">${a.prior ? 'Discard changes' : 'Discard session'}</button>
@@ -199,8 +206,9 @@ function viewProgress() {
   const past = state.sessions.filter(s => s.done).sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="stack"><h1>Progress</h1>
     <label>Lift<select data-act="lift">${Object.values(PROGRAM).map(w => `<optgroup label="${w.name}">${w.ex.flatMap(b => [b, ...(b.swaps || [])]).map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <div class="row">${sprite(e.id, Object.keys(PROGRAM).find(k => PROGRAM[k].ex.some(b => b.id === e.baseId)), state.look, 96)}<h2 class="grow">${esc(e.name)}</h2></div>
     <div class="card"><h2>Estimated one-rep max</h2>${bw == null ? '<p class="dim">Log your body weight first so this can include it.</p>' : chart(pts, e.unit === 'stack' ? '(stack)' : 'kg')}<p class="dim small">Worked out from your best set each session${e.unit === 'body' ? ', using your latest body weight' : ''}. Good for spotting a trend, not a number to attempt.</p></div>
-    <div class="card"><h2>${esc(e.name)}</h2><p>Next: ${targetLine(e)}</p>${h.length ? `<table><tr><th>Date</th><th>Sets</th></tr>${[...h].reverse().map(x => `<tr><td>${C.longDate(x.date).slice(4, -5)}</td><td>${C.setsText(e, x.sets)}${x.light ? ' <span class="dim">(lighter week)</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="dim">Nothing logged yet.</p>'}</div>
+    <div class="card"><h2>History</h2><p>Next: ${targetLine(e)}</p>${h.length ? `<table><tr><th>Date</th><th>Sets</th></tr>${[...h].reverse().map(x => `<tr><td>${C.longDate(x.date).slice(4, -5)}</td><td>${C.setsText(e, x.sets)}${x.light ? ' <span class="dim">(lighter week)</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="dim">Nothing logged yet.</p>'}</div>
     <h2>Sessions</h2>${past.length ? `<ul class="list">${past.map(s => `<li><button class="item" data-act="open" data-d="${s.date}"><span><b>${sName(s.workout)}</b><span class="dim small">${dayName(s.date)}</span></span><span class="count">${s.entries.reduce((n, x) => n + x.sets.length, 0)} sets</span></button></li>`).join('')}</ul>` : '<p class="dim">Finished sessions show up here.</p>'}
   </div>`;
 }
@@ -213,7 +221,7 @@ function viewLifts() {
     <p>Type a recent hard set for each lift: the weight and the reps you got. Your next target appears underneath. Skip any you don't know.</p>
     ${Object.entries(PROGRAM).map(([k, w]) => `<h2>${w.name}</h2><ul class="list" data-s="${k}">${w.ex.filter(b => !seen.has(b.id) && seen.add(b.id)).map(b => {
       const e = C.resolve(state, b), n = state.known[e.id], last = C.historyFor(state, e.id).pop(), top = last?.sets.reduce((a, x) => x.w > a.w || (x.w === a.w && x.r > a.r) ? x : a);
-      return `<li class="know" data-id="${e.id}"><h2>${esc(e.name)}</h2><div class="two"><label>${{ hand: 'Kg per hand', stack: 'Stack number', body: 'Added kg (- for assisted)' }[e.unit] || 'Weight (kg)'}<input data-act="known" data-f="w" inputmode="${e.unit === 'body' ? 'text' : 'decimal'}" autocomplete="off" value="${n?.w ?? ''}" placeholder="${top?.w ?? ''}"></label><label>Reps<input data-act="known" data-f="r" inputmode="numeric" autocomplete="off" value="${n?.r ?? ''}" placeholder="${top?.r ?? ''}"></label></div><p class="dim">${recommend(e)}</p></li>`;
+      return `<li class="know" data-id="${e.id}"><div class="row">${sprite(e.id, k, state.look, 48)}<h2 class="grow">${esc(e.name)}</h2></div><div class="two"><label>${{ hand: 'Kg per hand', stack: 'Stack number', body: 'Added kg (- for assisted)' }[e.unit] || 'Weight (kg)'}<input data-act="known" data-f="w" inputmode="${e.unit === 'body' ? 'text' : 'decimal'}" autocomplete="off" value="${n?.w ?? ''}" placeholder="${top?.w ?? ''}"></label><label>Reps<input data-act="known" data-f="r" inputmode="numeric" autocomplete="off" value="${n?.r ?? ''}" placeholder="${top?.r ?? ''}"></label></div><p class="dim">${recommend(e)}</p></li>`;
     }).join('')}</ul>`).join('')}
     <button class="btn main" data-act="tab" data-t="today">See my next session</button></div>`;
 }
@@ -223,6 +231,13 @@ function viewYou() {
   const p = state.plan, adv = C.weightAdvice(state, today()), wk = C.weeklyAverages(state), t = today(), cur = state.body.find(b => b.date === t);
   const rows = [...state.body].sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="stack"><h1>You</h1>
+    <div class="card me">${sprite('skip', 'upperA', state.look, 192)}
+      <details ${ui.look ? 'open' : ''}><summary data-look>Make it look like me</summary>
+        <p class="dim">Skin</p><div class="sw">${SKINS.map((c, i) => `<button data-act="look" data-k="skin" data-v="${i}" aria-label="Skin tone ${i + 1}" aria-pressed="${i === state.look.skin}" style="background:${c}"></button>`).join('')}</div>
+        <p class="dim">Hair colour</p><div class="sw">${HAIRS.map((c, i) => `<button data-act="look" data-k="hair" data-v="${i}" aria-label="Hair colour ${i + 1}" aria-pressed="${i === state.look.hair}" style="background:${c}"></button>`).join('')}</div>
+        <label>Hair style<select data-act="hairstyle">${Object.entries(STYLES).map(([k, l]) => `<option value="${k}" ${k === state.look.style ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <div class="two">${[['beard', 'Beard'], ['glasses', 'Glasses']].map(([k, l]) => `<button class="check" role="checkbox" aria-checked="${state.look[k]}" data-act="look" data-k="${k}"><span class="box">${state.look[k] ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><b>${l}</b></button>`).join('')}</div>
+      </details></div>
     <div class="card"><h2>My info</h2>
       <div class="two"><label>Height (cm)<input id="ph" inputmode="decimal" autocomplete="off" value="${p.heightCm ?? ''}"></label><label>Weight today (kg)<input id="pw" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}" placeholder="${C.latestWeight(state) ?? ''}"></label></div>
       <div class="two"><label>Goal from (kg)<input id="pl" inputmode="decimal" autocomplete="off" value="${p.goalLow ?? ''}"></label><label>Goal to (kg)<input id="pg" inputmode="decimal" autocomplete="off" value="${p.goalHigh ?? ''}"></label></div>
@@ -255,6 +270,7 @@ function viewMore() {
 /* ---------- render ---------- */
 const VIEWS = { today: viewToday, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore };
 function render(top) {
+  const root = document.documentElement.style; root.setProperty('--skin', SKINS[state.look.skin]); root.setProperty('--hair', HAIRS[state.look.hair]);
   $('#app').innerHTML = VIEWS[ui.tab]();
   $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === (ui.tab === 'lifts' ? 'you' : ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake();
@@ -295,8 +311,13 @@ function download(name, text, type) {
 $('#file').addEventListener('change', async ev => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
   try {
-    const next = C.validate(JSON.parse(await f.text()));
-    if ((state.sessions.length || state.body.length || state.active) && !await ask('Replace what is on this phone?', `The file has ${next.sessions.length} sessions. The ${state.sessions.length} on this phone will be overwritten.`, 'Replace')) return;
+    const raw = await f.text(), next = C.validate(JSON.parse(raw));
+    if ((state.sessions.length || state.active) && !await ask('Replace what is on this phone?', `The file has ${next.sessions.length} sessions. The ${state.sessions.length} on this phone will be overwritten.`, 'Replace')) return;
+    if (!state.sessions.length && !state.active) { // fresh phone: keep lifts typed in before the file was loaded
+      for (const [id, k] of Object.entries(state.known)) if (!next.targets[id] && !next.known[id] && !C.historyFor(next, id).length) next.known[id] = k;
+      next.pilates = { ...state.pilates, ...next.pilates };
+      if (!JSON.parse(raw).look) next.look = state.look;
+    }
     state = next; broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = null; save(); render(true); toast('Data imported');
   } catch (e) { toast(e instanceof SyntaxError ? 'That file is not valid JSON.' : e.message); }
 });
@@ -362,6 +383,8 @@ const ACT = {
     state.active = { id: s.id, date: s.date, workout: s.workout, light: !!s.light, note: s.note || '', cur: 0, restEnd: null, entries, prior: s };
     save(); render(true);
   },
+  pilates: d => { state.pilates[d.d] ? delete state.pilates[d.d] : state.pilates[d.d] = true; save(); render(); },
+  look: d => { ui.look = true; const l = state.look; d.v === undefined ? l[d.k] = !l[d.k] : l[d.k] = +d.v; save(); render(); },
   lifts: () => { ui.tab = 'lifts'; render(true); },
   saveinfo: () => {
     const v = { h: readNum('#ph'), w: readNum('#pw'), lo: readNum('#pl'), hi: readNum('#pg') }, d = $('#pd').value, bad = (x, a, b) => !isNaN(x) && (x < a || x > b);
@@ -395,6 +418,7 @@ const ACT = {
 };
 const CHANGE = {
   plan: (d, v) => { v === WEEK[C.parse(d.d).getDay()] ? delete state.overrides[d.d] : state.overrides[d.d] = v; save(); render(); },
+  hairstyle: (d, v) => { ui.look = true; state.look.style = v; save(); render(); },
   lift: (d, v) => { ui.lift = v; render(); },
   swap: (d, v) => { const a = state.active; a.entries[a.cur].id = v || PROGRAM[a.workout].ex[a.cur].id; save(); render(); },
   known: (d, v, el) => {

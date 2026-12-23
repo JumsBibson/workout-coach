@@ -1,0 +1,190 @@
+// Pixel lifter. Each exercise is two or more poses of a jointed figure, rasterised onto a 32x32 grid.
+// Joints: S shoulder, H hip, K knee, F foot, E elbow, W hand, D head centre. A "2" suffix is the other limb.
+// Colours are CSS variables, so the figure follows the person's chosen look and the session colour.
+const N = 32;
+
+const HEADS = { // u = forwards, v = down towards the neck
+  up: (u, v) => [u, v], back: (u, v) => [v, -u], prone: (u, v) => [v, u], curl: (u, v) => [-v, u],
+};
+
+function raster(f, look, front) {
+  const g = new Map();
+  const px = (x, y, c) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < N && y < N) g.set(y * N + x, c); };
+  const line = (a, b, c, w = 1) => {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * 1.5)), o = (w - 1) / 2;
+    for (let i = 0; i <= n; i++) { const x = a[0] + (b[0] - a[0]) * i / n, y = a[1] + (b[1] - a[1]) * i / n; for (let p = 0; p < w; p++) for (let q = 0; q < w; q++) px(x + p - o, y + q - o, c); }
+  };
+  const rect = (x, y, w, h, c) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) px(x + i, y + j, c); };
+  const disc = (x, y, r, c) => { for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (i * i + j * j <= r * r + r * .6) px(x + i, y + j, c); };
+  const kit = list => (list || []).forEach(([k, ...a]) => {
+    if (k === 'plate') { disc(a[0], a[1], 4, 'plate'); disc(a[0], a[1], 2, 'plate2'); px(a[0], a[1], 'metal'); }
+    else if (k === 'db') { rect(a[0] - 3, a[1] - 1, 7, 1, 'metal'); rect(a[0] - 3, a[1] - 2, 2, 3, 'plate'); rect(a[0] + 2, a[1] - 2, 2, 3, 'plate'); }
+    else if (k === 'line') line([a[0], a[1]], [a[2], a[3]], a[4], a[5]);
+    else if (k === 'rect') rect(...a);
+    else if (k === 'disc') disc(...a);
+    else if (k === 'arc') { const [x, y, rx, ry, c] = a; for (let t = 0; t <= 60; t++) px(x + rx * Math.cos(Math.PI * t / 60), y + ry * Math.sin(Math.PI * t / 60), c); }
+  });
+  const leg = (h, k, ft, far) => {
+    line(h, k, far ? 'shorts2' : 'shorts', 3); line(k, ft, far ? 'skin2' : 'skin', 2); line(h, [(h[0] + k[0]) / 2, (h[1] + k[1]) / 2], far ? 'shorts2' : 'shorts', 3);
+    const [dx, dy] = f.toe || [1, 0];
+    line(ft, [ft[0] + dx * (front ? 0 : 2), ft[1] + dy * 2], 'shoe', 2);
+  };
+  const arm = (s, e, w, far) => { line(s, e, far ? 'skin2' : 'skin', 2); line(e, w, far ? 'skin2' : 'skin', 2); line(s, [(s[0] * 3 + e[0]) / 4, (s[1] * 3 + e[1]) / 4], far ? 'shirt2' : 'shirt', 2); };
+
+  kit(f.behind);
+  if (f.K2) leg(f.H2 || f.H, f.K2, f.F2, !front);
+  leg(f.H, f.K, f.F);
+  if (front) { const y0 = f.S[1] - 1, y1 = f.H[1]; for (let y = y0; y <= y1; y++) { const inset = y > y0 + 4 ? 1 : 0; rect(f.S[0] + inset, y, f.S2[0] - f.S[0] + 1 - inset * 2, 1, 'shirt'); } rect(f.H[0] - 1, y1, f.H2[0] - f.H[0] + 3, 2, 'shorts'); }
+  else line(f.S, f.H, 'shirt', 4);
+  head(f.D, HEADS[f.face || 'up']);
+  arm(f.S, f.E, f.W);
+  if (f.E2) arm(f.S2 || f.S, f.E2, f.W2);
+  kit(f.kit);
+
+  function head([cx, cy], map) {
+    const at = (u, v, c) => { const [x, y] = map(u, v); px(cx + x, cy + y, c); };
+    const st = look.style, h = 'hair';
+    for (let u = -3; u <= 2; u++) for (let v = -3; v <= 2; v++) at(u, v, 'skin');
+    at(front ? -1 : -1, 3, 'skin'); at(0, 3, 'skin');
+    if (st !== 'bald') {
+      for (let u = -3; u <= 2; u++) { at(u, -3, h); if (st !== 'buzz') at(u, -4, h); }
+      if (st !== 'buzz') {
+        if (front) { at(-3, -2, h); at(2, -2, h); at(-3, -1, h); at(2, -1, h); at(-2, -2, h); }
+        else { for (let v = -2; v <= 0; v++) { at(-3, v, h); at(-2, v, h); } at(-1, -2, h); at(0, -2, h); }
+      } else if (!front) { at(-3, -2, h); at(-3, -1, h); }
+      if (st === 'long') for (let v = -2; v <= 4; v++) { at(front ? -4 : -4, v, h); at(-3, v, h); if (front) { at(3, v, h); at(2, v, h); } }
+      if (st === 'tail') { if (front) { at(3, -3, h); at(4, -2, h); at(4, -1, h); at(4, 0, h); } else { at(-4, -2, h); at(-5, -1, h); at(-5, 0, h); at(-5, 1, h); } }
+      if (st === 'curly') { [[-4, -3], [-3, -5], [-1, -5], [1, -5], [3, -3], [-4, -1]].forEach(([u, v]) => at(u, v, h)); }
+    }
+    if (look.beard) { if (front) { for (let u = -3; u <= 2; u++) at(u, 2, h); at(-3, 1, h); at(2, 1, h); at(-1, 3, h); at(0, 3, h); } else { for (let u = -1; u <= 2; u++) at(u, 2, h); at(-1, 1, h); at(2, 1, h); at(0, 3, h); } }
+    if (look.glasses) for (let u = front ? -3 : -1; u <= 2; u++) at(u, 0, 'glass');
+    if (front) { at(-2, 0, look.glasses ? 'lens' : 'eye'); at(1, 0, look.glasses ? 'lens' : 'eye'); } else at(1, 0, look.glasses ? 'lens' : 'eye');
+  }
+  return g;
+}
+
+/* ---------- pose helpers ---------- */
+const stand = { S: [14, 12], H: [14, 19], K: [14, 24], F: [13, 29], D: [15, 7] };
+const seat = { S: [11, 14], H: [11, 22], K: [17, 22], F: [17, 29], D: [12, 9] };
+const front = (o = {}) => { const d = o.dy || 0; return { S: [12, 13 + d], S2: [19, 13 + d], H: [14, 20 + d], H2: [18, 20 + d], K: [13, 25 + d], K2: [19, 25 + d], F: [13, 29 + d], F2: [19, 29 + d], D: [16, 8 + d], ...o }; };
+const mirror = ([x, y]) => [31 - x, y];
+const both = (E, W) => ({ E, W, E2: mirror(E), W2: mirror(W) });
+const floor = ['rect', 0, 31, 32, 1, 'floor'];
+const bench = ['rect', 4, 22, 18, 2, 'pad'], bl = ['rect', 6, 24, 1, 7, 'metal2'], br = ['rect', 19, 24, 1, 7, 'metal2'];
+const chair = [['rect', 6, 25, 10, 2, 'pad'], ['rect', 10, 27, 2, 4, 'metal2'], ['line', 7, 13, 7, 25, 'pad', 2]];
+const tower = (w, top) => [['rect', 27, 1, 1, 30, 'metal2'], ['rect', 30, 1, 1, 30, 'metal2'], ['rect', 28, w, 2, 6, 'plate'], ...(top ? [['rect', 18, 1, 13, 1, 'metal2']] : [])];
+const cable = (x, y, W) => ['line', x, y, W[0], W[1], 'metal'];
+const P = (base, o) => ({ ...base, ...o });
+
+const benchBody = { S: [10, 20], H: [18, 20], K: [24, 19], F: [24, 29], D: [5, 19], face: 'back' };
+const incline = { S: [10, 15], H: [16, 23], K: [22, 21], F: [23, 29], D: [9, 9] };
+const inclineKit = [['line', 6, 13, 14, 26, 'pad', 2], ['rect', 13, 26, 8, 2, 'pad'], ['rect', 16, 28, 1, 3, 'metal2']];
+const prone = { S: [16, 12], H: [10, 21], K: [8, 26], F: [5, 29], D: [19, 7] };
+const proneKit = [['line', 21, 14, 14, 25, 'pad', 2], ['rect', 18, 21, 1, 10, 'metal2'], ['rect', 14, 30, 9, 1, 'metal2']];
+const press = [['line', 9, 30, 29, 10, 'metal2'], ['line', 3, 17, 8, 27, 'pad', 2], ['rect', 7, 27, 6, 2, 'pad']];
+const barFront = y => [['rect', 3, y, 26, 1, 'metal'], ['rect', 3, y - 3, 2, 7, 'plate'], ['rect', 27, y - 3, 2, 7, 'plate'], ['rect', 1, y - 2, 2, 5, 'plate2'], ['rect', 29, y - 2, 2, 5, 'plate2']];
+
+const POSES = {
+  bench: [
+    P(benchBody, { behind: [bench, bl, br], E: [11, 15], W: [11, 11], kit: [['plate', 11, 9]] }),
+    P(benchBody, { behind: [bench, bl, br], E: [14, 19], W: [11, 17], kit: [['plate', 11, 15]] })],
+  decline: [
+    P(benchBody, { behind: [['line', 4, 26, 21, 20, 'pad', 2], bl, br], S: [10, 21], H: [18, 18], D: [5, 22], K: [24, 19], F: [23, 25], E: [12, 16], W: [12, 12], kit: [['plate', 12, 10]] }),
+    P(benchBody, { behind: [['line', 4, 26, 21, 20, 'pad', 2], bl, br], S: [10, 21], H: [18, 18], D: [5, 22], K: [24, 19], F: [23, 25], E: [15, 19], W: [12, 18], kit: [['plate', 12, 16]] })],
+  'incline-db': [
+    P(incline, { behind: inclineKit, E: [14, 12], W: [16, 7], kit: [['db', 16, 6]] }),
+    P(incline, { behind: inclineKit, E: [15, 19], W: [17, 14], kit: [['db', 17, 13]] })],
+  'cs-row': [
+    P(prone, { behind: proneKit, E: [18, 17], W: [18, 22], kit: [['db', 18, 23]] }),
+    P(prone, { behind: proneKit, E: [10, 13], W: [14, 17], kit: [['db', 14, 18]] })],
+  pulldown: [
+    P(seat, { behind: [...chair.slice(0, 2), ...tower(24, 1), cable(18, 1, [18, 6])], E: [15, 10], W: [17, 7], kit: [['line', 13, 6, 23, 6, 'metal'], ['rect', 15, 19, 5, 2, 'pad']] }),
+    P(seat, { behind: [...chair.slice(0, 2), ...tower(13, 1), cable(18, 1, [18, 14])], S: [10, 14], E: [11, 19], W: [16, 15], kit: [['line', 12, 14, 22, 14, 'metal'], ['rect', 15, 19, 5, 2, 'pad']] })],
+  lateral: [
+    front({ ...both([10, 17], [10, 21]), kit: [['db', 9, 22], ['db', 22, 22]] }),
+    front({ ...both([8, 13], [4, 13]), kit: [['db', 4, 13], ['db', 27, 13]] })],
+  pushdown: [
+    P(stand, { behind: [...tower(24, 1), cable(20, 1, [20, 13])], E: [14, 17], W: [19, 14], kit: [['line', 18, 13, 22, 13, 'metal', 1]] }),
+    P(stand, { behind: [...tower(15, 1), cable(20, 1, [19, 21])], E: [14, 17], W: [18, 21], kit: [['line', 17, 21, 21, 21, 'metal', 1]] })],
+  squat: [
+    P(stand, { E: [17, 16], W: [15, 12], kit: [['plate', 11, 12]], D: [16, 7] }),
+    P(stand, { S: [14, 17], H: [8, 23], K: [17, 22], F: [13, 29], D: [17, 12], E: [18, 20], W: [15, 17], kit: [['plate', 11, 16]] })],
+  rdl: [
+    P(stand, { E: [15, 17], W: [17, 21], kit: [['plate', 18, 21]] }),
+    P(stand, { S: [17, 16], H: [8, 18], K: [12, 23], F: [12, 29], D: [22, 14], E: [17, 20], W: [17, 24], kit: [['plate', 17, 25]] })],
+  'leg-press': [
+    { S: [7, 18], H: [10, 24], D: [7, 13], K: [16, 20], F: [21, 16], toe: [0, -1], E: [8, 23], W: [12, 26], behind: press, kit: [['line', 20, 11, 27, 18, 'metal', 2], ['plate', 26, 12]] },
+    { S: [7, 18], H: [10, 24], D: [7, 13], K: [14, 17], F: [17, 20], toe: [0, -1], E: [8, 23], W: [12, 26], behind: press, kit: [['line', 16, 15, 23, 22, 'metal', 2], ['plate', 22, 16]] }],
+  'leg-curl': [
+    { S: [9, 19], H: [17, 19], D: [4, 18], face: 'prone', K: [22, 20], F: [28, 20], toe: [0, 1], E: [9, 24], W: [6, 26], behind: [bench, bl, br], kit: [['disc', 27, 17, 1, 'pad']] },
+    { S: [9, 19], H: [17, 19], D: [4, 18], face: 'prone', K: [23, 20], F: [22, 12], toe: [1, 0], E: [9, 24], W: [6, 26], behind: [bench, bl, br], kit: [['disc', 19, 13, 1, 'pad']] }],
+  calf: [
+    P(stand, { F: [14, 27], S: [14, 11], H: [14, 18], K: [14, 23], D: [15, 6], toe: [1, -.5], E: [14, 15], W: [14, 19], kit: [['db', 14, 20], ['rect', 15, 28, 8, 3, 'pad']] }),
+    P(stand, { F: [14, 23], S: [14, 10], H: [14, 16], K: [14, 20], D: [15, 5], toe: [1, 1.5], E: [14, 12], W: [14, 16], kit: [['db', 14, 17], ['rect', 15, 28, 8, 3, 'pad']] })],
+  crunch: [
+    { S: [12, 15], H: [11, 22], K: [13, 28], F: [6, 29], toe: [-1, 0], D: [13, 10], E: [17, 13], W: [17, 9], behind: [...tower(24, 1), cable(20, 1, [18, 8])], kit: [['line', 16, 8, 19, 8, 'metal', 1]] },
+    { S: [16, 20], H: [10, 21], K: [13, 28], F: [6, 29], toe: [-1, 0], D: [20, 23], face: 'curl', E: [21, 19], W: [20, 17], behind: [...tower(16, 1), cable(20, 1, [20, 16])], kit: [['line', 18, 16, 22, 16, 'metal', 1]] }],
+  ohp: [
+    front({ ...both([10, 17], [10, 13]), kit: barFront(12) }),
+    front({ ...both([10, 9], [10, 5]), kit: barFront(3) })],
+  pullup: [
+    front({ dy: 0, S: [12, 14], S2: [19, 14], D: [16, 9], ...both([9, 9], [9, 4]), K: [14, 25], K2: [18, 25], F: [14, 29], F2: [18, 29], behind: [['rect', 2, 2, 28, 1, 'metal'], ['rect', 1, 1, 1, 31, 'metal2'], ['rect', 30, 1, 1, 31, 'metal2']] }),
+    front({ S: [12, 10], S2: [19, 10], D: [16, 5], H: [14, 16], H2: [18, 16], ...both([8, 10], [9, 4]), K: [14, 21], K2: [18, 21], F: [14, 25], F2: [18, 25], behind: [['rect', 2, 2, 28, 1, 'metal'], ['rect', 1, 1, 1, 31, 'metal2'], ['rect', 30, 1, 1, 31, 'metal2']] })],
+  'chest-press': [
+    P(seat, { behind: [...chair, ...tower(24)], E: [9, 18], W: [15, 17], kit: [['line', 16, 13, 16, 19, 'metal'], ['line', 16, 13, 27, 8, 'metal']] }),
+    P(seat, { behind: [...chair, ...tower(14)], E: [16, 16], W: [21, 16], kit: [['line', 22, 13, 22, 19, 'metal'], ['line', 22, 13, 27, 8, 'metal']] })],
+  dips: [
+    { S: [14, 11], H: [14, 18], K: [14, 23], F: [9, 26], D: [15, 6], E: [13, 14], W: [13, 17], behind: [['rect', 5, 18, 18, 1, 'metal'], ['rect', 6, 19, 1, 12, 'metal2'], ['rect', 21, 19, 1, 12, 'metal2']], kit: [['disc', 17, 22, 2, 'plate']] },
+    { S: [15, 14], H: [14, 21], K: [14, 26], F: [9, 28], D: [17, 9], E: [9, 14], W: [13, 17], behind: [['rect', 5, 18, 18, 1, 'metal'], ['rect', 6, 19, 1, 12, 'metal2'], ['rect', 21, 19, 1, 12, 'metal2']], kit: [['disc', 17, 26, 2, 'plate']] }],
+  'cable-row': [
+    { S: [11, 16], H: [8, 23], K: [15, 20], F: [20, 24], toe: [0, -1], D: [13, 11], E: [15, 18], W: [19, 17], behind: [['rect', 3, 26, 13, 2, 'pad'], ['rect', 8, 28, 1, 3, 'metal2'], ['line', 23, 20, 23, 28, 'metal', 1], ...tower(24), cable(27, 17, [20, 17])], kit: [['rect', 20, 15, 1, 5, 'metal']] },
+    { S: [8, 15], H: [8, 23], K: [15, 20], F: [20, 24], toe: [0, -1], D: [8, 10], E: [4, 19], W: [11, 19], behind: [['rect', 3, 26, 13, 2, 'pad'], ['rect', 8, 28, 1, 3, 'metal2'], ['line', 23, 20, 23, 28, 'metal', 1], ...tower(14), cable(27, 17, [12, 18])], kit: [['rect', 12, 16, 1, 5, 'metal']] }],
+  'face-pull': [
+    P(stand, { behind: [...tower(24), cable(27, 8, [21, 10])], E: [18, 12], W: [21, 10], D: [14, 7], kit: [['rect', 21, 9, 2, 3, 'metal']] }),
+    P(stand, { behind: [...tower(14), cable(27, 8, [18, 8])], S: [13, 12], E: [7, 11], W: [11, 5], D: [14, 7], kit: [['line', 12, 5, 19, 8, 'metal'], ['line', 12, 10, 19, 8, 'metal']] })],
+  curl: [
+    P(stand, { E: [14, 17], W: [16, 21], kit: [['db', 17, 22]] }),
+    P(stand, { E: [14, 17], W: [19, 13], kit: [['db', 20, 12]] })],
+  'trap-bar': [
+    P(stand, { S: [15, 15], H: [7, 21], K: [16, 22], F: [13, 29], D: [19, 11], E: [15, 20], W: [15, 25], kit: [['line', 8, 25, 23, 25, 'metal'], ['plate', 15, 26]] }),
+    P(stand, { E: [14, 17], W: [14, 21], kit: [['line', 7, 21, 22, 21, 'metal'], ['plate', 14, 22]] })],
+  'split-squat': [
+    { S: [13, 11], H: [13, 18], K: [18, 23], F: [18, 29], K2: [10, 24], F2: [5, 22], D: [14, 6], E: [13, 15], W: [13, 19], behind: [['rect', 1, 24, 8, 2, 'pad'], ['rect', 4, 26, 1, 5, 'metal2']], kit: [['db', 13, 20]] },
+    { S: [12, 15], H: [11, 22], K: [19, 23], F: [18, 29], K2: [10, 28], F2: [5, 22], D: [13, 10], E: [12, 19], W: [12, 23], behind: [['rect', 1, 24, 8, 2, 'pad'], ['rect', 4, 26, 1, 5, 'metal2']], kit: [['db', 12, 24]] }],
+  'leg-ext': [
+    P(seat, { behind: chair, E: [9, 18], W: [12, 23], kit: [['disc', 20, 27, 1, 'pad'], ['line', 17, 23, 21, 27, 'metal2']] }),
+    P(seat, { behind: chair, F: [25, 20], toe: [0, -1], E: [9, 18], W: [12, 23], kit: [['disc', 24, 17, 1, 'pad']] })],
+  'knee-raise': [
+    { S: [13, 11], H: [13, 18], K: [13, 24], F: [12, 28], D: [16, 7], E: [12, 7], W: [12, 3], behind: [['rect', 4, 2, 18, 1, 'metal'], ['rect', 27, 1, 1, 31, 'metal2'], ['line', 21, 2, 27, 2, 'metal2']] },
+    { S: [13, 11], H: [13, 18], K: [20, 17], F: [20, 23], D: [16, 7], E: [12, 7], W: [12, 3], behind: [['rect', 4, 2, 18, 1, 'metal'], ['rect', 27, 1, 1, 31, 'metal2'], ['line', 21, 2, 27, 2, 'metal2']] }],
+};
+const hands = both([9, 17], [7, 20]), handsUp = both([9, 15], [7, 18]);
+POSES.skip = [
+  front({ ...hands, behind: [['arc', 15.5, 20, 9, -19, 'rope']] }),
+  front({ ...hands, kit: [['arc', 15.5, 20, 9, -5, 'rope']] }),
+  front({ dy: -3, ...handsUp, F: [14, 25], F2: [18, 25], kit: [['arc', 15.5, 18, 9, 12, 'rope']] }),
+  front({ ...hands, behind: [['arc', 15.5, 20, 9, 4, 'rope']] }),
+];
+const FRONT = new Set(['lateral', 'ohp', 'pullup', 'skip']);
+export const SPRITES = Object.keys(POSES);
+
+const cache = new Map();
+export function sprite(id, session, look, size = 64) {
+  if (!POSES[id]) return '';
+  const key = id + JSON.stringify(look);
+  if (!cache.has(key)) cache.set(key, POSES[id].map((f, i) => {
+    const by = new Map();
+    for (const [k, c] of raster({ ...f, behind: [floor, ...(f.behind || [])] }, look, FRONT.has(id))) by.set(c, (by.get(c) || '') + `M${k % N} ${k / N | 0}h1v1h-1z`);
+    return `<g class="fr n${POSES[id].length} f${i}">${[...by].map(([c, d]) => `<path fill="var(--p-${c})" d="${d}"/>`).join('')}</g>`;
+  }).join(''));
+  return `<svg class="sprite" data-s="${session}" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" aria-hidden="true">${cache.get(key)}</svg>`;
+}
+
+export const SKINS = ['#ffe0c4', '#f2c29a', '#d99e6c', '#b0743f', '#7d4c28', '#55321c'];
+export const HAIRS = ['#1d1a22', '#4b2e1e', '#87552b', '#d8a84a', '#c4532a', '#a9adb8'];
+export const STYLES = { short: 'Short', buzz: 'Buzz cut', bald: 'Bald', curly: 'Curly', long: 'Long', tail: 'Ponytail' };
+export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: false };
+export function cleanLook(o) {
+  const l = { ...LOOK, ...(o && typeof o === 'object' ? o : {}) };
+  return { skin: SKINS[l.skin] ? +l.skin : LOOK.skin, hair: HAIRS[l.hair] ? +l.hair : LOOK.hair, style: Object.hasOwn(STYLES, l.style) ? l.style : LOOK.style, beard: !!l.beard, glasses: !!l.glasses };
+}

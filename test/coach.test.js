@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PROGRAM } from '../program.js';
 import * as c from '../coach.js';
+import { SPRITES, sprite, LOOK } from '../sprites.js';
 
 const S = (w, ...r) => r.map(x => ({ w, r: x }));
 const by = id => Object.values(PROGRAM).flatMap(w => w.ex).find(e => e.id === id);
@@ -92,4 +93,22 @@ test('recommendations explain themselves', () => {
   assert.match(c.nextTarget(by('squat'), S(100, 8, 8, 8)).why, /goes up/);
   assert.match(c.nextTarget(by('squat'), S(100, 8, 7, 7)).why, /One more rep on set 2/);
   assert.match(c.nextTarget(by('bench'), S(80, 8, 8, 8, 4)).why, /drops/);
+});
+test('nothing is planned before the first session; later weeks are normal', () => {
+  const s = c.emptyState();
+  s.sessions = [sess('2026-12-23', 'bench', S(80, 8))];
+  s.overrides = { '2026-12-24': 'lowerA', '2026-12-25': 'rest', '2026-12-26': 'upperB', '2026-12-27': 'lowerB' };
+  const from = (d, n) => Array.from({ length: n }, (_, i) => c.planFor(s, c.addDays(d, i)));
+  assert.deepEqual(from('2026-12-21', 7), ['rest', 'rest', 'upperA', 'lowerA', 'rest', 'upperB', 'lowerB'].map((x, i) => i === 2 ? 'rest' : x));
+  const normal = ['upperA', 'lowerA', 'rest', 'upperB', 'lowerB', 'rest', 'rest'];
+  assert.deepEqual(from('2026-12-28', 14), [...normal, ...normal]);
+});
+test('pilates can be ticked on any number of days', () => {
+  const s = c.emptyState(); s.pilates = { '2026-12-23': true, '2026-12-24': true, '2026-12-28': true };
+  assert.equal(c.pilatesInWeek(s, '2026-12-25'), 2);
+  assert.deepEqual(c.validate(JSON.parse(JSON.stringify(s))).pilates, s.pilates);
+  assert.match(c.toMarkdown(s, '2026-12-28'), /## Pilates/);
+});
+test('every exercise has its own figure', () => {
+  for (const e of c.allExercises(c.emptyState())) { assert.ok(SPRITES.includes(e.id), e.id); assert.match(sprite(e.id, 'upperA', LOOK), /f1/); }
 });

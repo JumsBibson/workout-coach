@@ -1,5 +1,6 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK } from './program.js';
+import { cleanLook } from './sprites.js';
 
 /* ---------- dates (local calendar days as YYYY-MM-DD) ---------- */
 export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -8,7 +9,11 @@ export const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n
 export const monday = s => addDays(s, -((parse(s).getDay() + 6) % 7));
 export const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 
-export const planFor = (state, date) => state.overrides?.[date] ?? WEEK[parse(date).getDay()];
+// The plan starts on the first logged day: nothing before it counts as missed.
+export const startDate = state => [...(state.sessions || []), state.active].filter(Boolean).map(s => s.date).sort()[0];
+export const beforeStart = (state, date) => { const s = startDate(state); return !!s && date < s; };
+export const planFor = (state, date) => state.overrides?.[date] ?? (beforeStart(state, date) ? 'rest' : WEEK[parse(date).getDay()]);
+export const pilatesInWeek = (state, date) => Object.keys(state.pilates || {}).filter(d => state.pilates[d] && monday(d) === monday(date)).length;
 
 /* ---------- exercises ---------- */
 export function resolve(state, base, swapId) {
@@ -175,7 +180,7 @@ export { longDate };
 
 export function toMarkdown(state, today) {
   const L = [];
-  if (state.mdHead) L.push(state.mdHead.trim(), '');
+  if (state.mdHead) L.push(state.mdHead.trim().replace('Wed rest or Pilates', 'Wed rest'), '');
   else {
     L.push('# Workout coach', '', '## Program', '');
     for (const w of Object.values(PROGRAM)) { L.push(`### ${w.name}`); w.ex.forEach((e, i) => L.push(`${i + 1}. ${e.name} ${e.sets}x${e.lo}-${e.hi}${e.each ? ' each side' : ''}`)); L.push(''); }
@@ -202,6 +207,8 @@ export function toMarkdown(state, today) {
     if (s.note) L.push('', s.note.replace(/\n/g, ' '));
     L.push('');
   }
+  const pil = Object.keys(state.pilates || {}).filter(d => state.pilates[d]).sort().reverse();
+  if (pil.length) L.push('## Pilates', '', ...pil.map(d => `- ${longDate(d)}`), '');
   if (state.body.length) {
     L.push('## Body', '', '| Date | Weight (kg) | Waist (cm) |', '|---|---|---|');
     for (const b of [...state.body].sort((x, y) => y.date.localeCompare(x.date))) L.push(`| ${longDate(b.date)} | ${b.kg ?? ''} | ${b.waist ?? ''} |`);
@@ -217,7 +224,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(PROGRAM, s.workout) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, pilates: {}, look: cleanLook(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a Workout Coach backup file.');
@@ -229,6 +236,8 @@ export function validate(raw) {
   s.targets = Object.fromEntries(Object.entries(obj(raw.targets)).filter(([, t]) => t && isDate(t.after) && okSets(t.sets) && t.sets.length));
   s.steps = Object.fromEntries(Object.entries(obj(raw.steps)).filter(([, v]) => n(v, 0.1, 100)));
   s.known = Object.fromEntries(Object.entries(obj(raw.known)).filter(([, k]) => k && isDate(k.date) && n(k.w, -500, 2000) && n(k.r, 1, 30)));
+  s.pilates = Object.fromEntries(Object.entries(obj(raw.pilates)).filter(([d, v]) => isDate(d) && v === true));
+  s.look = cleanLook(raw.look);
   s.lightWeeks = obj(raw.lightWeeks);
   const p = obj(raw.plan); s.plan = {};
   if (n(p.heightCm, 100, 250)) s.plan.heightCm = p.heightCm;
