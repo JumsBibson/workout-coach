@@ -1,6 +1,7 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK } from './program.js';
 import { cleanLook } from './sprites.js';
+import { cleanFood } from './meals.js';
 
 /* ---------- dates (local calendar days as YYYY-MM-DD) ---------- */
 export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -224,7 +225,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(PROGRAM, s.workout) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, pilates: {}, look: cleanLook(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, pilates: {}, look: cleanLook(), food: cleanFood(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a Workout Coach backup file.');
@@ -238,6 +239,7 @@ export function validate(raw) {
   s.known = Object.fromEntries(Object.entries(obj(raw.known)).filter(([, k]) => k && isDate(k.date) && n(k.w, -500, 2000) && n(k.r, 1, 30)));
   s.pilates = Object.fromEntries(Object.entries(obj(raw.pilates)).filter(([d, v]) => isDate(d) && v === true));
   s.look = cleanLook(raw.look);
+  s.food = cleanFood(raw.food);
   s.lightWeeks = obj(raw.lightWeeks);
   const p = obj(raw.plan); s.plan = {};
   if (n(p.heightCm, 100, 250)) s.plan.heightCm = p.heightCm;

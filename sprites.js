@@ -21,11 +21,12 @@ function raster(f, look, front) {
     else if (k === 'db') { rect(a[0] - 3, a[1] - 1, 7, 1, 'metal'); rect(a[0] - 3, a[1] - 2, 2, 3, 'plate'); rect(a[0] + 2, a[1] - 2, 2, 3, 'plate'); }
     else if (k === 'line') line([a[0], a[1]], [a[2], a[3]], a[4], a[5]);
     else if (k === 'rect') rect(...a);
+    else if (k === 'hat') { rect(a[0] - 3, a[1], 6, 3, 'white'); rect(a[0] - 4, a[1] - 3, 8, 3, 'white'); rect(a[0] - 2, a[1] - 4, 5, 1, 'white'); rect(a[0] - 3, a[1] + 2, 6, 1, 'white2'); }
     else if (k === 'disc') disc(...a);
     else if (k === 'arc') { const [x, y, rx, ry, c] = a; for (let t = 0; t <= 60; t++) px(x + rx * Math.cos(Math.PI * t / 60), y + ry * Math.sin(Math.PI * t / 60), c); }
   });
   const leg = (h, k, ft, far) => {
-    line(h, k, far ? 'shorts2' : 'shorts', 3); line(k, ft, far ? 'skin2' : 'skin', 2); line(h, [(h[0] + k[0]) / 2, (h[1] + k[1]) / 2], far ? 'shorts2' : 'shorts', 3);
+    line(h, k, far ? 'shorts2' : 'shorts', 3); line(k, ft, look.fem ? 'shorts' : far ? 'skin2' : 'skin', 2); line(h, [(h[0] + k[0]) / 2, (h[1] + k[1]) / 2], far ? 'shorts2' : 'shorts', 3);
     const [dx, dy] = f.toe || [1, 0];
     line(ft, [ft[0] + dx * (front ? 0 : 2), ft[1] + dy * 2], 'shoe', 2);
   };
@@ -34,7 +35,7 @@ function raster(f, look, front) {
   kit(f.behind);
   if (f.K2) leg(f.H2 || f.H, f.K2, f.F2, !front);
   leg(f.H, f.K, f.F);
-  if (front) { const y0 = f.S[1] - 1, y1 = f.H[1]; for (let y = y0; y <= y1; y++) { const inset = y > y0 + 4 ? 1 : 0; rect(f.S[0] + inset, y, f.S2[0] - f.S[0] + 1 - inset * 2, 1, 'shirt'); } rect(f.H[0] - 1, y1, f.H2[0] - f.H[0] + 3, 2, 'shorts'); }
+  if (front) { const y0 = f.S[1] - 1, y1 = f.H[1]; for (let y = y0; y <= y1; y++) { const inset = (y > y0 + 4 ? 1 : 0) + (look.fem && y > y0 + 2 && y < y1 - 1 ? 1 : 0); rect(f.S[0] + inset, y, f.S2[0] - f.S[0] + 1 - inset * 2, 1, 'shirt'); } rect(f.H[0] - 1, y1, f.H2[0] - f.H[0] + 3, 2, 'shorts'); }
   else line(f.S, f.H, 'shirt', 4);
   head(f.D, HEADS[f.face || 'up']);
   arm(f.S, f.E, f.W);
@@ -165,11 +166,20 @@ POSES.skip = [
   front({ dy: -3, ...handsUp, F: [14, 25], F2: [18, 25], kit: [['arc', 15.5, 18, 9, 12, 'rope']] }),
   front({ ...hands, behind: [['arc', 15.5, 20, 9, 4, 'rope']] }),
 ];
-const FRONT = new Set(['lateral', 'ohp', 'pullup', 'skip']);
+// Shoulder press pair shown next to Pilates
+POSES.press = [
+  front({ ...both([9, 16], [9, 11]), kit: [['db', 9, 10], ['db', 22, 10]] }),
+  front({ ...both([10, 9], [11, 4]), kit: [['db', 10, 3], ['db', 21, 3]] }),
+];
+// Chef flipping a pancake
+const chefKit = (y, x = 24) => [['hat', 16, 5], ['rect', 14, 15, 4, 8, 'white'], ['rect', 15, 16, 1, 1, 'metal2'], ['rect', 15, 19, 1, 1, 'metal2'], ['rect', 3, 25, 26, 2, 'pad'], ['rect', 4, 27, 24, 5, 'metal2'], ['rect', 6, 28, 8, 3, 'floor'], ['rect', 18, 28, 8, 3, 'floor'], ['rect', 21, 21, 7, 2, 'metal'], ['line', 18, 21, 21, 21, 'metal', 1], ['rect', x - 2, y, 5, 1, 'plate'], ['rect', x - 2, y + 1, 5, 1, 'plate2']];
+const chef = (hy, y) => front({ D: [16, 10], S: [12, 15], S2: [19, 15], E: [9, 18], W: [10, 22], E2: [21, 18], W2: [19, hy], kit: chefKit(y) });
+POSES.chef = [chef(21, 19), chef(20, 13), chef(20, 7), chef(20, 13)];
+const FRONT = new Set(['press', 'chef', 'lateral', 'ohp', 'pullup', 'skip']);
 export const SPRITES = Object.keys(POSES);
 
 const cache = new Map();
-export function sprite(id, session, look, size = 64) {
+export function sprite(id, session, look, size = 64, own = false) {
   if (!POSES[id]) return '';
   const key = id + JSON.stringify(look);
   if (!cache.has(key)) cache.set(key, POSES[id].map((f, i) => {
@@ -177,12 +187,13 @@ export function sprite(id, session, look, size = 64) {
     for (const [k, c] of raster({ ...f, behind: [floor, ...(f.behind || [])] }, look, FRONT.has(id))) by.set(c, (by.get(c) || '') + `M${k % N} ${k / N | 0}h1v1h-1z`);
     return `<g class="fr n${POSES[id].length} f${i}">${[...by].map(([c, d]) => `<path fill="var(--p-${c})" d="${d}"/>`).join('')}</g>`;
   }).join(''));
-  return `<svg class="sprite" data-s="${session}" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" aria-hidden="true">${cache.get(key)}</svg>`;
+  return `<svg class="sprite" ${own ? `style="--skin:${SKINS[look.skin]};--hair:${HAIRS[look.hair]}"` : ''} data-s="${session}" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" aria-hidden="true">${cache.get(key)}</svg>`;
 }
 
 export const SKINS = ['#ffe0c4', '#f2c29a', '#d99e6c', '#b0743f', '#7d4c28', '#55321c'];
 export const HAIRS = ['#1d1a22', '#4b2e1e', '#87552b', '#d8a84a', '#c4532a', '#a9adb8'];
 export const STYLES = { short: 'Short', buzz: 'Buzz cut', bald: 'Bald', curly: 'Curly', long: 'Long', tail: 'Ponytail' };
+export const PARTNER = { skin: 1, hair: 3, style: 'tail', beard: false, glasses: false, fem: true };
 export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: false };
 export function cleanLook(o) {
   const l = { ...LOOK, ...(o && typeof o === 'object' ? o : {}) };

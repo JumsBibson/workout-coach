@@ -1,6 +1,7 @@
 import { PROGRAM, WEEK, REST_LONG, REST_SHORT } from './program.js';
 import * as C from './coach.js';
-import { sprite, SKINS, HAIRS, STYLES } from './sprites.js';
+import { sprite, SKINS, HAIRS, STYLES, PARTNER } from './sprites.js';
+import * as F from './meals.js';
 
 const KEY = 'workout-coach:v1';
 const $ = s => document.querySelector(s);
@@ -79,7 +80,7 @@ function alerts() {
 const pilates = d => {
   if (d > today() || C.beforeStart(state, d)) return '';
   const on = !!state.pilates[d], n = C.pilatesInWeek(state, d);
-  return `<button class="check" role="checkbox" aria-checked="${on}" data-act="pilates" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>Pilates</b><span class="dim">${on ? 'Done' : 'Tick if you did it'}. ${n} this week</span></span></button>`;
+  return `<button class="check" role="checkbox" aria-checked="${on}" data-act="pilates" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>Pilates</b><span class="dim">${on ? 'Done' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${sprite('press', 'upperA', state.look, 48)}${sprite('press', 'her', PARTNER, 48, true)}</span></button>`;
 };
 function planList(w, light) {
   return `<ul class="list">${PROGRAM[w].ex.map(b => {
@@ -240,7 +241,7 @@ function viewYou() {
       </details></div>
     <div class="card"><h2>My info</h2>
       <div class="two"><label>Height (cm)<input id="ph" inputmode="decimal" autocomplete="off" value="${p.heightCm ?? ''}"></label><label>Weight today (kg)<input id="pw" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}" placeholder="${C.latestWeight(state) ?? ''}"></label></div>
-      <div class="two"><label>Goal from (kg)<input id="pl" inputmode="decimal" autocomplete="off" value="${p.goalLow ?? ''}"></label><label>Goal to (kg)<input id="pg" inputmode="decimal" autocomplete="off" value="${p.goalHigh ?? ''}"></label></div>
+      <div class="two"><label>Target weight: lowest (kg)<input id="pl" inputmode="decimal" autocomplete="off" value="${p.goalLow ?? ''}"></label><label>Target weight: highest (kg)<input id="pg" inputmode="decimal" autocomplete="off" value="${p.goalHigh ?? ''}"></label></div>
       <label>Calorie deficit starts<input id="pd" type="date" value="${p.deficitStart ?? ''}"></label>
       <button class="btn main" data-act="saveinfo">Save my info</button></div>
     <div class="card"><h2>My lifts</h2><p class="dim">Tell the app what you can lift now and it works out your next session.</p><button class="btn" data-act="lifts">Enter my lifts</button></div>
@@ -252,6 +253,55 @@ function viewYou() {
     ${p.daily?.length ? `<div class="card"><h2>Daily targets</h2>${p.daily.map(x => `<div class="row between"><span class="dim">${esc(x[0])}</span><span style="text-align:right">${esc(x[1])}</span></div>`).join('')}</div>` : ''}
     ${rows.length ? `<div class="card"><h2>Entries</h2><table><tr><th>Date</th><th>Weight</th><th>Waist</th><th></th></tr>${rows.map(b => `<tr><td>${C.longDate(b.date).slice(0, -5)}</td><td>${b.kg ?? '-'}</td><td>${b.waist ?? '-'}</td><td><button class="link" style="min-height:24px" data-act="delbody" data-d="${b.date}">Delete</button></td></tr>`).join('')}</table></div>` : ''}
   </div>`;
+}
+
+/* ---------- meals ---------- */
+const checkBox = (on, act, data, label) => `<button class="check" role="checkbox" aria-checked="${on}" data-act="${act}" ${data}><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><b>${esc(label)}</b></button>`;
+const shopFrom = () => C.monday(ui.day) === C.monday(today()) ? today() : C.monday(ui.day);
+function viewMeals() {
+  const d = ui.day, t = today(), pl = F.dayPlan(state, d), g = pl.target, b = F.baseTargets(state), food = state.food, m = C.monday(d);
+  const kinds = [...Array(7)].map((_, i) => F.dayKind(state, C.addDays(m, i))), n = k => kinds.filter(x => x === k).length;
+  const summary = [[n('lower'), 'leg day'], [n('upper'), 'upper body day'], [n('pilates'), 'Pilates day'], [n('rest'), 'rest day']].filter(x => x[0]).map(([c, l]) => `${c} ${l}${c > 1 ? 's' : ''}`).join(', ');
+  const from = shopFrom(), list = F.shopping(state, from), short = g.protein - pl.prot;
+  return `<div class="stack"><h1>Meals</h1>
+    <div class="card row">${sprite('chef', 'chef', state.look, 96)}<div class="grow"><h2>This week's menu</h2><p>${summary}. Meals are matched to your training.</p></div></div>
+    <div class="row between"><button class="link" data-act="day" data-d="${C.addDays(d, -7)}">Previous week</button>${d !== t ? `<button class="link" data-act="day" data-d="${t}">Today</button>` : ''}<button class="link" data-act="day" data-d="${C.addDays(d, 7)}">Next week</button></div>
+    ${weekStrip()}
+    <div><p class="dim">${dayName(d)}</p><h2>${g.title}</h2><p>${g.why}</p></div>
+    <div class="card macro"><p><b>${Math.round(pl.kcal / 10) * 10}</b><span class="dim">kcal, aim ${g.kcal}</span></p><p><b>${Math.round(pl.prot)} g</b><span class="dim">protein, aim ${g.protein} g</span></p></div>
+    ${g.early ? `<p class="dim">Your calorie deficit starts ${C.longDate(state.plan.deficitStart).slice(4)}, so this day has about 500 kcal extra.</p>` : ''}
+    ${d.endsWith('-12-25') ? note('good', 'Christmas Day', 'Eat what you like. The plan will be here tomorrow.') : ''}
+    ${short > 10 ? note('warn', `${Math.round(short)} g short on protein`, 'Swap a meal below, or add a protein shake.') : ''}
+    <ul class="list">${pl.meals.map(x => `<li class="meal"><div class="row between"><span class="dim">${F.SLOTS[x.slot]}, ${x.mins} min</span><button class="link" data-act="swapmeal" data-slot="${x.slot}" aria-label="Swap ${esc(x.name)}">Swap</button></div><h2>${esc(x.name)}</h2><ul>${x.items.map(i => `<li>${F.amount(i.k, i.g)}</li>`).join('')}</ul><p>${esc(x.how)}</p><p class="dim">${Math.round(x.kcal / 5) * 5} kcal, ${Math.round(x.prot)} g protein</p></li>`).join('')}</ul>
+    <div class="card"><details data-keep="shop" ${ui.open?.shop ? 'open' : ''}><summary>Shopping list</summary><p class="dim">${from === t ? 'Today' : C.longDate(from).slice(0, -5)} to Sunday, for one person.</p>
+      ${list.map(([a, xs]) => `<h2>${a}</h2>${xs.map(x => { const on = !!food.shop[`${m}:${x.k}`]; return `<button class="buy" role="checkbox" aria-checked="${on}" data-act="shop" data-k="${m}:${x.k}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span>${x.text}</span></button>`; }).join('')}`).join('')}
+      <button class="btn" data-act="copyshop">Copy list</button></details></div>
+    <div class="card"><details data-keep="food" ${ui.open?.food ? 'open' : ''}><summary>Food settings</summary>
+      <label>Diet<select data-act="diet">${Object.entries(F.DIETS).map(([k, l]) => `<option value="${k}" ${k === food.diet ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <p class="dim">Leave out</p><div class="two">${Object.entries(F.AVOID).map(([k, l]) => checkBox(food.avoid.includes(k), 'avoid', `data-k="${k}"`, l)).join('')}</div>
+      <p class="dim small">With an allergy, always check the packet as well. This filter only knows the main ingredients.</p>
+      <div class="two"><label>Average calories a day<input data-act="foodnum" data-k="kcal" inputmode="numeric" autocomplete="off" value="${b.kcal}"></label><label>Protein a day (g)<input data-act="foodnum" data-k="protein" inputmode="numeric" autocomplete="off" value="${b.protein}"></label></div>
+      <p class="dim small">${b.guessed ? 'Add your weight on the You page for numbers based on you. ' : ''}Training days get more and rest days less, so the week averages out. Portions are estimates.</p></details></div>
+  </div>`;
+}
+
+/* ---------- fireworks: low-resolution canvas scaled up for chunky pixels ---------- */
+let fxRun = 0;
+function fireworks() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = $('#fx'), W = cv.width = Math.ceil(innerWidth / 5), H = cv.height = Math.ceil(innerHeight / 5), x = cv.getContext('2d'), run = ++fxRun;
+  const cols = ['#ff5268', '#5b9dff', '#ffcb3d', '#4fd077', '#e07be0', '#ffffff'], bits = [], t0 = performance.now(); let shot = 0, prev = t0;
+  cv.hidden = false;
+  const rockets = [...Array(7)].map((_, i) => ({ at: i * 260, x: W * (.15 + .7 * ((i * 0.381966 + .2) % 1)), y: H * (.16 + .34 * ((i * .618) % 1)), c: cols[i % cols.length] }));
+  const frame = now => {
+    if (run !== fxRun) return;
+    const t = now - t0, dt = Math.min(50, now - prev) / 1000; prev = now; x.clearRect(0, 0, W, H);
+    for (const r of rockets) { const q = (t - r.at) / 450; if (q > 0 && q < 1) { x.fillStyle = '#fff'; x.fillRect(r.x | 0, (H - (H - r.y) * q) | 0, 1, 3); } }
+    while (shot < rockets.length && t > rockets[shot].at + 450) { const r = rockets[shot++]; for (let k = 0; k < 44; k++) { const a = k / 44 * Math.PI * 2, v = k % 2 ? 34 : 19; bits.push({ x: r.x, y: r.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.1, c: k % 5 ? r.c : '#fff' }); } }
+    for (const b of bits) { b.life -= dt; if (b.life <= 0) continue; b.vy += 24 * dt; b.vx *= .985; b.x += b.vx * dt; b.y += b.vy * dt; if (b.life > .35 || (now / 60 | 0) % 2) { x.fillStyle = b.c; x.fillRect(b.x | 0, b.y | 0, b.life > .6 ? 2 : 1, b.life > .6 ? 2 : 1); } }
+    if (t < 3600) requestAnimationFrame(frame); else cv.hidden = true;
+  };
+  requestAnimationFrame(frame);
 }
 
 /* ---------- more ---------- */
@@ -268,11 +318,11 @@ function viewMore() {
 }
 
 /* ---------- render ---------- */
-const VIEWS = { today: viewToday, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore };
+const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore };
 function render(top) {
   const root = document.documentElement.style; root.setProperty('--skin', SKINS[state.look.skin]); root.setProperty('--hair', HAIRS[state.look.hair]);
   $('#app').innerHTML = VIEWS[ui.tab]();
-  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === (ui.tab === 'lifts' ? 'you' : ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
+  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === (ui.tab === 'lifts' ? 'you' : ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake();
   if (top) scrollTo(0, 0);
 }
@@ -325,7 +375,7 @@ $('#file').addEventListener('change', async ev => {
 /* ---------- actions ---------- */
 const readNum = sel => { const v = $(sel).value.trim().replace(',', '.').replace('\u2212', '-'); return v === '' ? NaN : Number(v); };
 const ACT = {
-  tab: d => { ui.tab = d.t; if (d.t === 'today') ui.day = today(); ui.edit = null; render(true); },
+  tab: d => { ui.tab = d.t; if (d.t === 'today' || d.t === 'meals') ui.day = today(); ui.edit = null; render(true); },
   day: d => { ui.day = d.d; render(); },
   open: d => { if (state.active) return toast('Finish the current session first.'); ui.tab = 'today'; ui.day = d.d; render(true); },
   light: () => { const k = C.monday(today()); state.lightWeeks[k] ? delete state.lightWeeks[k] : state.lightWeeks[k] = true; save(); render(); toast(state.lightWeeks[k] ? 'This week is now a lighter week' : 'Back to a normal week'); },
@@ -383,7 +433,15 @@ const ACT = {
     state.active = { id: s.id, date: s.date, workout: s.workout, light: !!s.light, note: s.note || '', cur: 0, restEnd: null, entries, prior: s };
     save(); render(true);
   },
-  pilates: d => { state.pilates[d.d] ? delete state.pilates[d.d] : state.pilates[d.d] = true; save(); render(); },
+  pilates: d => {
+    const on = !state.pilates[d.d];
+    if (on) state.pilates[d.d] = true; else delete state.pilates[d.d];
+    save(); render(); if (on) { fireworks(); toast(`Pilates done! ${C.pilatesInWeek(state, d.d)} this week`); } else { fxRun++; $('#fx').hidden = true; }
+  },
+  swapmeal: d => { const k = `${ui.day}:${d.slot}`; state.food.swaps[k] = (state.food.swaps[k] || 0) + 1; save(); render(); },
+  shop: d => { state.food.shop[d.k] ? delete state.food.shop[d.k] : state.food.shop[d.k] = true; save(); render(); },
+  copyshop: async () => { try { await navigator.clipboard.writeText(F.shopping(state, shopFrom()).map(([a, xs]) => `${a}\n${xs.map(x => `- ${x.text}`).join('\n')}`).join('\n\n')); toast('Shopping list copied'); } catch { toast('Could not copy the list.'); } },
+  avoid: d => { const f = state.food; f.avoid = f.avoid.includes(d.k) ? f.avoid.filter(a => a !== d.k) : [...f.avoid, d.k]; f.swaps = {}; save(); render(); },
   look: d => { ui.look = true; const l = state.look; d.v === undefined ? l[d.k] = !l[d.k] : l[d.k] = +d.v; save(); render(); },
   lifts: () => { ui.tab = 'lifts'; render(true); },
   saveinfo: () => {
@@ -391,7 +449,7 @@ const ACT = {
     if (['#ph', '#pw', '#pl', '#pg'].some(q => $(q).value.trim() && isNaN(readNum(q)))) return toast('Use numbers only.');
     if (bad(v.h, 100, 250)) return toast('Height should be in cm, 100 to 250.');
     if (bad(v.w, 20, 400) || bad(v.lo, 20, 400) || bad(v.hi, 20, 400)) return toast('Weights should be in kg. Check the numbers.');
-    if (isNaN(v.lo) !== isNaN(v.hi) || v.lo > v.hi) return toast('Fill in both goal weights, lowest first.');
+    if (isNaN(v.lo) !== isNaN(v.hi) || v.lo > v.hi) return toast('Fill in both target weights, lowest first.');
     const p = state.plan = { ...state.plan };
     isNaN(v.h) ? delete p.heightCm : p.heightCm = v.h;
     if (isNaN(v.lo)) { delete p.goalLow; delete p.goalHigh; } else Object.assign(p, { goalLow: v.lo, goalHigh: v.hi });
@@ -418,6 +476,14 @@ const ACT = {
 };
 const CHANGE = {
   plan: (d, v) => { v === WEEK[C.parse(d.d).getDay()] ? delete state.overrides[d.d] : state.overrides[d.d] = v; save(); render(); },
+  diet: (d, v) => { state.food.diet = v; state.food.swaps = {}; save(); render(); },
+  foodnum: (d, v) => {
+    const n = Number(v), [a, b] = d.k === 'kcal' ? [1200, 6000] : [40, 400];
+    if (v.trim() === '') state.food[d.k] = null;
+    else if (!(n >= a && n <= b)) return toast(`Use a number from ${a} to ${b}.`);
+    else state.food[d.k] = n;
+    save(); render();
+  },
   hairstyle: (d, v) => { ui.look = true; state.look.style = v; save(); render(); },
   lift: (d, v) => { ui.lift = v; render(); },
   swap: (d, v) => { const a = state.active; a.entries[a.cur].id = v || PROGRAM[a.workout].ex[a.cur].id; save(); render(); },
@@ -437,6 +503,7 @@ const showPlates = () => { const p = $('#plates'); if (p) p.innerHTML = plateHtm
 document.addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b.dataset); } });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('input', e => { if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;

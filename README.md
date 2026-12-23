@@ -23,6 +23,7 @@ Edit `program.js`, then bump `VERSION` in `sw.js`. Installed copies show "An upd
 | `program.js` | Exercises, sets, rep ranges, weekly schedule, rest times |
 | `coach.js` | Progression, lighter weeks, weight advice, export |
 | `app.js`, `style.css` | Interface |
+| `meals.js` | Ingredients, recipes, day targets, portion sizes, shopping list |
 | `sprites.js` | Pixel figure: poses for each exercise, look options |
 | `sw.js` | Offline cache and updates |
 
