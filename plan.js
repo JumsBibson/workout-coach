@@ -1,17 +1,29 @@
 // Turns someone's answers into a training week, calories and protein.
 import { LIB } from './program.js';
+import { matchActivity, matchInjury } from './match.js';
 
 export const GOALS = { lose: 'Lose fat', build: 'Build muscle', strong: 'Get stronger', fit: 'Keep fit' };
 export const LEVELS = { fresh: 'New to it', some: '6 months to 2 years', exp: 'More than 2 years' };
 export const PLACES = { gym: 'Full gym', home: 'Some equipment', none: 'No equipment' };
 export const KIT = { dumbbells: 'Dumbbells', bench: 'Bench', barbell: 'Barbell and plates', rack: 'Squat rack', pullbar: 'Pull-up bar', bands: 'Resistance bands', machines: 'Cables and machines' };
-export const SORE = { k: 'Knees', b: 'Lower back', s: 'Shoulders' };
+export const SORE = { k: 'Knees', b: 'Lower back', s: 'Shoulders', n: 'Neck', e: 'Elbows', w: 'Wrists or hands', h: 'Hips or hamstrings', a: 'Ankles or feet', c: 'Stomach or ribs' };
 // hard: counts as real training for food. legs: tiring for the legs, so keep leg day away from it.
 export const SPORTS = {
-  pilates: { name: 'Pilates' }, yoga: { name: 'Yoga' }, football: { name: 'Football', hard: true, legs: true }, cricket: { name: 'Cricket', hard: true },
+  pilates: { name: 'Pilates', pose: 'teaser' }, yoga: { name: 'Yoga' }, football: { name: 'Football', hard: true, legs: true }, cricket: { name: 'Cricket', hard: true },
   running: { name: 'Running', hard: true, legs: true }, cycling: { name: 'Cycling', hard: true, legs: true }, swimming: { name: 'Swimming', hard: true }, tennis: { name: 'Tennis', hard: true, legs: true },
   basketball: { name: 'Basketball', hard: true, legs: true }, boxing: { name: 'Boxing', hard: true }, golf: { name: 'Golf' }, hiking: { name: 'Hiking', legs: true },
 };
+export const poseOf = id => SPORTS[id].pose || id;
+export const cleanText = (v, max) => typeof v === 'string' ? v.replace(/'/g, '’').replace(/&/g, ' and ').replace(/[<>"`\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max).trim() : '';
+// Typed activities join the list above. Returns the id, or null if there is nothing usable.
+export function addOwn(text) {
+  const name = cleanText(text, 24), key = name.toLowerCase(), same = Object.entries(SPORTS).find(([, s]) => s.name.toLowerCase() === key);
+  if (!/[\p{L}\p{N}]/u.test(name)) return null;
+  if (same) return same[0];
+  const id = 'own-' + key.replace(/[^\p{L}\p{N}]+/gu, '-'), m = matchActivity(name);
+  SPORTS[id] ||= { name: name[0].toUpperCase() + name.slice(1), own: true, ...(m || { pose: 'jacks' }) };
+  return id;
+}
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const CHOICES = { // best first; the first one the person can do wins, the rest become swaps
@@ -29,15 +41,17 @@ const DAY = { // most important first, because shorter sessions cut from the end
   push: 'chest vpush incline delt tri', pull: 'vpull row rear bi core', legs: 'squat hinge lunge ham calf core2',
 };
 const SPLIT = { 2: ['fullA', 'fullB'], 3: ['fullA', 'fullB', 'fullC'], 4: ['upperA', 'lowerA', 'upperB', 'lowerB'], 5: ['upperA', 'lowerA', 'push', 'pull', 'legs'], 6: ['push', 'pull', 'legs', 'push', 'pull', 'legs'] };
-const FILL = ['inc-pushup', 'glute-bridge', 'dead-bug', 'bw-calf', 'sl-bridge'];
+// Everything to protect: ticked areas plus whatever the typed injuries mention.
+export const sparing = a => [...new Set([...a.sore, ...(a.hurt || []).flatMap(h => matchInjury(h).areas)])];
+const FILL = ['inc-pushup', 'glute-bridge', 'dead-bug', 'bw-calf', 'sl-bridge', 'superman', 'bw-squat', 'band-row', 'pull-apart', 'cable-row', 'pulldown', 'chest-press', 'leg-ext', 'cs-row'];
 export const maxDays = a => a.level === 'fresh' ? 4 : 6;
 const usesLegs = w => /^(lower|legs|full)/.test(w), usesUpper = w => /^(upper|full|push|pull)/.test(w);
 
 export const kitOf = a => new Set(a.place === 'gym' ? [...Object.keys(KIT), 'gym'] : a.place === 'home' ? a.kit : []);
 
 function exercises(w, a) {
-  const kit = kitOf(a), fresh = a.level === 'fresh' || a.age < 18, used = new Set(), out = [];
-  const can = id => LIB[id].needs.every(k => kit.has(k)) && ![...LIB[id].avoid].some(t => a.sore.includes(t));
+  const kit = kitOf(a), sore = sparing(a), fresh = a.level === 'fresh' || a.age < 18, used = new Set(), out = [];
+  const can = id => LIB[id].needs.every(k => kit.has(k)) && ![...LIB[id].avoid].some(t => sore.includes(t));
   const rank = id => LIB[id].unit === 'reps' ? 2 : fresh && LIB[id].adv ? 1 : 0;
   const main = fresh ? [8, 12] : { strong: [4, 6], build: [6, 10], lose: [6, 10], fit: [8, 12] }[a.goal];
   const lots = { fresh: [3, 2, 2], some: [3, 3, 2], exp: [4, 3, 3] }[a.level];
@@ -52,14 +66,14 @@ function exercises(w, a) {
     out.push({ id, sets, lo, hi, main: first, compound: big, swaps: list.slice(1, 4) });
   }
   // Little equipment plus an injury can leave a short list, so top it up with moves that suit almost anyone.
-  for (const id of FILL) if (out.length < 4 && !used.has(id)) { used.add(id); out.push({ id, sets: lots[1], lo: 8, hi: 15, main: false, compound: false, swaps: [] }); }
+  for (const id of FILL) if (out.length < 4 && !used.has(id) && can(id)) { used.add(id); out.push({ id, sets: lots[1], lo: 8, hi: 15, main: false, compound: false, swaps: [] }); }
   const chosen = out.slice(0, { 30: 4, 45: 5, 60: 6 }[a.mins]), ids = new Set(chosen.map(e => e.id));
   return chosen.map(e => ({ ...e, swaps: e.swaps.filter(s => !ids.has(s)) }));
 }
 
 // Push and pull days need a cable, bar or bands and healthy shoulders to be worth a session of their own.
 function splitFor(a) {
-  const n = a.days.length, kit = kitOf(a), can = slot => CHOICES[slot].split(' ').some(id => LIB[id].needs.every(k => kit.has(k)) && ![...LIB[id].avoid].some(t => a.sore.includes(t)));
+  const n = a.days.length, kit = kitOf(a), sore = sparing(a), can = slot => CHOICES[slot].split(' ').some(id => LIB[id].needs.every(k => kit.has(k)) && ![...LIB[id].avoid].some(t => sore.includes(t)));
   if (n < 5 || ['vpull', 'row', 'rear', 'bi', 'chest', 'vpush', 'delt', 'tri'].every(can)) return SPLIT[n];
   return ['upperA', 'lowerA', 'upperB', 'lowerB', ...(n === 5 ? ['fullA'] : ['upperA', 'lowerA'])];
 }
@@ -96,13 +110,17 @@ export function buildPlan(a) {
   for (const w of splitFor(a)) ex[w] ||= exercises(w, a);
   return { ex, week };
 }
+export const listOf = areas => areas.map(s => SORE[s].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
 export function reasons(a) {
   const r = [], c = calories(a), n = a.days.length;
   r.push(n <= 3 ? `${n} days a week, so every session trains your whole body.` : n === 4 ? '4 days a week, split into upper and lower body.' : `${n} days a week, split so each muscle rests before it works again.`);
   r.push({ gym: 'Uses the full gym.', home: 'Only uses the equipment you have.', none: 'No equipment needed. You progress by adding reps.' }[a.place]);
   if (a.level === 'fresh') r.push('Starts with simpler lifts and fewer sets while you learn the movements.');
   else if (a.place !== 'none') r.push({ strong: 'Heavier sets of 4-6 on the main lifts for strength.', build: 'Sets of 6-10 on the main lifts to build muscle.', lose: 'Lifting stays heavy enough to hold on to muscle while you lose fat.', fit: 'Sets of 8-12 for all-round fitness.' }[a.goal]);
-  if (a.sore.length) r.push(`Avoids lifts that load your ${a.sore.map(s => SORE[s].toLowerCase()).join(' and ')} hardest.`);
+  const spare = sparing(a), risky = (a.hurt || []).filter(h => matchInjury(h).doctor);
+  if (spare.length) r.push(`Avoids lifts that load your ${listOf(spare)} hardest.`);
+  if (Object.values(buildPlan(a).ex).some(l => l.length < 4)) r.push('That leaves only a few lifts. A physio can suggest more that are safe for you.');
+  if (risky.length) r.push(`You mentioned ${risky.join(', ')}. Check with a doctor or physio before you start.`);
   if (a.sports.some(s => SPORTS[s].legs && a.sportDays[s]?.length)) r.push('Leg work is kept away from your sport days where your week allows it.');
   r.push(a.goal === 'lose' && !c.cut ? 'Food is set to keep your weight steady rather than lose, which is the safer choice for your age or weight.' : `About ${c.kcal} calories and ${c.protein} g protein a day.`);
   return r;
@@ -113,6 +131,6 @@ const dayList = v => Array.isArray(v) ? [...new Set(v)].filter(d => Number.isInt
 export function cleanAnswers(o = {}) {
   const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b ? v : null, sports = many(o?.sports, SPORTS);
   return { sex: ['m', 'f', 'x'].includes(o?.sex) ? o.sex : null, age: num(o?.age, 13, 100), cm: num(o?.cm, 120, 230), kg: num(o?.kg, 30, 300), target: num(o?.target, 30, 300),
-    goal: pick(o?.goal, GOALS, null), level: pick(o?.level, LEVELS, null), place: pick(o?.place, PLACES, null), kit: many(o?.kit, KIT), sore: many(o?.sore, SORE),
+    goal: pick(o?.goal, GOALS, null), level: pick(o?.level, LEVELS, null), place: pick(o?.place, PLACES, null), kit: many(o?.kit, KIT), sore: many(o?.sore, SORE), hurt: Array.isArray(o?.hurt) ? [...new Set(o.hurt.map(h => cleanText(h, 40)).filter(Boolean))].slice(0, 8) : [],
     days: dayList(o?.days), mins: [30, 45, 60].includes(o?.mins) ? o.mins : 60, sports, sportDays: Object.fromEntries(sports.map(s => [s, dayList(o?.sportDays?.[s])])) };
 }

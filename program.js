@@ -101,6 +101,12 @@ add('crunch', 'Cable crunch', 'kg', 5, 'machines', 'b');
 add('knee-raise', 'Hanging knee raise', 'body', 2.5, 'pullbar', 's');
 add('dead-bug', 'Dead bug', 'reps', 1, '', '', { each: true });
 add('floor-crunch', 'Crunch', 'reps', 1, '', 'b');
+// More areas to protect: e elbows, w wrists and hands, n neck, h hips and hamstrings, a ankles and feet, c stomach and ribs.
+for (const [area, ids] of Object.entries({
+  e: 'bench decline dips close-pushup pike pullup pushdown db-tri curl band-curl', w: 'bench decline dips pushup inc-pushup close-pushup pike ohp db-press pullup knee-raise rdl db-rdl trap-bar curl db-tri',
+  n: 'squat ohp db-press pike pullup superman lateral band-lateral crunch floor-crunch', h: 'squat leg-press hip-thrust rdl db-rdl trap-bar split-squat lunge bw-lunge step-up sl-bridge leg-curl knee-raise',
+  a: 'squat trap-bar split-squat lunge bw-lunge step-up calf db-calf bw-calf', c: 'squat leg-press hip-thrust rdl trap-bar ohp dips pullup superman crunch knee-raise floor-crunch',
+})) for (const id of ids.split(' ')) lib[id].avoid += area;
 export const LIB = lib;
 export const NAMES = { upperA: 'Upper A', lowerA: 'Lower A', upperB: 'Upper B', lowerB: 'Lower B', fullA: 'Full Body A', fullB: 'Full Body B', fullC: 'Full Body C', push: 'Push', pull: 'Pull', legs: 'Legs' };
 

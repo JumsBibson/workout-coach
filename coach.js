@@ -1,6 +1,6 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
-import { SPORTS, calories, cleanAnswers } from './plan.js';
+import { SPORTS, addOwn, calories, cleanAnswers } from './plan.js';
 import { cleanLook } from './sprites.js';
 import { cleanFood } from './meals.js';
 
@@ -285,7 +285,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a +EXP backup file.');
@@ -298,6 +298,7 @@ export function validate(raw) {
   s.steps = Object.fromEntries(Object.entries(obj(raw.steps)).filter(([, v]) => n(v, 0.1, 100)));
   s.known = Object.fromEntries(Object.entries(obj(raw.known)).filter(([, k]) => k && isDate(k.date) && n(k.w, -500, 2000) && n(k.r, 1, 30)));
 const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => isDate(d) && v === true));
+  s.own = Array.isArray(raw.own) ? raw.own.slice(0, 40).filter(addOwn) : [];
   s.act = Object.fromEntries(Object.entries({ ...(raw.pilates && { pilates: raw.pilates }), ...obj(raw.act) }).filter(([k]) => Object.hasOwn(SPORTS, k)).map(([k, v]) => [k, days(v)]));
   delete s.pilates;
   s.sports = Array.isArray(raw.sports) ? [...new Set(raw.sports)].filter(k => Object.hasOwn(SPORTS, k)) : ['pilates'];

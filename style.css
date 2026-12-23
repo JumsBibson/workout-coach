@@ -166,3 +166,11 @@ body { --u: 96px; } body.at-welcome, #scene.go { --u: min(45vw, 230px); }
 #scene.go .leap { animation: leap 3s both; } @keyframes leap { 0%, 17.9% { opacity: 0; transform: none; } 18% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.2,.7,.4,1); } 28% { opacity: 1; transform: translate(22%, -48%); animation-timing-function: cubic-bezier(.6,0,.8,.4); } 38% { opacity: 1; transform: translate(45%, 0); } 38.1%, 100% { opacity: 0; transform: translate(45%, 0); } }
 #scene.go .dash { animation: dash 3s linear both; } #scene.go .dash .sprite { --t: .28s; } @keyframes dash { 0%, 38% { opacity: 0; transform: translateX(45%); } 38.1% { opacity: 1; transform: translateX(45%); } 92%, 100% { opacity: 1; transform: translateX(100vw); } }
 @media (max-height: 520px) { .setting-up:not(.at-welcome) #scene:not(.go) { display: none; } .setting-up main { padding-bottom: 40px; } }
+
+.perform { display: grid; } .perform > .duo { grid-area: 1 / 1; } #party .perform .duo .sprite { background: none; } #party h2 { overflow-wrap: anywhere; }
+.doing { animation: doing 5s step-end both; } @keyframes doing { 0% { opacity: 1; } 36%, 100% { opacity: 0; } }
+.yay { opacity: 0; animation: yay 5s step-end both; } @keyframes yay { 0% { opacity: 0; } 36%, 100% { opacity: 1; } }
+.yay .sprite { translate: 0 0; animation: hop .56s cubic-bezier(.2,.7,.4,1) infinite alternate; } #party .yay { --t: 1.12s; } @keyframes hop { from { translate: 0 4px; } to { translate: 0 -30px; } }
+@media (prefers-reduced-motion: reduce) { .doing { animation: none; opacity: 0; } .yay { animation: none; opacity: 1; } .yay .sprite { animation: none; } }
+.chip { overflow-wrap: anywhere; }
+.card { scroll-margin-top: 20px; }

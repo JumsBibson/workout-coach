@@ -4,6 +4,7 @@ import { LIB, NAMES, PROGRAM, useProgram, goodProgram } from '../program.js';
 import * as P from '../plan.js';
 import * as C from '../coach.js';
 import * as F from '../meals.js';
+import { matchInjury } from '../match.js';
 import { SPRITES } from '../sprites.js';
 
 const A = o => P.cleanAnswers({ sex: 'm', age: 30, cm: 178, kg: 80, goal: 'build', level: 'some', place: 'gym', kit: [], sore: [], days: [1, 2, 4, 5], mins: 60, sports: [], sportDays: {}, ...o });
@@ -61,4 +62,29 @@ test('meals fit small and large appetites', () => {
     const s = C.emptyState(); s.food.kcal = kcal; s.food.protein = Math.round(Math.min(170, kcal * .07));
     for (let i = 0; i < 14; i++) { const p = F.dayPlan(s, C.addDays('2027-01-04', i)); assert.ok(Math.abs(p.kcal - p.target.kcal) / p.target.kcal < .12, `${kcal}: ${p.kcal | 0} vs ${p.target.kcal}`); }
   }
+});
+
+test('typed activities get a character, survive a backup and cannot inject markup', () => {
+  const words = { Rugby: 'toss', vollyball: 'volley', 'ice hockey': 'stick', 'horse riding': 'ride', 'dog walking': 'walk', 'American football': 'toss', 'Kick boxing': 'kick', 'Brazilian jiu-jitsu': 'kick', quidditch: 'jacks' };
+  for (const [w, pose] of Object.entries(words)) { const id = P.addOwn(w); assert.equal(P.poseOf(id), pose, w); assert.ok(SPRITES.includes(pose), pose); }
+  assert.equal(P.addOwn('football'), 'football'); assert.equal(P.addOwn('  !! '), null); assert.equal(P.addOwn(5), null); assert.equal(P.addOwn('__proto__') in Object.prototype, false);
+  assert.ok(!/[<>&"']/.test(P.SPORTS[P.addOwn(`<b>Kids' "tag" & run`)].name));
+  const s = C.emptyState(), id = P.addOwn('Underwater hockey'); s.own = ['Underwater hockey']; s.sports = [id]; s.act = { [id]: { '2027-01-04': true } };
+  const raw = JSON.parse(JSON.stringify(s)); delete P.SPORTS[id];
+  const back = C.validate(raw); assert.deepEqual(back.sports, [id]); assert.ok(back.act[id]['2027-01-04']); assert.match(C.toMarkdown(back, '2027-01-05'), /## Underwater hockey/);
+});
+test('typed injuries change the plan', () => {
+  for (const [t, areas, doctor] of [['tennis elbow', 'e', false], ['Torn ACL', 'k', true], ['sore left hip and knee', 'hk', false], ['heart condition', '', true], ['rotater cuff', 's', false], ['feeling tired', '', false], ['broken hand', 'w', true]]) { const m = matchInjury(t); assert.equal(m.areas.sort().join(''), areas, t); assert.equal(m.doctor, doctor, t); }
+  const ids = a => Object.values(P.buildPlan(a).ex).flat().flatMap(e => [e.id, ...e.swaps]);
+  assert.ok(ids(A()).includes('squat')); assert.ok(ids(A({ hurt: ['torn acl'] })).every(i => !LIB[i].avoid.includes('k')));
+  assert.match(P.reasons(A({ hurt: ['torn acl'] })).join(' '), /knees hardest.*torn acl.*doctor/);
+  assert.deepEqual(P.sparing(A({ sore: ['k'], hurt: ['bad knee', 'neck pain'] })), ['k', 'n']);
+});
+test('any mix of sore areas still gives a safe plan', () => {
+  let few = 0;
+  for (const sore of subsets(Object.keys(P.SORE))) for (const [place, kit] of [['gym', []], ['home', ['dumbbells', 'bands']], ['none', []]]) for (const days of [DAYSETS[3], DAYSETS[4], DAYSETS[6]]) {
+    const p = P.buildPlan(A({ sore, place, kit, days })); assert.ok(goodProgram(p), sore + place);
+    for (const l of Object.values(p.ex)) { if (l.length < 4) few++; if (sore.length < 2) assert.ok(l.length >= 4, `${sore} ${place} ${l.map(e => e.id)}`); for (const e of l) assert.ok(![...LIB[e.id].avoid].some(t => sore.includes(t))); }
+  }
+  assert.ok(few > 0);
 });

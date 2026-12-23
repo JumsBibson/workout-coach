@@ -1,6 +1,7 @@
 // First-run screens: welcome, questions and plan summary. Returns HTML; app.js handles the taps.
 import { PROGRAM, NAMES, LIB } from './program.js';
-import { GOALS, LEVELS, PLACES, KIT, SORE, SPORTS, DAYS, buildPlan, reasons, maxDays, calories, cleanAnswers } from './plan.js';
+import { GOALS, LEVELS, PLACES, KIT, SORE, SPORTS, DAYS, buildPlan, reasons, maxDays, calories, cleanAnswers, poseOf, listOf } from './plan.js';
+import { matchActivity, matchInjury } from './match.js';
 import { sprite } from './sprites.js';
 import { DIETS, AVOID } from './meals.js';
 
@@ -12,8 +13,18 @@ const dayRow = (k, list) => `<div class="days">${[1, 2, 3, 4, 5, 6, 0].map(i => 
 const field = (d, k, label, ph = '') => `<label>${label}<input data-q="${k}" inputmode="decimal" autocomplete="off" value="${esc(d[k])}" placeholder="${ph}"></label>`;
 const num = v => { const n = Number(String(v ?? '').trim().replace(',', '.')); return String(v ?? '').trim() === '' || !isFinite(n) ? null : n; };
 export const answers = d => cleanAnswers({ ...d, age: num(d.age), cm: num(d.cm), kg: num(d.kg), target: num(d.target) });
-export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, age: '', cm: '', kg: '', target: '', goal: null, level: null, place: null, kit: [], sore: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], ...from });
+export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, age: '', cm: '', kg: '', target: '', goal: null, level: null, place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], ...from });
 
+// "Other": type anything, see straight away what the app makes of it.
+export function preview(kind, text, char) {
+  if (!text.trim()) return `<p class="dim small">${kind === 'sports' ? 'For example rugby, dancing or rock climbing.' : 'For example tennis elbow or sore left hip.'}</p>`;
+  if (kind === 'sports') { const m = matchActivity(text); return `<div class="row">${sprite(m?.pose || 'jacks', 'upperA', char, 96)}<p class="grow">${m ? 'This is how it will look.' : "I don't have a drawing for that yet, so your character will do star jumps."}</p></div>`; }
+  const m = matchInjury(text);
+  return `<p>${m.areas.length ? `The plan will avoid lifts that load your ${listOf(m.areas)} hardest.` : m.doctor ? "This doesn't change which lifts you get." : NOAREA}</p>${m.doctor ? '<p>Check with a doctor or physio before you start.</p>' : ''}`;
+}
+export const NOAREA = "I can't tell which part of the body that affects. Add the body part, or tick an area in the list.";
+export const otherChip = (kind, o) => `<button class="chip" data-act="other" data-k="${kind}" aria-expanded="${o.kind === kind}" aria-pressed="${o.kind === kind}"><span>Other</span></button>`;
+export const otherBox = (kind, o, char) => o.kind !== kind ? '' : `<div class="card stack"><label>${kind === 'sports' ? 'What do you do?' : "What's the injury?"}<input id="other" maxlength="${kind === 'sports' ? 24 : 40}" autocomplete="off" enterkeyhint="done" value="${esc(o.text)}"></label><div id="pv" class="stack" aria-live="polite">${preview(kind, o.text, char)}</div><button class="btn" data-act="addother">Add it</button></div>`;
 const between = (v, a, b) => v !== null && v >= a && v <= b;
 const STEPS = [
   null,
@@ -31,8 +42,8 @@ const STEPS = [
   { title: 'Which days can you train?', body: d => `${dayRow('days', d.days)}<p class="dim">${d.days.length ? `${d.days.length} day${d.days.length > 1 ? 's' : ''} a week. ` : ''}${d.level === 'fresh' ? 'Pick 2 to 4. Three is a great start.' : 'Pick 2 to 6. Three or four suits most people.'}</p>
       <p class="dim">How long is a session?</p><div class="chips three-up">${[30, 45, 60].map(m => chip('mins', m, `${m} min`, d.mins === m)).join('')}</div>`,
     check: d => d.days.length < 2 ? 'Pick at least 2 days.' : d.days.length > maxDays(d) && `Pick ${maxDays(d)} days at most.` },
-  { title: 'Anything sore or injured?', body: d => `${many(d, 'sore', SORE)}<p class="dim">Leave blank if you're fine. The plan will avoid the lifts that load these most.</p><p class="dim small">This is general fitness guidance, not medical advice. If you have an injury, a health condition or are pregnant, check with a doctor or physio first, and stop if something hurts.</p>` },
-  { title: 'Do you do anything else?', body: (d, h) => `<div class="chips two-up">${Object.entries(SPORTS).map(([k, s]) => chip('sports', k, s.name, d.sports.includes(k), sprite(k === 'pilates' ? 'teaser' : k, 'upperA', h.char, 48))).join('')}</div>
+  { title: 'Anything sore or injured?', body: (d, h) => `<div class="chips two-up">${Object.entries(SORE).map(([v, l]) => chip('sore', v, l, d.sore.includes(v))).join('')}${d.hurt.map(x => chip('hurt', esc(x), esc(x), true)).join('')}${otherChip('hurt', h.other)}</div>${otherBox('hurt', h.other, h.char)}<p class="dim">Leave blank if you're fine. The plan will avoid the lifts that load these most.</p><p class="dim small">This is general fitness guidance, not medical advice. If you have an injury, a health condition or are pregnant, check with a doctor or physio first, and stop if something hurts.</p>` },
+  { title: 'Do you do anything else?', body: (d, h) => `<div class="chips two-up">${Object.entries(SPORTS).filter(([k, s]) => !s.own || d.own.includes(s.name) || d.sports.includes(k)).map(([k, s]) => chip('sports', k, s.name, d.sports.includes(k), sprite(poseOf(k), 'upperA', h.char, 48))).join('')}${otherChip('sports', h.other)}</div>${otherBox('sports', h.other, h.char)}
       ${d.sports.length ? `<h2>Which days?</h2><p class="dim">Optional. Your plan works around them.</p>${d.sports.map(s => `<p>${SPORTS[s].name}</p>${dayRow(`sd:${s}`, d.sportDays[s] || [])}`).join('')}` : '<p class="dim">Each one gets its own tick box, and EXP. Skip this if you just lift.</p>'}` },
   { title: 'How do you eat?', body: d => `${one(d, 'diet', DIETS)}<p class="dim">Leave out</p>${many(d, 'avoid', AVOID)}<p class="dim small">With an allergy, always check the packet as well. The app only knows the main ingredients.</p>` },
   { title: 'Your plan', body: (d, h) => {

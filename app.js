@@ -1,7 +1,8 @@
 import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx } from './program.js';
 import * as C from './coach.js';
 import { sprite, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M } from './sprites.js';
-import { SPORTS } from './plan.js';
+import { SPORTS, poseOf, addOwn, cleanText } from './plan.js';
+import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
 
@@ -15,14 +16,15 @@ try { const raw = localStorage.getItem(KEY); if (raw) state = C.validate(JSON.pa
 catch (e) { broken = localStorage.getItem(KEY); }
 useProgram(state.program);
 
-let ui = { tab: 'today', day: today(), seen: today(), edit: null, doneMsg: null, lift: 'bench', update: null };
+let ui = { tab: 'today', day: today(), seen: today(), edit: null, doneMsg: null, lift: 'bench', update: null, other: { kind: null, text: '' } };
 
 // Someone who already has a log or typed-in info keeps their plan and never sees the first-run questions.
 const isNew = () => !broken && !state.onboarded && !state.sessions.length && !state.active && !state.body.length && !Object.keys(state.known).length;
 const DRAFT = 'workout-coach:setup';
-if (isNew()) { ui.setup = Q.newSetup(); try { ui.setup = { ...ui.setup, ...JSON.parse(sessionStorage.getItem(DRAFT) || '{}') }; state.look = cleanLook(ui.setup.look || state.look); } catch { /* start again */ } }
+if (isNew()) { ui.setup = Q.newSetup(); try { ui.setup = { ...ui.setup, ...JSON.parse(sessionStorage.getItem(DRAFT) || '{}') }; ui.setup.own.forEach(addOwn); state.look = cleanLook(ui.setup.look || state.look); } catch { /* start again */ } }
 
 function save() {
+  state.own = Object.entries(SPORTS).filter(([k, s]) => s.own && (state.sports.includes(k) || Object.keys(state.act[k] || {}).length)).map(([, s]) => s.name);
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { toast('Could not save. Export a backup now.'); }
 }
@@ -95,7 +97,7 @@ const activities = d => {
   const [pal, side] = partner();
   return state.sports.map(id => {
     const on = C.didActivity(state, id, d), n = C.activityInWeek(state, id, d), due = state.sportDays[id]?.includes(C.parse(d).getDay());
-    return `<button class="check" role="checkbox" aria-checked="${on}" data-act="activity" data-id="${id}" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>${SPORTS[id].name}</b><span class="dim">${on ? 'Done' : due ? 'On your plan' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${id === 'pilates' ? sprite('teaser', 'upperA', state.look, 48) + sprite('teaser', side, pal, 48, true) : sprite(id, 'upperA', state.look, 56)}</span></button>`;
+    return `<button class="check" role="checkbox" aria-checked="${on}" data-act="activity" data-id="${id}" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>${SPORTS[id].name}</b><span class="dim">${on ? 'Done' : due ? 'On your plan' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${id === 'pilates' ? sprite('teaser', 'upperA', state.look, 48) + sprite('teaser', side, pal, 48, true) : sprite(poseOf(id), 'upperA', state.look, 56)}</span></button>`;
   }).join('');
 };
 function planList(w, light, d) {
@@ -270,7 +272,7 @@ function viewYou() {
       ${state.me ? '' : `<label>Calorie deficit starts<input id="pd" type="date" value="${p.deficitStart ?? ''}"></label>`}
       <button class="btn main" data-act="saveinfo">Save my info</button></div>
     <div class="card"><h2>My lifts</h2><p class="dim">Tell the app what you can lift now and it works out your next session.</p><button class="btn" data-act="lifts">Enter my lifts</button></div>
-    <div class="card"><h2>My activities</h2><p class="dim">Each one gets a tick box on Today, and EXP.</p><div class="chips two-up">${Object.entries(SPORTS).map(([k, x]) => `<button class="chip" data-act="sport" data-v="${k}" aria-pressed="${state.sports.includes(k)}">${sprite(k === 'pilates' ? 'teaser' : k, 'upperA', state.look, 48)}<span>${x.name}</span></button>`).join('')}</div></div>
+    <div class="card"><h2>My activities</h2><p class="dim">Each one gets a tick box on Today, and EXP.</p><div class="chips two-up">${Object.entries(SPORTS).filter(([, x]) => !x.own || state.own.includes(x.name)).map(([k, x]) => `<button class="chip" data-act="sport" data-v="${k}" aria-pressed="${state.sports.includes(k)}">${sprite(poseOf(k), 'upperA', state.look, 48)}<span>${x.name}</span></button>`).join('')}${Q.otherChip('sports', ui.other)}</div>${Q.otherBox('sports', ui.other, state.look)}</div>
     ${note(adv.tone, 'Weight check', adv.text)}
     <div class="card"><h2>Weigh-in</h2><label>Date<input id="bd" type="date" max="${t}" value="${t}"></label>
       <div class="two"><label>Weight (kg)<input id="bk" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}"></label><label>Waist at navel (cm)<input id="bw" inputmode="decimal" autocomplete="off" value="${cur?.waist ?? ''}"></label></div>
@@ -340,8 +342,9 @@ function xpPop(n) {
 function closeParty() { clearTimeout(partyT); const p = $('#party'); p.hidden = true; p.innerHTML = ''; }
 function activityDone(id, n, test) {
   const p = $('#party'), [pal, side] = partner(); clearTimeout(partyT); p.className = 'soft'; p.hidden = false;
-  p.innerHTML = `<div class="panel"><h2>${SPORTS[id].name} done!</h2><div class="duo">${id === 'pilates' ? sprite('highfive', 'upperA', state.look, 144) + sprite('highfive', side, pal, 144, true) : sprite(id, 'upperA', state.look, 192)}</div><p>${test ? 'Just a test' : `+${C.XP.activity} EXP. ${n} this week`}</p></div>`;
-  partyT = setTimeout(closeParty, 4200);
+  const two = a => sprite(a, 'upperA', state.look, 144) + sprite(a, side, pal, 144, true), team = id === 'pilates';
+  p.innerHTML = `<div class="panel"><h2>${SPORTS[id].name} done!</h2><div class="perform"><div class="duo doing">${team ? two('teaser') : sprite(poseOf(id), 'upperA', state.look, 192)}</div><div class="duo yay">${team ? two('hifive') : sprite('hooray', 'upperA', state.look, 192)}</div></div><p>Nice one, ${esc(myName())}!</p><p>${test ? 'Just a test' : `+${C.XP.activity} EXP. ${n} this week`}</p></div>`;
+  partyT = setTimeout(closeParty, 5000);
 }
 function levelUp(test) {
   const p = $('#party'), pr = C.progress(state); clearTimeout(partyT); p.className = 'level'; p.hidden = false;
@@ -379,6 +382,25 @@ function scene() {
   s.hidden = !ui.setup;
   if (ui.setup && key !== sceneLook) { s.innerHTML = Q.sceneArt(state.look); sceneLook = key; }
 }
+// Add what was typed under "Other". Returns false, and says why, if it can't be used.
+function addOther() {
+  const { kind, text } = ui.other, q = ui.setup;
+  if (kind === 'hurt') {
+    const h = cleanText(text, 40), m = matchInjury(h);
+    if (!h) return toast('Type your injury first.'), false;
+    if (!m.areas.length && !m.doctor) return toast(Q.NOAREA), false;
+    if (!q.hurt.includes(h)) { if (q.hurt.length > 7) return toast('Eight is the most you can add.'), false; q.hurt.push(h); }
+  } else {
+    const id = addOwn(text);
+    if (!id) return toast('Type an activity first.'), false;
+    const on = q || state;
+    if (SPORTS[id].own && q && !q.own.includes(SPORTS[id].name)) q.own.push(SPORTS[id].name);
+    if (!on.sports.includes(id)) on.sports = [...on.sports, id];
+    if (!q) { if (state.me) state.me.sports = state.sports; save(); toast(`${SPORTS[id].name} added`); }
+  }
+  if (q) $('#toast').classList.remove('on');
+  ui.other = { kind: null, text: '' }; render(); return true;
+}
 function endRun() { clearTimeout(goT); const s = $('#scene'), then = s.onend; s.onend = null; s.classList.remove('go'); delete s.dataset.act; scene(); then?.(); }
 function runToGym(then) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return then?.();
@@ -393,7 +415,7 @@ function render(top) {
   scene();
   if (ui.setup) {
     try { sessionStorage.setItem(DRAFT, JSON.stringify(ui.setup.redo ? {} : { ...ui.setup, look: state.look })); } catch { /* only a convenience */ }
-    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, bar, redo: ui.setup.redo });
+    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, redo: ui.setup.redo });
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
   $('#app').innerHTML = VIEWS[ui.tab]();
@@ -572,14 +594,16 @@ const ACT = {
     if (d.k === 'sex') Object.assign(state.look, v === 'f' ? { fem: true, style: 'tail', beard: false } : v === 'm' ? { fem: false, style: 'short' } : {});
     render();
   },
-  qnext: () => { const bad = Q.problem(ui.setup); if (bad) return toast(bad); ui.setup.step++; $('#toast').classList.remove('on'); render(true); },
-  qback: () => { ui.setup.step--; render(true); },
-  qcancel: () => { ui.setup = null; if (ui.oldLook) state.look = ui.oldLook; ui.oldLook = null; sessionStorage.removeItem(DRAFT); render(true); },
+  other: d => { ui.other = { kind: ui.other.kind === d.k ? null : d.k, text: '' }; render(); const o = $('#other'); o?.focus({ preventScroll: true }); o?.closest('.card').scrollIntoView({ block: 'start' }); },
+  addother: () => addOther(),
+  qnext: () => { if (ui.other.kind && ui.other.text.trim() && !addOther()) return; ui.other = { kind: null, text: '' }; const bad = Q.problem(ui.setup); if (bad) return toast(bad); ui.setup.step++; $('#toast').classList.remove('on'); render(true); },
+  qback: () => { ui.other = { kind: null, text: '' }; ui.setup.step--; render(true); },
+  qcancel: () => { ui.setup = null; ui.other = { kind: null, text: '' }; if (ui.oldLook) state.look = ui.oldLook; ui.oldLook = null; sessionStorage.removeItem(DRAFT); render(true); },
   redo: () => {
     if (state.active) return toast('Finish the current session first.');
     const m = state.me, kg = C.latestWeight(state);
     ui.oldLook = { ...state.look };
-    ui.setup = Q.newSetup({ ...(m || {}), redo: true, name: state.name, cm: m?.cm ?? state.plan.heightCm ?? '', kg: kg ?? m?.kg ?? '', age: m?.age ?? '', target: m?.target ?? state.plan.goalHigh ?? '', sports: [...state.sports], sportDays: structuredClone(state.sportDays), diet: state.food.diet, avoid: [...state.food.avoid] });
+    ui.setup = Q.newSetup({ ...(m || {}), redo: true, name: state.name, cm: m?.cm ?? state.plan.heightCm ?? '', kg: kg ?? m?.kg ?? '', age: m?.age ?? '', target: m?.target ?? state.plan.goalHigh ?? '', own: [...state.own], sports: [...state.sports], sportDays: structuredClone(state.sportDays), diet: state.food.diet, avoid: [...state.food.avoid] });
     render(true);
   },
   qdone: () => {
@@ -663,7 +687,8 @@ const CHANGE = {
 const showPlates = () => { const p = $('#plates'); if (p) p.innerHTML = plateHtml(readNum('#w'), activeEx(state.active.cur).bar); };
 document.addEventListener('click', e => { const b = e.target.closest('button[data-act], #scene[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b.dataset); } });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
-document.addEventListener('input', e => { if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
+document.addEventListener('input', e => { if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
