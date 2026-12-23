@@ -1,8 +1,8 @@
-// The training program. Edit here to change exercises, sets or rep ranges.
+// The original program, still used by logs made before plans were personal. Edit here to change exercises, sets or rep ranges.
 // unit: kg | hand (kg per dumbbell) | stack (machine number) | body (added kg, minus = assistance)
 const ex = (id, name, sets, lo, hi, step, o = {}) => ({ id, name, sets, lo, hi, step, unit: 'kg', ...o });
 
-export const PROGRAM = {
+const ORIGINAL = {
   upperA: { name: 'Upper A', ex: [
     ex('bench', 'Bench press', 4, 6, 8, 2.5, { main: true, compound: true, bar: 20, advanceSets: 3 }),
     ex('cs-row', 'Chest-supported row', 4, 8, 10, 2.5, { main: true, compound: true, unit: 'hand' }),
@@ -40,6 +40,83 @@ export const PROGRAM = {
 };
 
 // Index 0 = Sunday
-export const WEEK = ['rest', 'upperA', 'lowerA', 'rest', 'upperB', 'lowerB', 'rest'];
+const ORIGINAL_WEEK = ['rest', 'upperA', 'lowerA', 'rest', 'upperB', 'lowerB', 'rest'];
 export const REST_LONG = 150;  // first two lifts, seconds
 export const REST_SHORT = 75;  // everything else
+
+/* ---------- exercise library ---------- */
+// needs: equipment, all required. avoid: k knees, b lower back, s shoulders. adv: not a first choice for beginners.
+// unit 'reps' = bodyweight or bands: progress by reps, no weight to enter.
+const lib = {};
+const add = (id, name, unit, step, needs, avoid = '', o = {}) => { lib[id] = { id, name, unit, step, needs: needs.split(' ').filter(Boolean), avoid, ...o }; };
+add('bench', 'Bench press', 'kg', 2.5, 'barbell rack bench', 's', { bar: 20, adv: true });
+add('db-bench', 'Dumbbell bench press', 'hand', 2, 'dumbbells bench', 's');
+add('chest-press', 'Machine chest press', 'kg', 5, 'machines');
+add('decline', 'Decline press', 'kg', 2.5, 'gym', 's', { adv: true });
+add('dips', 'Weighted dips', 'body', 2.5, 'gym', 's', { adv: true });
+add('incline-db', 'Incline dumbbell press', 'hand', 2.5, 'dumbbells bench', 's');
+add('pushup', 'Push-up', 'reps', 1, '', 's');
+add('inc-pushup', 'Hands-raised push-up', 'reps', 1, '');
+add('close-pushup', 'Close-grip push-up', 'reps', 1, '', 's');
+add('cs-row', 'Chest-supported row', 'hand', 2.5, 'dumbbells bench');
+add('cable-row', 'Seated cable row', 'kg', 5, 'machines');
+add('db-row', 'Dumbbell row', 'hand', 2, 'dumbbells', 'b', { each: true });
+add('band-row', 'Band row', 'reps', 1, 'bands');
+add('superman', 'Superman', 'reps', 1, '', 'b');
+add('ohp', 'Overhead press', 'kg', 2.5, 'barbell rack', 's', { bar: 20, adv: true });
+add('db-press', 'Dumbbell shoulder press', 'hand', 2, 'dumbbells', 's');
+add('pike', 'Pike push-up', 'reps', 1, '', 's');
+add('pullup', 'Pull-up or assisted pull-up', 'body', 2.5, 'pullbar', 's', { adv: true });
+add('pulldown', 'Lat pulldown', 'kg', 2.5, 'machines');
+add('band-pulldown', 'Band pulldown', 'reps', 1, 'bands');
+add('squat', 'Squat', 'kg', 2.5, 'barbell rack', 'kb', { bar: 20, adv: true });
+add('goblet', 'Goblet squat', 'kg', 2, 'dumbbells', 'k');
+add('leg-press', 'Leg press', 'kg', 10, 'machines', 'k');
+add('bw-squat', 'Bodyweight squat', 'reps', 1, '', 'k');
+add('hip-thrust', 'Hip thrust', 'kg', 5, 'barbell bench', '', { bar: 20, adv: true });
+add('glute-bridge', 'Glute bridge', 'reps', 1, '');
+add('sl-bridge', 'Single-leg glute bridge', 'reps', 1, '', '', { each: true });
+add('rdl', 'Romanian deadlift', 'kg', 2.5, 'barbell', 'b', { bar: 20, adv: true });
+add('db-rdl', 'Dumbbell Romanian deadlift', 'hand', 2, 'dumbbells', 'b');
+add('trap-bar', 'Trap bar deadlift', 'kg', 5, 'gym', 'b', { adv: true });
+add('split-squat', 'Bulgarian split squat', 'hand', 2.5, 'dumbbells bench', 'k', { each: true, adv: true });
+add('lunge', 'Dumbbell lunge', 'hand', 2, 'dumbbells', 'k', { each: true });
+add('bw-lunge', 'Bodyweight lunge', 'reps', 1, '', 'k', { each: true });
+add('step-up', 'Step-up', 'reps', 1, '', 'k', { each: true });
+add('leg-ext', 'Leg extension', 'kg', 5, 'machines', 'k');
+add('leg-curl', 'Leg curl', 'kg', 5, 'machines');
+add('calf', 'Calf raise', 'kg', 5, 'machines');
+add('db-calf', 'Dumbbell calf raise', 'hand', 2, 'dumbbells');
+add('bw-calf', 'Single-leg calf raise', 'reps', 1, '', '', { each: true });
+add('lateral', 'Lateral raise', 'hand', 1, 'dumbbells', 's');
+add('band-lateral', 'Band lateral raise', 'reps', 1, 'bands', 's');
+add('pushdown', 'Triceps pushdown', 'stack', 5, 'machines');
+add('db-tri', 'Overhead triceps extension', 'kg', 2, 'dumbbells', 's');
+add('curl', 'Dumbbell curl', 'hand', 1, 'dumbbells');
+add('band-curl', 'Band curl', 'reps', 1, 'bands');
+add('face-pull', 'Face pull', 'kg', 2.5, 'machines');
+add('rear-fly', 'Rear delt fly', 'hand', 1, 'dumbbells', 'b');
+add('pull-apart', 'Band pull-apart', 'reps', 1, 'bands');
+add('crunch', 'Cable crunch', 'kg', 5, 'machines', 'b');
+add('knee-raise', 'Hanging knee raise', 'body', 2.5, 'pullbar', 's');
+add('dead-bug', 'Dead bug', 'reps', 1, '', '', { each: true });
+add('floor-crunch', 'Crunch', 'reps', 1, '', 'b');
+export const LIB = lib;
+export const NAMES = { upperA: 'Upper A', lowerA: 'Lower A', upperB: 'Upper B', lowerB: 'Lower B', fullA: 'Full Body A', fullB: 'Full Body B', fullC: 'Full Body C', push: 'Push', pull: 'Pull', legs: 'Legs' };
+
+/* ---------- the program in use ---------- */
+// A stored plan is { ex: { workoutId: [{ id, sets, lo, hi, main, compound, swaps: [id] }] }, week: [Sunday..Saturday] }.
+export const PROGRAM = {}, WEEK = [];
+export const fullEx = p => ({ bar: undefined, each: undefined, ...LIB[p.id], sets: p.sets, lo: p.lo, hi: p.hi, main: !!p.main, compound: !!p.compound, swaps: p.swaps?.length ? p.swaps.map(id => ({ bar: undefined, each: undefined, ...LIB[id] })) : undefined });
+export function useProgram(p) {
+  for (const k of Object.keys(PROGRAM)) delete PROGRAM[k];
+  if (p) for (const [k, list] of Object.entries(p.ex)) PROGRAM[k] = { name: NAMES[k], ex: list.map(fullEx) };
+  else Object.assign(PROGRAM, ORIGINAL);
+  WEEK.splice(0, 7, ...(p ? p.week : ORIGINAL_WEEK));
+}
+// The exercises a session was made of, even if the plan has changed since.
+export const sessionEx = s => s.plan ? s.plan.map(fullEx) : ORIGINAL[s.workout]?.ex || PROGRAM[s.workout]?.ex || [];
+const n = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+export const goodPlan = l => Array.isArray(l) && l.length > 0 && l.every(p => p && Object.hasOwn(LIB, p.id) && n(p.sets, 1, 10) && n(p.lo, 1, 50) && n(p.hi, p.lo, 50) && (!p.swaps || (Array.isArray(p.swaps) && p.swaps.every(i => Object.hasOwn(LIB, i)))));
+export const goodProgram = p => !!p && !!p.ex && Object.entries(p.ex).length > 0 && Object.entries(p.ex).every(([k, l]) => Object.hasOwn(NAMES, k) && goodPlan(l)) && Array.isArray(p.week) && p.week.length === 7 && p.week.every(w => w === 'rest' || Object.hasOwn(p.ex, w));
+useProgram(null);

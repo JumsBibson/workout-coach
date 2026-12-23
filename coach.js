@@ -1,5 +1,6 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
-import { PROGRAM, WEEK } from './program.js';
+import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
+import { SPORTS, calories, cleanAnswers } from './plan.js';
 import { cleanLook } from './sprites.js';
 import { cleanFood } from './meals.js';
 
@@ -11,10 +12,16 @@ export const monday = s => addDays(s, -((parse(s).getDay() + 6) % 7));
 export const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 
 // The plan starts on the first logged day: nothing before it counts as missed.
-export const startDate = state => [...(state.sessions || []), state.active].filter(Boolean).map(s => s.date).sort()[0];
+export const startDate = state => [...[...(state.sessions || []), state.active].filter(Boolean).map(s => s.date), state.planFrom].filter(Boolean).sort()[0];
 export const beforeStart = (state, date) => { const s = startDate(state); return !!s && date < s; };
-export const planFor = (state, date) => state.overrides?.[date] ?? (beforeStart(state, date) ? 'rest' : WEEK[parse(date).getDay()]);
-export const pilatesInWeek = (state, date) => Object.keys(state.pilates || {}).filter(d => state.pilates[d] && monday(d) === monday(date)).length;
+export const planFor = (state, date) => {
+  const o = state.overrides?.[date];
+  if (o === 'rest' || PROGRAM[o]) return o;
+  return beforeStart(state, date) || (state.planFrom && date < state.planFrom) ? 'rest' : WEEK[parse(date).getDay()];
+};
+export const didActivity = (state, id, date) => !!state.act?.[id]?.[date];
+export const activityInWeek = (state, id, date) => Object.keys(state.act?.[id] || {}).filter(d => monday(d) === monday(date)).length;
+export const activitiesOn = (state, date) => state.sports.filter(id => didActivity(state, id, date) || state.sportDays?.[id]?.includes(parse(date).getDay()));
 
 /* ---------- exercises ---------- */
 export function resolve(state, base, swapId) {
@@ -33,6 +40,12 @@ export function allExercises(state) {
   }
   return [...seen.values()];
 }
+// Current plan plus anything else in the log, so old sessions keep their names after a plan change.
+export function loggedExercises(state) {
+  const m = new Map(allExercises(state).map(e => [e.id, e]));
+  for (const s of state.sessions) for (const en of s.entries) if (!m.has(en.id) && LIB[en.id]) m.set(en.id, resolve(state, { ...LIB[en.id], sets: 3, lo: 8, hi: 12 }));
+  return m;
+}
 export const isLight = (state, date) => !!state.lightWeeks?.[monday(date)];
 export const setCount = (e, light) => light ? Math.ceil(e.sets / 2) : e.sets;
 
@@ -43,6 +56,14 @@ const round = n => Math.round(n * 100) / 100;
 export function nextTarget(e, done) {
   const sets = done.slice(0, e.sets);
   if (!sets.length) return null;
+  if (e.unit === 'reps') {
+    const out = sets.map(s => ({ w: 0, r: Math.min(50, s.r) }));
+    if (sets.length >= e.sets && sets.every(s => s.r >= e.hi)) return { up: true, why: `Every set hit ${e.hi}. Add a rep to each, and slow them down.`, sets: out.map(s => ({ w: 0, r: Math.min(50, s.r + 1) })) };
+    const low = out.reduce((x, y) => (y.r < x.r ? y : x)); low.r++;
+    const why = `One more rep on set ${out.indexOf(low) + 1}.`;
+    while (out.length < e.sets) out.push({ w: 0, r: Math.min(e.lo, low.r) });
+    return { up: false, why, sets: out };
+  }
   const top = Math.max(...sets.map(s => s.w));
   const atTop = sets.filter(s => s.w === top);
   const need = e.advanceSets || e.sets;
@@ -88,6 +109,7 @@ export function historyFor(state, id) {
 // A weight and reps typed in by hand -> a starting target across all sets.
 // Uses a one-rep-max estimate, leaves a rep in hand, and rounds down in steps from the weight given.
 export function startingTarget(e, k, bodyKg) {
+  if (e.unit === 'reps') return { sets: Array.from({ length: e.sets }, () => ({ w: 0, r: Math.max(1, k.r - 2) })), why: `Starting point from your best of ${k.r}.` };
   const add = e.unit === 'body' ? bodyKg ?? 75 : 0;
   const ideal = (k.w + add) * (1 + k.r / 30) / (1 + (e.hi + 1) / 30) - add;
   let w = round(k.w + Math.floor((ideal - k.w) / e.step + 1e-9) * e.step);
@@ -101,37 +123,44 @@ export function targetFor(state, e) {
   if (known && (!last || known.date >= last.date)) return startingTarget(e, known, latestWeight(state));
   const seed = state.targets?.[e.id];
   if (seed && (!last || seed.after >= last.date)) return { sets: seed.sets, hi: seed.hi, note: seed.note };
+  if (!last && e.unit === 'reps') return { sets: Array.from({ length: e.sets }, () => ({ w: 0, r: e.lo })), hi: e.hi, why: 'Start here and stop with 1-2 reps left.' };
   return last ? nextTarget(e, last.sets) : null;
 }
 
 /* ---------- EXP and levels: always worked out from the log, so unticking takes them back ---------- */
-export const XP = { set: 10, pilates: 50, week: 200 };
+export const XP = { set: 10, activity: 50, week: 200 };
 const everySession = state => [...state.sessions.filter(s => s.done), ...(state.active ? [state.active] : [])];
 export function setsDone(state, s, base) {
   const en = s.entries.find(x => x.id === base.id || base.swaps?.some(w => w.id === x.id)), need = setCount(base, s.light);
   return !en ? 0 : en.done ? need : Math.min(en.sets.length, need);
 }
-export const exercisesDone = (state, s) => PROGRAM[s.workout].ex.filter(b => setsDone(state, s, b) >= setCount(b, s.light)).length;
+export const exercisesDone = (state, s) => sessionEx(s).filter(b => setsDone(state, s, b) >= setCount(b, s.light)).length;
 // Counts by workout, not by day, so doing Saturday's session on Friday still counts.
 export function weekProgress(state, date) {
-  const m = monday(date), left = everySession(state).filter(s => monday(s.date) === m).map(s => ({ w: s.workout, n: exercisesDone(state, s) })).sort((a, b) => b.n - a.n);
+  const m = monday(date), left = everySession(state).filter(s => monday(s.date) === m && !(state.planFrom && s.date < state.planFrom)).map(s => ({ w: s.workout, n: exercisesDone(state, s) })).sort((a, b) => b.n - a.n);
   let done = 0, total = 0;
   for (let i = 0; i < 7; i++) {
     const d = addDays(m, i), w = planFor(state, d); if (!PROGRAM[w] || beforeStart(state, d)) continue;
     total += PROGRAM[w].ex.length;
     const j = left.findIndex(x => x.w === w); if (j >= 0) done += left.splice(j, 1)[0].n;
   }
-  return { done, total, full: total > 0 && done >= total };
+  return { done: Math.min(done, total), total, full: total > 0 && done >= total };
 }
 export function progress(state) {
   const all = everySession(state), weeks = new Set(all.map(s => monday(s.date)));
-  const full = [...weeks].filter(w => weekProgress(state, w).full).length;
-  const sets = all.reduce((n, s) => n + PROGRAM[s.workout].ex.reduce((k, b) => k + setsDone(state, s, b), 0), 0);
-  return { level: 1 + full, xp: sets * XP.set + Object.values(state.pilates || {}).filter(Boolean).length * XP.pilates + full * XP.week };
+  // Weeks finished under an earlier plan are banked, so changing plan never costs a level.
+  const bank = state.banked || [], full = new Set([...bank, ...[...weeks].filter(w => weekProgress(state, w).full)]).size;
+  const sets = all.reduce((n, s) => n + sessionEx(s).reduce((k, b) => k + setsDone(state, s, b), 0), 0);
+  return { level: 1 + full, xp: sets * XP.set + Object.values(state.act || {}).reduce((n, d) => n + Object.keys(d).length, 0) * XP.activity + full * XP.week };
 }
+
+export const fullWeeks = state => [...new Set([...(state.banked || []), ...everySession(state).map(s => monday(s.date)).filter(w => weekProgress(state, w).full)])];
 
 /* ---------- lighter week and lift trends ---------- */
 export const est1RM = (sets, add = 0) => Math.max(...sets.map(s => (s.w + add) * (1 + s.r / 30)));
+
+// Bodyweight and band work is judged on reps, everything else on estimated one-rep max.
+export const strength = (e, sets, bw) => e.unit === 'reps' ? Math.max(...sets.map(s => s.r)) : est1RM(sets, e.unit === 'body' ? bw : 0);
 
 export function trainedWeeksSinceLight(state, today) {
   const now = monday(today);
@@ -144,7 +173,7 @@ export function fallingLifts(state, today) {
   return allExercises(state).filter(e => e.main).filter(e => {
     const h = historyFor(state, e.id).filter(x => !x.light && x.date > lastLight).slice(-3);
     if (h.length < 3 || daysBetween(h[2].date, today) > 21) return false;
-    const v = h.map(x => est1RM(x.sets, e.unit === 'body' ? bw : 0));
+    const v = h.map(x => strength(e, x.sets, bw));
     return v[1] < v[0] && v[2] < v[1];
   });
 }
@@ -158,10 +187,10 @@ export function weeklyAverages(state) {
   return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([week, v]) => ({ week, avg: v.reduce((x, y) => x + y) / v.length, n: v.length }));
 }
 export function weightAdvice(state, today) {
-  const p = state.plan || {};
+  const p = state.plan || {}, me = state.me, food = me && calories(me);
   const full = weeklyAverages(state).filter(w => w.week < monday(today));
   const last = full[full.length - 1];
-  if (last && p.goalHigh && last.avg <= p.goalHigh) return { tone: 'good', text: `Weekly average is ${last.avg.toFixed(1)} kg, inside your ${p.goalLow}-${p.goalHigh} kg target. Time to reassess.` };
+  if (!(me && !food.cut) && last && p.goalHigh && last.avg <= p.goalHigh) return { tone: 'good', text: `Weekly average is ${last.avg.toFixed(1)} kg, at your target. Time to reassess.` };
   if (p.deficitStart && today < p.deficitStart) return { tone: 'info', text: 'Deficit has not started yet. Weigh in a few mornings now so you have a baseline.' };
   const start = p.deficitStart ? monday(p.deficitStart) : '';
   const inDef = full.filter(w => w.week >= start);
@@ -169,10 +198,16 @@ export function weightAdvice(state, today) {
   if (!a || daysBetween(b.week, today) > 14 || daysBetween(a.week, b.week) > 28) return { tone: 'info', text: 'Needs three full weeks of weigh-ins before it can judge your rate of loss.' };
   const rate = (a.avg - b.avg) / (daysBetween(a.week, b.week) / 7);
   const r = `${Math.abs(rate).toFixed(2)} kg a week`;
+  if (me && !food.cut) {
+    if (me.age < 18) return { tone: 'info', text: `Weekly average is ${b.avg.toFixed(1)} kg. No need to chase a number. Eat well and train.` };
+    if (me.goal === 'build') return rate > -0.02 ? { tone: 'warn', text: 'Average is not going up. Add 150-200 calories a day to build muscle.' } : rate > -0.4 ? { tone: 'good', text: `Gaining ${r}. On target.` } : { tone: 'info', text: `Gaining ${r}, which is quick. Trim 150 calories a day.` };
+    return Math.abs(rate) <= 0.25 ? { tone: 'good', text: 'Weight is steady. On target.' } : { tone: 'info', text: `${rate > 0 ? 'Losing' : 'Gaining'} ${r}. Fine if you meant to, otherwise adjust your calories.` };
+  }
+  const lo = me ? Math.round(me.kg * .04) / 10 : 0.4, hi = me ? Math.round(me.kg * .075) / 10 : 0.6;
   if (rate < 0.1) return { tone: 'warn', text: `${rate < -0.1 ? `Average is up ${r}` : 'Average has not really moved'} over the last three weeks. Cut 150-200 calories a day.` };
-  if (rate < 0.4) return { tone: 'info', text: `Losing ${r}, a bit under the 0.4-0.6 target. Hold steady and check again next week.` };
-  if (rate <= 0.6) return { tone: 'good', text: `Losing ${r}. On target.` };
-  return { tone: 'warn', text: `Losing ${r}, faster than the 0.4-0.6 target. Watch your lifts and check you are eating enough.` };
+  if (rate < lo) return { tone: 'info', text: `Losing ${r}, a bit under the ${lo}-${hi} target. Hold steady and check again next week.` };
+  if (rate <= hi) return { tone: 'good', text: `Losing ${r}. On target.` };
+  return { tone: 'warn', text: `Losing ${r}, faster than the ${lo}-${hi} target. Watch your lifts and check you are eating enough.` };
 }
 
 /* ---------- formatting ---------- */
@@ -185,12 +220,12 @@ export function weightText(e, w) {
 }
 // Groups runs of equal weight: "80 kg x 7, 7, 6, then 75 kg x 8"
 export function setsText(e, sets, hi) {
-  const g = [];
+  const g = [], plain = e.unit === 'reps';
   for (const s of sets) { const l = g[g.length - 1]; l && l.w === s.w ? l.r.push(s.r) : g.push({ w: s.w, r: [s.r] }); }
   return g.map(x => {
     const same = x.r.every(r => r === x.r[0]);
     const reps = hi && same && x.r[0] < hi ? `${x.r.length} sets of ${x.r[0]}-${hi}` : x.r.join(', ');
-    return `${weightText(e, x.w)} x ${reps}`;
+    return plain ? `${reps} reps` : `${weightText(e, x.w)} x ${reps}`;
   }).join(', then ');
 }
 // Plates per side for a barbell lift; null when the weight can't be loaded exactly.
@@ -209,7 +244,7 @@ export function toMarkdown(state, today) {
   const L = [];
   if (state.mdHead) L.push(state.mdHead.trim().replace('Wed rest or Pilates', 'Wed rest'), '');
   else {
-    L.push('# Workout coach', '', '## Program', '');
+    L.push('# +EXP training plan', '', '## Program', '');
     for (const w of Object.values(PROGRAM)) { L.push(`### ${w.name}`); w.ex.forEach((e, i) => L.push(`${i + 1}. ${e.name} ${e.sets}x${e.lo}-${e.hi}${e.each ? ' each side' : ''}`)); L.push(''); }
   }
   const pl = state.plan || {}, kg = latestWeight(state), me = [kg && `- Weight: ${kg} kg`, pl.heightCm && `- Height: ${pl.heightCm} cm`, pl.goalHigh && `- Goal: ${pl.goalLow}-${pl.goalHigh} kg`, pl.deficitStart && `- Deficit starts: ${longDate(pl.deficitStart)}`].filter(Boolean);
@@ -227,15 +262,14 @@ export function toMarkdown(state, today) {
     L.push('');
   }
   L.push('## Log', '');
-  const byId = new Map(allExercises(state).map(e => [e.id, e]));
+  const byId = loggedExercises(state);
   for (const s of finished(state).reverse()) {
-    L.push(`### ${longDate(s.date)}: ${PROGRAM[s.workout]?.name || s.workout}${s.light ? ' (lighter week)' : ''}`, '', '| Exercise | Sets |', '|---|---|');
+    L.push(`### ${longDate(s.date)}: ${NAMES[s.workout]}${s.light ? ' (lighter week)' : ''}`, '', '| Exercise | Sets |', '|---|---|');
     for (const en of s.entries) { const e = byId.get(en.id); if (e && (en.sets.length || en.done)) L.push(`| ${e.name} | ${en.sets.length ? setsText(e, en.sets) : 'Done, no weight logged'} |`); }
     if (s.note) L.push('', s.note.replace(/\n/g, ' '));
     L.push('');
   }
-  const pil = Object.keys(state.pilates || {}).filter(d => state.pilates[d]).sort().reverse();
-  if (pil.length) L.push('## Pilates', '', ...pil.map(d => `- ${longDate(d)}`), '');
+  for (const [id, days] of Object.entries(state.act || {})) if (Object.keys(days).length) L.push(`## ${SPORTS[id].name}`, '', ...Object.keys(days).sort().reverse().map(d => `- ${longDate(d)}`), '');
   if (state.body.length) {
     L.push('## Body', '', '| Date | Weight (kg) | Waist (cm) |', '|---|---|---|');
     for (const b of [...state.body].sort((x, y) => y.date.localeCompare(x.date))) L.push(`| ${longDate(b.date)} | ${b.kg ?? ''} | ${b.waist ?? ''} |`);
@@ -249,21 +283,31 @@ const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !i
 const n = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
 const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && n(s.r, 0, 200));
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
-const goodSession = s => s && isDate(s.date) && Object.hasOwn(PROGRAM, s.workout) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
+const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, pilates: {}, name: '', look: cleanLook(), food: cleanFood(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 export function validate(raw) {
-  if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a Workout Coach backup file.');
+  if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a +EXP backup file.');
   if (raw.version !== 1) throw new Error('That backup is from a different version of the app.');
   if (!Array.isArray(raw.sessions) || !raw.sessions.every(goodSession)) throw new Error('The training log in that file is damaged.');
   if (!Array.isArray(raw.body) || !raw.body.every(b => b && isDate(b.date) && (b.kg == null || n(b.kg, 20, 400)) && (b.waist == null || n(b.waist, 30, 300)))) throw new Error('The body measurements in that file are damaged.');
   const s = { ...emptyState(), ...raw };
-  s.overrides = Object.fromEntries(Object.entries(obj(raw.overrides)).filter(([d, w]) => isDate(d) && (w === 'rest' || Object.hasOwn(PROGRAM, w))));
+  s.overrides = Object.fromEntries(Object.entries(obj(raw.overrides)).filter(([d, w]) => isDate(d) && (w === 'rest' || Object.hasOwn(NAMES, w))));
   s.targets = Object.fromEntries(Object.entries(obj(raw.targets)).filter(([, t]) => t && isDate(t.after) && okSets(t.sets) && t.sets.length));
   s.steps = Object.fromEntries(Object.entries(obj(raw.steps)).filter(([, v]) => n(v, 0.1, 100)));
   s.known = Object.fromEntries(Object.entries(obj(raw.known)).filter(([, k]) => k && isDate(k.date) && n(k.w, -500, 2000) && n(k.r, 1, 30)));
-  s.pilates = Object.fromEntries(Object.entries(obj(raw.pilates)).filter(([d, v]) => isDate(d) && v === true));
+const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => isDate(d) && v === true));
+  s.act = Object.fromEntries(Object.entries({ ...(raw.pilates && { pilates: raw.pilates }), ...obj(raw.act) }).filter(([k]) => Object.hasOwn(SPORTS, k)).map(([k, v]) => [k, days(v)]));
+  delete s.pilates;
+  s.sports = Array.isArray(raw.sports) ? [...new Set(raw.sports)].filter(k => Object.hasOwn(SPORTS, k)) : ['pilates'];
+  s.sportDays = Object.fromEntries(Object.entries(obj(raw.sportDays)).filter(([k, v]) => Object.hasOwn(SPORTS, k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(d => n(d, 0, 6))]));
+  s.program = goodProgram(raw.program) ? raw.program : null;
+  s.planFrom = isDate(raw.planFrom) ? raw.planFrom : null;
+  s.banked = Array.isArray(raw.banked) ? raw.banked.filter(isDate) : [];
+  const me = raw.me ? cleanAnswers(raw.me) : null;
+  s.me = me && me.sex && me.age && me.cm && me.kg && me.goal && me.level && me.place && me.days.length > 1 ? me : null;
+  s.onboarded = raw.onboarded === true;
   s.look = cleanLook(raw.look);
   s.food = cleanFood(raw.food);
   s.name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 12) : '';

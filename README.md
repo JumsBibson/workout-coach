@@ -1,26 +1,27 @@
-# Workout Coach
+# +EXP Training Master
 
 An installable, offline training log. It picks today's session, shows target weights and reps, runs the rest timer, and works out next time's targets from what you log.
 
 No server, account, tracking or dependencies. Your log is kept in the browser on your phone and is never uploaded.
 
-**Do not commit your data file or backups here.** `.gitignore` blocks `*-data.json` and `workout-coach-*.json`.
+**Do not commit your data file or backups here.** `.gitignore` blocks `*-data.json` and `plus-exp-*.json`.
 
 ## Install on Android
 
 1. Open the GitHub Pages address in Chrome.
 2. Menu, then **Add to home screen**, then **Install**.
-3. Open the app. Enter your info and lifts, or choose **Load data file**.
+3. Open the app. Answer the questions to get your own plan, or load a backup.
 
 ## Change the program
 
-Edit `program.js`, then bump `VERSION` in `sw.js`. Installed copies show "An update is ready". Keep exercise ids the same or their history will not match.
+Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit those, then bump `VERSION` in `sw.js`. Installed copies show "An update is ready". Keep exercise ids the same or their history will not match.
 
 ## Files
 
 | File | Purpose |
 |---|---|
 | `program.js` | Exercises, sets, rep ranges, weekly schedule, rest times |
+| `plan.js`, `setup.js` | Turning answers into a plan, and the first-run screens |
 | `coach.js` | Progression, lighter weeks, weight advice, export |
 | `app.js`, `style.css` | Interface |
 | `meals.js` | Ingredients, recipes, day targets, portion sizes, shopping list |

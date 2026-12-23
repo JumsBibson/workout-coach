@@ -12,7 +12,7 @@ test('calories follow the workout and average out to the plan', () => {
   const avg = days('2027-01-04', 7).reduce((n, d) => n + k(d), 0) / 7;
   assert.ok(avg >= 2100 && avg <= 2200, avg);
   assert.equal(F.dayTarget(s, '2026-12-28').early, true);
-  s.pilates['2027-01-06'] = true; assert.equal(F.dayKind(s, '2027-01-06'), 'pilates');
+  s.act.pilates = { '2027-01-06': true }; assert.equal(F.dayKind(s, '2027-01-06'), 'easy'); assert.equal(F.dayTarget(s, '2027-01-06').title, 'Pilates day');
 });
 test('eight weeks of plans land close to target', () => {
   const s = base();

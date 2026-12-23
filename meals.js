@@ -1,7 +1,8 @@
 // Weekly meal plan. Reads the training calendar, sets each day's calories, picks meals that suit it,
 // then sizes the portions. All weights are raw or dry unless the name says otherwise.
-import { PROGRAM } from './program.js';
-import { planFor, monday, addDays } from './coach.js';
+import { PROGRAM, WEEK } from './program.js';
+import { planFor, monday, addDays, activitiesOn } from './coach.js';
+import { SPORTS } from './plan.js';
 
 // name, kcal and protein per 100 g, aisle, contains, [unit name, grams each]
 const I = (name, kcal, prot, aisle, has = '', unit) => ({ name, kcal, prot, aisle, has: has.split(' ').filter(Boolean), unit });
@@ -96,16 +97,27 @@ export function baseTargets(state) {
 const KIND = {
   lower: { fit: 'h', mult: 1.07, title: 'Leg day', why: 'Extra carbs to fuel the squats, hinges and presses.' },
   upper: { fit: 'm', mult: 1.023, title: 'Upper body day', why: 'Balanced carbs, with protein spread across the day.' },
-  pilates: { fit: 'l', mult: .977, title: 'Pilates day', why: 'A little more than a rest day, still on the lighter side.' },
+  full: { fit: 'm', mult: 1.04, title: 'Full body day', why: 'Balanced carbs to fuel the whole session, plus protein to recover.' },
+  sport: { fit: 'm', mult: 1.03, title: '', why: 'Extra carbs so you have energy to play and recover.' },
+  easy: { fit: 'l', mult: .977, title: '', why: 'A little more than a rest day, still on the lighter side.' },
   rest: { fit: 'l', mult: .93, title: 'Rest day', why: 'Fewer carbs, same protein so you recover.' },
 };
+const liftKind = w => !PROGRAM[w] && !/^(upper|lower|full|push|pull|legs)/.test(w) ? null : /^(lower|legs)/.test(w) ? 'lower' : w.startsWith('full') ? 'full' : 'upper';
 export function dayKind(state, date) {
-  const w = state.sessions.find(s => s.done && s.date === date)?.workout || planFor(state, date);
-  return PROGRAM[w] ? (w.startsWith('lower') ? 'lower' : 'upper') : state.pilates[date] ? 'pilates' : 'rest';
+  const w = state.sessions.find(s => s.done && s.date === date)?.workout || planFor(state, date), acts = activitiesOn(state, date);
+  return (w !== 'rest' && liftKind(w)) || (acts.some(a => SPORTS[a].hard) ? 'sport' : acts.length ? 'easy' : 'rest');
+}
+// Different weeks have different numbers of training days, so scale to keep the weekly average on target.
+function balance(state) {
+  if (!state.program) return 1;
+  let sum = 0;
+  for (let i = 0; i < 7; i++) { const a = state.sports.filter(s => state.sportDays[s]?.includes(i)); sum += KIND[(WEEK[i] !== 'rest' && liftKind(WEEK[i])) || (a.some(s => SPORTS[s].hard) ? 'sport' : a.length ? 'easy' : 'rest')].mult; }
+  return sum / 7;
 }
 export function dayTarget(state, date) {
-  const b = baseTargets(state), k = KIND[dayKind(state, date)], early = !!state.plan.deficitStart && date < state.plan.deficitStart;
-  return { ...k, fit: early && k.fit === 'l' ? 'm' : k.fit, kcal: Math.round((b.kcal * k.mult + (early ? 500 : 0)) / 10) * 10, protein: b.protein, early };
+  const b = baseTargets(state), kind = dayKind(state, date), k = KIND[kind], early = !!state.plan.deficitStart && date < state.plan.deficitStart;
+  const acts = activitiesOn(state, date), hard = acts.find(a => SPORTS[a].hard), name = SPORTS[hard || acts[0]]?.name, extra = hard && kind !== 'sport' ? .04 : 0;
+  return { ...k, title: k.title || `${name} day`, why: extra ? `${k.why} A bit more for ${name.toLowerCase()} too.` : k.why, fit: early && k.fit === 'l' ? 'm' : k.fit, kcal: Math.round((b.kcal * (k.mult / balance(state) + extra) + (early ? 500 : 0)) / 10) * 10, protein: b.protein, early };
 }
 
 function pick(state, date) { // a week's choices: suit the day, then least used, rotating week to week
@@ -128,6 +140,9 @@ function pick(state, date) { // a week's choices: suit the day, then least used,
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function dayPlan(state, date) {
   const target = dayTarget(state, date), chosen = pick(state, date);
+  // Small and large appetites: resize the veg, oil and extras too, not just the protein and carbs.
+  const size = target.kcal < 1900 ? target.kcal / 1900 : target.kcal > 2700 ? target.kcal / 2300 : 1;
+  for (const k of Object.keys(chosen)) if (size !== 1) chosen[k] = { ...chosen[k], items: chosen[k].items.map(([f, g, r]) => [f, g * size, r]) };
   const sum = { p: [0, 0], c: [0, 0], f: [0, 0] };
   for (const m of Object.values(chosen)) for (const [k, g, r] of m.items) { sum[r][0] += FOOD[k].kcal * g / 100; sum[r][1] += FOOD[k].prot * g / 100; }
   // Size protein to the protein target and carbs to the calorie target; repeat because each affects the other.

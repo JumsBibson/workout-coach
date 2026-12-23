@@ -104,9 +104,10 @@ test('nothing is planned before the first session; later weeks are normal', () =
   assert.deepEqual(from('2026-12-28', 14), [...normal, ...normal]);
 });
 test('pilates can be ticked on any number of days', () => {
-  const s = c.emptyState(); s.pilates = { '2026-12-23': true, '2026-12-24': true, '2026-12-28': true };
-  assert.equal(c.pilatesInWeek(s, '2026-12-25'), 2);
-  assert.deepEqual(c.validate(JSON.parse(JSON.stringify(s))).pilates, s.pilates);
+  const s = c.emptyState(); s.act.pilates = { '2026-12-23': true, '2026-12-24': true, '2026-12-28': true };
+  assert.equal(c.activityInWeek(s, 'pilates', '2026-12-25'), 2);
+  assert.deepEqual(c.validate(JSON.parse(JSON.stringify(s))).act, s.act);
+  assert.deepEqual(c.validate({ app: 'workout-coach', version: 1, sessions: [], body: [], pilates: { '2026-12-23': true } }).act.pilates, { '2026-12-23': true });
   assert.match(c.toMarkdown(s, '2026-12-28'), /## Pilates/);
 });
 test('every exercise has its own figure', () => {

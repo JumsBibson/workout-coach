@@ -1,6 +1,6 @@
 {
-  "id": "./", "name": "Workout Coach", "short_name": "Coach",
-  "description": "Training log with targets worked out from your last session.",
+  "id": "./", "name": "+EXP Training Master", "short_name": "+EXP",
+  "description": "A training plan made for you. Lift, earn EXP and level up.",
   "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
   "background_color": "#12121f", "theme_color": "#12121f", "categories": ["fitness", "health"],
   "icons": [

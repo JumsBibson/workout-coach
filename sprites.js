@@ -21,6 +21,7 @@ function raster(f, look, front) {
     else if (k === 'db') { rect(a[0] - 3, a[1] - 1, 7, 1, 'metal'); rect(a[0] - 3, a[1] - 2, 2, 3, 'plate'); rect(a[0] + 2, a[1] - 2, 2, 3, 'plate'); }
     else if (k === 'line') line([a[0], a[1]], [a[2], a[3]], a[4], a[5]);
     else if (k === 'rect') rect(...a);
+    else if (k === 'ring') { const [x, y, q, c] = a; for (let t = 0; t < 60; t++) px(x + q * Math.cos(t / 30 * Math.PI), y + q * Math.sin(t / 30 * Math.PI), c); }
     else if (k === 'hat') { rect(a[0] - 3, a[1], 6, 3, 'white'); rect(a[0] - 4, a[1] - 3, 8, 3, 'white'); rect(a[0] - 2, a[1] - 4, 5, 1, 'white'); rect(a[0] - 3, a[1] + 2, 6, 1, 'white2'); }
     else if (k === 'disc') disc(...a);
     else if (k === 'arc') { const [x, y, rx, ry, c] = a; for (let t = 0; t <= 60; t++) px(x + rx * Math.cos(Math.PI * t / 60), y + ry * Math.sin(Math.PI * t / 60), c); }
@@ -33,6 +34,7 @@ function raster(f, look, front) {
   const arm = (s, e, w, far) => { line(s, e, far ? 'skin2' : 'skin', 2); line(e, w, far ? 'skin2' : 'skin', 2); line(s, [(s[0] * 3 + e[0]) / 4, (s[1] * 3 + e[1]) / 4], far ? 'shirt2' : 'shirt', 2); };
 
   kit(f.behind);
+  if (f.none) return g;
   if (f.K2) leg(f.H2 || f.H, f.K2, f.F2, !front);
   leg(f.H, f.K, f.F);
   if (front) { const y0 = f.S[1] - 1, y1 = f.H[1]; for (let y = y0; y <= y1; y++) { const inset = (y > y0 + 4 ? 1 : 0) + (look.fem && y > y0 + 2 && y < y1 - 1 ? 1 : 0); rect(f.S[0] + inset, y, f.S2[0] - f.S[0] + 1 - inset * 2, 1, 'shirt'); } rect(f.H[0] - 1, y1, f.H2[0] - f.H[0] + 3, 2, 'shorts'); }
@@ -172,6 +174,94 @@ POSES.teaser = [
   { S: [6, 22], H: [13, 26], K: [20, 24], F: [27, 22], toe: [1, -.3], D: [5, 16], E: [11, 21], W: [17, 20], behind: mat },
   { S: [9, 18], H: [14, 26], K: [20, 20], F: [25, 14], toe: [.7, -.9], D: [9, 12], E: [14, 16], W: [19, 13], behind: mat },
 ];
+// More exercises: home, bodyweight and bands
+const down = { S: [14, 17], H: [8, 23], K: [17, 22], F: [13, 29], D: [17, 12] }, bent = { S: [17, 16], H: [8, 18], K: [12, 23], F: [12, 29], D: [22, 14] };
+const matK = [['rect', 1, 30, 30, 1, 'mat']], lying = { S: [9, 27], H: [16, 27], K: [21, 22], F: [22, 29], D: [4, 27], face: 'back' };
+Object.assign(POSES, {
+  goblet: [P(stand, { E: [17, 16], W: [18, 13], kit: [['db', 19, 13]] }), P(down, { E: [18, 20], W: [19, 17], kit: [['db', 20, 17]] })],
+  'bw-squat': [P(stand, { E: [16, 16], W: [17, 20] }), P(down, { E: [19, 17], W: [24, 16] })],
+  'hip-thrust': [
+    { S: [8, 19], H: [14, 25], K: [22, 21], F: [22, 29], D: [5, 14], E: [11, 23], W: [14, 23], behind: [['rect', 1, 21, 8, 3, 'pad'], ['rect', 4, 24, 1, 7, 'metal2']], kit: [['plate', 15, 23]] },
+    { S: [8, 19], H: [15, 19], K: [22, 20], F: [22, 29], D: [4, 16], E: [11, 21], W: [15, 18], behind: [['rect', 1, 21, 8, 3, 'pad'], ['rect', 4, 24, 1, 7, 'metal2']], kit: [['plate', 16, 17]] }],
+  'glute-bridge': [P(lying, { E: [12, 28], W: [16, 28], behind: matK }), P(lying, { H: [16, 21], E: [12, 28], W: [16, 28], behind: matK })],
+  'sl-bridge': [P(lying, { K2: [21, 24], F2: [27, 21], E: [12, 28], W: [16, 28], behind: matK }), P(lying, { H: [16, 21], K2: [22, 18], F2: [28, 14], E: [12, 28], W: [16, 28], behind: matK })],
+  'db-rdl': [P(stand, { E: [15, 17], W: [17, 21], kit: [['db', 18, 21]] }), P(bent, { E: [17, 20], W: [17, 24], kit: [['db', 17, 25]] })],
+  'db-bench': [P(benchBody, { behind: [bench, bl, br], E: [11, 15], W: [11, 10], kit: [['db', 11, 9]] }), P(benchBody, { behind: [bench, bl, br], E: [14, 19], W: [11, 16], kit: [['db', 11, 15]] })],
+  pushup: [
+    { S: [20, 20], H: [12, 23], K: [8, 26], F: [4, 28], toe: [0, .5], D: [25, 18], E: [20, 24], W: [20, 29] },
+    { S: [20, 26], H: [12, 27], K: [8, 28], F: [4, 28], toe: [0, .5], D: [25, 25], E: [16, 24], W: [20, 29] }],
+  'inc-pushup': [
+    { S: [18, 15], H: [11, 20], K: [8, 24], F: [4, 28], toe: [0, .5], D: [21, 10], E: [21, 19], W: [23, 22], behind: [['rect', 21, 24, 9, 7, 'pad']] },
+    { S: [20, 20], H: [12, 23], K: [8, 26], F: [4, 28], toe: [0, .5], D: [24, 16], E: [17, 21], W: [23, 22], behind: [['rect', 21, 24, 9, 7, 'pad']] }],
+  pike: [
+    { S: [18, 19], H: [12, 13], K: [9, 21], F: [6, 28], D: [18, 24], E: [21, 23], W: [23, 29] },
+    { S: [19, 23], H: [12, 15], K: [9, 22], F: [6, 28], D: [20, 27], E: [17, 27], W: [23, 29] }],
+  'db-row': [P(bent, { E: [17, 20], W: [17, 24], kit: [['db', 17, 25]] }), P(bent, { E: [12, 13], W: [15, 18], kit: [['db', 15, 19]] })],
+  'band-row': [P(stand, { behind: [['rect', 29, 6, 1, 25, 'metal2'], ['line', 21, 14, 29, 14, 'rope']], E: [18, 14], W: [21, 14] }), P(stand, { behind: [['rect', 29, 6, 1, 25, 'metal2'], ['line', 16, 15, 29, 14, 'rope']], E: [9, 16], W: [15, 15] })],
+  'band-pulldown': [P(stand, { behind: [['rect', 16, 1, 12, 1, 'metal2'], ['line', 21, 1, 20, 7, 'rope']], E: [17, 11], W: [20, 7] }), P(stand, { behind: [['rect', 16, 1, 12, 1, 'metal2'], ['line', 21, 1, 19, 17, 'rope']], E: [13, 17], W: [18, 17] })],
+  superman: [
+    { S: [17, 27], H: [11, 27], K: [7, 28], F: [3, 28], toe: [-.5, 0], D: [21, 25], E: [23, 28], W: [28, 28], behind: matK },
+    { S: [17, 25], H: [11, 27], K: [7, 26], F: [3, 23], toe: [-.5, 0], D: [20, 20], E: [23, 23], W: [28, 20], behind: matK }],
+  'db-press': [front({ ...both([9, 16], [9, 11]), kit: [['db', 9, 10], ['db', 22, 10]] }), front({ ...both([10, 9], [11, 4]), kit: [['db', 10, 3], ['db', 21, 3]] })],
+  lunge: [P(stand, { E: [14, 16], W: [14, 20], kit: [['db', 14, 21]] }), { S: [14, 15], H: [14, 22], K: [20, 23], F: [20, 29], K2: [11, 28], F2: [5, 29], D: [15, 10], E: [14, 19], W: [14, 23], kit: [['db', 14, 24]] }],
+  'bw-lunge': [P(stand, { E: [11, 16], W: [14, 19] }), { S: [14, 15], H: [14, 22], K: [20, 23], F: [20, 29], K2: [11, 28], F2: [5, 29], D: [15, 10], E: [11, 19], W: [14, 22] }],
+  'step-up': [
+    { S: [12, 12], H: [12, 19], K: [18, 19], F: [19, 23], K2: [11, 24], F2: [10, 29], D: [13, 7], E: [10, 16], W: [14, 18], behind: [['rect', 17, 25, 12, 6, 'pad']] },
+    { S: [20, 9], H: [20, 16], K: [20, 20], F: [20, 23], K2: [23, 17], F2: [22, 21], D: [21, 4], E: [23, 12], W: [25, 9], behind: [['rect', 17, 25, 12, 6, 'pad']] }],
+  'band-lateral': [front({ ...both([10, 17], [10, 21]), kit: [['line', 10, 22, 13, 29, 'rope'], ['line', 21, 22, 19, 29, 'rope']] }), front({ ...both([8, 13], [4, 13]), kit: [['line', 4, 14, 13, 29, 'rope'], ['line', 27, 14, 19, 29, 'rope']] })],
+  'db-tri': [P(stand, { E: [12, 7], W: [13, 2], kit: [['db', 13, 2]] }), P(stand, { E: [13, 6], W: [8, 9], kit: [['db', 8, 10]] })],
+  'band-curl': [P(stand, { E: [14, 17], W: [16, 21], kit: [['line', 16, 21, 15, 29, 'rope']] }), P(stand, { E: [14, 17], W: [19, 13], kit: [['line', 19, 13, 15, 29, 'rope']] })],
+  'rear-fly': [front({ dy: 2, D: [16, 12], ...both([12, 20], [13, 24]), kit: [['db', 12, 25], ['db', 20, 25]] }), front({ dy: 2, D: [16, 12], ...both([8, 15], [4, 16]), kit: [['db', 4, 16], ['db', 27, 16]] })],
+  'pull-apart': [front({ ...both([9, 16], [12, 14]), kit: [['line', 12, 14, 19, 14, 'rope']] }), front({ ...both([8, 14], [4, 14]), kit: [['line', 4, 14, 27, 14, 'rope']] })],
+  'dead-bug': [P(lying, { K: [17, 21], F: [22, 21], E: [9, 23], W: [9, 19], behind: matK }), P(lying, { K: [21, 25], F: [27, 24], E: [6, 23], W: [3, 20], behind: matK })],
+  'floor-crunch': [P(lying, { E: [8, 24], W: [5, 24], behind: matK }), P(lying, { S: [11, 22], D: [9, 17], face: 'up', E: [15, 21], W: [18, 22], behind: matK })],
+});
+Object.assign(POSES, { 'close-pushup': POSES.pushup, 'db-calf': POSES.calf, 'bw-calf': [P(stand, { E: [16, 15], W: [19, 16] }), P(stand, { S: [14, 10], H: [14, 17], K: [14, 22], F: [14, 26], toe: [1, 1.5], D: [15, 5], E: [16, 13], W: [19, 14] })] });
+
+// Sports
+const ball = (x, y, q, c) => ['disc', x, y, q, c], water = ['rect', 0, 24, 32, 7, 'water'];
+const bike = [['ring', 7, 25, 5, 'metal'], ['ring', 25, 25, 5, 'metal'], ['line', 7, 25, 13, 18, 'plate'], ['line', 13, 18, 22, 17, 'plate'], ['line', 22, 17, 16, 25, 'plate'], ['line', 7, 25, 16, 25, 'plate'], ['line', 21, 14, 25, 25, 'plate'], ['line', 20, 14, 23, 14, 'metal']];
+const rider = { S: [16, 9], H: [11, 16], D: [19, 5], E: [19, 13], W: [22, 13], behind: bike };
+Object.assign(POSES, {
+  football: [
+    { S: [13, 12], H: [13, 19], K: [13, 24], F: [12, 29], K2: [9, 23], F2: [4, 25], D: [14, 7], E: [9, 15], W: [7, 18], E2: [17, 15], W2: [19, 12], kit: [ball(20, 28, 2, 'white'), ['rect', 20, 28, 1, 1, 'eye']] },
+    { S: [12, 12], H: [13, 19], K: [18, 21], F: [22, 24], toe: [1, -.5], K2: [12, 24], F2: [11, 29], D: [13, 7], E: [15, 16], W: [18, 14], E2: [8, 14], W2: [5, 12], kit: [ball(28, 15, 2, 'white'), ['rect', 28, 15, 1, 1, 'eye']] }],
+  cricket: [
+    { S: [13, 13], H: [11, 19], K: [14, 24], F: [15, 29], K2: [9, 24], F2: [8, 29], D: [15, 8], E: [10, 15], W: [8, 12], behind: [['rect', 2, 21, 1, 10, 'metal'], ['rect', 4, 21, 1, 10, 'metal']], kit: [['line', 8, 11, 5, 3, 'bat', 2], ball(28, 10, 1, 'shirt')] },
+    { S: [13, 13], H: [11, 19], K: [15, 24], F: [18, 29], K2: [9, 24], F2: [7, 29], D: [15, 8], E: [15, 18], W: [18, 19], behind: [['rect', 2, 21, 1, 10, 'metal'], ['rect', 4, 21, 1, 10, 'metal']], kit: [['line', 19, 20, 25, 26, 'bat', 2], ball(29, 22, 1, 'shirt')] }],
+  running: [
+    { S: [15, 11], H: [14, 18], K: [19, 21], F: [18, 27], K2: [11, 23], F2: [5, 24], D: [17, 6], E: [11, 14], W: [13, 17], E2: [18, 15], W2: [21, 12] },
+    { S: [15, 10], H: [14, 17], K: [15, 23], F: [11, 28], K2: [19, 20], F2: [20, 26], D: [17, 5], E: [18, 14], W: [21, 11], E2: [11, 13], W2: [12, 17] }],
+  cycling: [P(rider, { K: [17, 20], F: [16, 27], K2: [17, 17], F2: [17, 22] }), P(rider, { K: [18, 17], F: [16, 22], K2: [16, 21], F2: [15, 27] })],
+  swimming: [
+    { S: [17, 22], H: [10, 23], K: [6, 24], F: [2, 22], toe: [-.5, 0], D: [21, 20], E: [22, 17], W: [27, 20], kit: [water, ['rect', 3, 23, 5, 1, 'white'], ['rect', 22, 23, 6, 1, 'white']] },
+    { S: [17, 22], H: [10, 23], K: [6, 22], F: [2, 24], toe: [-.5, 0], D: [21, 20], E: [14, 17], W: [10, 19], kit: [water, ['rect', 1, 23, 4, 1, 'white'], ['rect', 19, 23, 6, 1, 'white']] }],
+  tennis: [
+    { S: [13, 12], H: [13, 19], K: [16, 24], F: [17, 29], K2: [10, 24], F2: [8, 29], D: [15, 7], E: [9, 14], W: [6, 12], kit: [['line', 6, 12, 5, 8, 'metal'], ['ring', 4, 5, 3, 'plate'], ball(27, 9, 1, 'lime')] },
+    { S: [14, 12], H: [13, 19], K: [17, 23], F: [19, 29], K2: [10, 24], F2: [7, 29], D: [16, 7], E: [18, 13], W: [21, 12], kit: [['line', 21, 12, 23, 10, 'metal'], ['ring', 26, 8, 3, 'plate'], ball(30, 3, 1, 'lime')] }],
+  basketball: [
+    P(stand, { S: [12, 14], H: [11, 20], K: [14, 24], F: [12, 29], D: [14, 9], E: [16, 17], W: [19, 17], behind: [['rect', 29, 3, 1, 28, 'metal2'], ['rect', 24, 8, 5, 1, 'shirt']], kit: [ball(20, 26, 2, 'bball')] }),
+    P(stand, { S: [12, 10], H: [12, 17], K: [12, 22], F: [11, 26], toe: [1, 1], D: [14, 5], E: [16, 7], W: [18, 3], behind: [['rect', 29, 3, 1, 28, 'metal2'], ['rect', 24, 8, 5, 1, 'shirt']], kit: [ball(23, 3, 2, 'bball')] })],
+  boxing: [
+    { S: [12, 12], H: [11, 19], K: [14, 24], F: [15, 29], K2: [9, 24], F2: [7, 29], D: [14, 7], E: [13, 17], W: [16, 12], behind: [['rect', 25, 1, 1, 5, 'metal'], ['rect', 23, 6, 6, 18, 'pad']], kit: [ball(17, 11, 2, 'shirt')] },
+    { S: [13, 12], H: [11, 19], K: [15, 24], F: [16, 29], K2: [8, 24], F2: [6, 29], D: [15, 7], E: [17, 12], W: [21, 11], behind: [['line', 25, 1, 27, 6, 'metal'], ['rect', 25, 6, 6, 18, 'pad']], kit: [ball(22, 11, 2, 'shirt'), ['rect', 23, 7, 1, 2, 'white']] }],
+  golf: [
+    P(stand, { S: [13, 13], D: [15, 8], E: [11, 9], W: [9, 6], kit: [['line', 9, 6, 3, 2, 'metal'], ['rect', 21, 29, 2, 2, 'white']], behind: [['rect', 28, 14, 1, 17, 'metal'], ['rect', 24, 14, 4, 4, 'shirt']] }),
+    P(stand, { S: [13, 13], D: [15, 8], E: [15, 17], W: [17, 19], kit: [['line', 17, 19, 21, 29, 'metal'], ['rect', 26, 22, 2, 2, 'white']], behind: [['rect', 28, 14, 1, 17, 'metal'], ['rect', 24, 14, 4, 4, 'shirt']] })],
+  hiking: [
+    { S: [14, 12], H: [13, 19], K: [17, 23], F: [18, 28], K2: [11, 24], F2: [8, 29], D: [16, 7], E: [17, 16], W: [20, 16], behind: [['line', 20, 30, 31, 20, 'mat', 2], ['rect', 7, 11, 5, 9, 'pad']], kit: [['line', 20, 13, 22, 29, 'bat']] },
+    { S: [14, 11], H: [13, 18], K: [13, 24], F: [12, 29], K2: [17, 22], F2: [16, 27], D: [16, 6], E: [18, 14], W: [21, 13], behind: [['line', 20, 30, 31, 20, 'mat', 2], ['rect', 7, 10, 5, 9, 'pad']], kit: [['line', 21, 10, 25, 26, 'bat']] }],
+  yoga: [
+    front({ ...both([10, 17], [14, 16]), K2: [23, 22], F2: [19, 24], behind: mat }),
+    front({ ...both([10, 8], [14, 2]), K2: [23, 22], F2: [19, 24], behind: mat })],
+});
+// Welcome screen: someone on the sofa, telly on
+const sofa = [['rect', 1, 14, 6, 14, 'couch'], ['rect', 1, 24, 19, 5, 'couch'], ['rect', 2, 15, 4, 8, 'couch2'], ['rect', 2, 29, 2, 2, 'metal2'], ['rect', 17, 29, 2, 2, 'metal2']];
+const sit = { S: [10, 16], H: [10, 22], K: [18, 22], F: [19, 29], D: [12, 11], behind: sofa };
+const telly = (a, b, x) => ({ none: true, behind: [['rect', 6, 8, 22, 16, 'eye'], ['rect', 7, 9, 20, 13, a], ['rect', 7, 18, 20, 4, b], ['rect', x, 14, 2, 5, 'shirt'], ['rect', x, 12, 2, 2, 'white'], ['rect', 8, 24, 18, 1, 'metal2'], ['rect', 5, 25, 24, 6, 'pad'], ['line', 14, 8, 10, 3, 'metal'], ['line', 18, 8, 22, 3, 'metal']] });
+POSES.couch = [P(sit, { E: [12, 20], W: [17, 19], kit: [['rect', 17, 17, 4, 4, 'white'], ['rect', 18, 16, 2, 1, 'plate']] }), P(sit, { E: [15, 18], W: [15, 13], kit: [['rect', 17, 17, 4, 4, 'white'], ['rect', 18, 16, 2, 1, 'plate'], ['rect', 15, 12, 1, 1, 'plate']] })];
+POSES.tv = [telly('lens', 'mat', 10), telly('lens', 'mat', 14), telly('lens', 'mat', 19), telly('plate', 'mat', 22)];
+
 // Celebrations
 const spark = (...at) => at.flatMap(([x, y]) => [['rect', x, y - 1, 1, 3, 'white'], ['rect', x - 1, y, 3, 1, 'white']]);
 POSES.cheer = [
@@ -197,7 +287,7 @@ POSES.highfive = [
 const chefKit = (y, x = 24) => [['hat', 16, 5], ['rect', 14, 15, 4, 8, 'white'], ['rect', 15, 16, 1, 1, 'metal2'], ['rect', 15, 19, 1, 1, 'metal2'], ['rect', 3, 25, 26, 2, 'pad'], ['rect', 4, 27, 24, 5, 'metal2'], ['rect', 6, 28, 8, 3, 'floor'], ['rect', 18, 28, 8, 3, 'floor'], ['rect', 21, 21, 7, 2, 'metal'], ['line', 18, 21, 21, 21, 'metal', 1], ['rect', x - 2, y, 5, 1, 'plate'], ['rect', x - 2, y + 1, 5, 1, 'plate2']];
 const chef = (hy, y) => front({ D: [16, 10], S: [12, 15], S2: [19, 15], E: [9, 18], W: [10, 22], E2: [21, 18], W2: [19, hy], kit: chefKit(y) });
 POSES.chef = [chef(21, 19), chef(20, 13), chef(20, 7), chef(20, 13)];
-const FRONT = new Set(['cheer', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip']);
+const FRONT = new Set(['db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip']);
 export const SPRITES = Object.keys(POSES);
 
 const cache = new Map();
@@ -216,8 +306,9 @@ export const SKINS = ['#ffe0c4', '#f2c29a', '#d99e6c', '#b0743f', '#7d4c28', '#5
 export const HAIRS = ['#1d1a22', '#4b2e1e', '#87552b', '#d8a84a', '#c4532a', '#a9adb8'];
 export const STYLES = { short: 'Short', buzz: 'Buzz cut', bald: 'Bald', curly: 'Curly', long: 'Long', tail: 'Ponytail' };
 export const PARTNER = { skin: 1, hair: 2, style: 'tail', beard: false, glasses: false, fem: true };
-export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: false };
+export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: false, fem: false };
+export const PARTNER_M = { ...LOOK, hair: 0 };
 export function cleanLook(o) {
   const l = { ...LOOK, ...(o && typeof o === 'object' ? o : {}) };
-  return { skin: SKINS[l.skin] ? +l.skin : LOOK.skin, hair: HAIRS[l.hair] ? +l.hair : LOOK.hair, style: Object.hasOwn(STYLES, l.style) ? l.style : LOOK.style, beard: !!l.beard, glasses: !!l.glasses };
+  return { skin: SKINS[l.skin] ? +l.skin : LOOK.skin, hair: HAIRS[l.hair] ? +l.hair : LOOK.hair, style: Object.hasOwn(STYLES, l.style) ? l.style : LOOK.style, beard: !!l.beard, glasses: !!l.glasses, fem: !!l.fem };
 }
