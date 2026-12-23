@@ -415,6 +415,7 @@ function viewMore() {
     <div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testsanta">${ui.santa ? 'Take off the Santa hat' : 'Test Santa hat'}</button></div>
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${C.allExercises(state).filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
+    <div class="card"><h2>Reset app</h2><p class="dim">Deletes everything on this phone and starts again from the welcome screen.</p><button class="btn" data-act="reset">Reset app</button></div>
   </div>`;
 }
 
@@ -603,6 +604,18 @@ const ACT = {
   testlevel: () => { unlockAudio(); levelUp(true); },
   endrun: endRun,
   testsanta: () => { ui.santa = !ui.santa; if (ui.santa) ui.tab = 'you'; render(ui.santa); toast(ui.santa ? 'Santa hat on until you close the app' : 'Santa hat off'); },
+  reset: () => {
+    const d = $('#dlg'), last = state.lastBackup;
+    d.innerHTML = `<h2>Delete everything?</h2><p class="dim" style="margin-top:8px">Your log, level, plan, meals and character will be deleted from this phone. This can't be undone.</p><p style="margin-top:8px">${last ? `Last backup: ${C.longDate(last)}. Anything logged since then will be lost.` : 'You have no backup.'}</p>
+      <div class="stack" style="margin-top:20px"><button class="btn main" value="backup">Save a backup first</button><button class="btn" value="reset">Delete and start again</button><button class="btn" value="">Cancel</button></div>`;
+    d.returnValue = ''; d.showModal(); d.querySelectorAll('button').forEach(b => { b.onclick = () => d.close(b.value); });
+    d.addEventListener('close', () => {
+      if (d.returnValue === 'backup') return ACT.backup();
+      if (d.returnValue !== 'reset') return;
+      localStorage.removeItem(KEY); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT);
+      location.reload();
+    }, { once: true });
+  },
   testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
   closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; },
@@ -772,7 +785,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // The same app can be open in Chrome and from the home screen. Pick up the other one's changes rather than overwrite them.
-window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) location.reload(); });
+window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) location.reload(); });
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
 takeLink(); render(); offerMate();
 if ('serviceWorker' in navigator) {
