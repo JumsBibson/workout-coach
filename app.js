@@ -1,6 +1,6 @@
 import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx } from './program.js';
 import * as C from './coach.js';
-import { sprite, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M } from './sprites.js';
+import { sprite, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M } from './sprites.js';
 import { SPORTS, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
@@ -412,7 +412,7 @@ function viewMore() {
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
     <div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
-    <div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button></div>
+    <div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testsanta">${ui.santa ? 'Take off the Santa hat' : 'Test Santa hat'}</button></div>
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${C.allExercises(state).filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
   </div>`;
@@ -423,7 +423,7 @@ const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you:
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
 let sceneLook = '', goT;
 function scene() {
-  const s = $('#scene'), key = JSON.stringify(state.look), going = s.classList.contains('go');
+  const s = $('#scene'), key = JSON.stringify(state.look) + season.santa, going = s.classList.contains('go');
   document.body.classList.toggle('at-welcome', ui.setup?.step === 0);
   if (going) return;
   s.hidden = !ui.setup;
@@ -452,11 +452,12 @@ function endRun() { clearTimeout(goT); const s = $('#scene'), then = s.onend; s.
 function runToGym(then) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return then?.();
   const s = $('#scene'); clearTimeout(goT);
-  s.innerHTML = Q.sceneArt(state.look); sceneLook = JSON.stringify(state.look);
+  s.innerHTML = Q.sceneArt(state.look); sceneLook = JSON.stringify(state.look) + season.santa;
   s.onend = then; s.dataset.act = 'endrun'; s.hidden = false; s.classList.add('go'); goT = setTimeout(endRun, 3000);
 }
 
 function render(top) {
+  season.santa = today().endsWith('-12-25') || !!ui.santa;
   const root = document.documentElement.style; root.setProperty('--skin', SKINS[state.look.skin]); root.setProperty('--hair', HAIRS[state.look.hair]);
   document.body.classList.toggle('setting-up', !!ui.setup);
   scene();
@@ -601,6 +602,7 @@ const ACT = {
   },
   testlevel: () => { unlockAudio(); levelUp(true); },
   endrun: endRun,
+  testsanta: () => { ui.santa = !ui.santa; if (ui.santa) ui.tab = 'you'; render(ui.santa); toast(ui.santa ? 'Santa hat on until you close the app' : 'Santa hat off'); },
   testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
   closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; },

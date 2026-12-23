@@ -22,6 +22,7 @@ function raster(f, look, front) {
     else if (k === 'line') line([a[0], a[1]], [a[2], a[3]], a[4], a[5]);
     else if (k === 'rect') rect(...a);
     else if (k === 'ring') { const [x, y, q, c] = a; for (let t = 0; t < 60; t++) px(x + q * Math.cos(t / 30 * Math.PI), y + q * Math.sin(t / 30 * Math.PI), c); }
+    else if (k === 'hat' && look.santa) return;
     else if (k === 'hat') { rect(a[0] - 3, a[1], 6, 3, 'white'); rect(a[0] - 4, a[1] - 3, 8, 3, 'white'); rect(a[0] - 2, a[1] - 4, 5, 1, 'white'); rect(a[0] - 3, a[1] + 2, 6, 1, 'white2'); }
     else if (k === 'disc') disc(...a);
     else if (k === 'arc') { const [x, y, rx, ry, c] = a; for (let t = 0; t <= 60; t++) px(x + rx * Math.cos(Math.PI * t / 60), y + ry * Math.sin(Math.PI * t / 60), c); }
@@ -60,6 +61,11 @@ function raster(f, look, front) {
       if (st === 'curly') { [[-4, -3], [-3, -5], [-1, -5], [1, -5], [3, -3], [-4, -1]].forEach(([u, v]) => at(u, v, h)); }
     }
     if (look.beard) { if (front) { for (let u = -3; u <= 2; u++) at(u, 2, h); at(-3, 1, h); at(2, 1, h); at(-1, 3, h); at(0, 3, h); } else { for (let u = -1; u <= 2; u++) at(u, 2, h); at(-1, 1, h); at(2, 1, h); at(0, 3, h); } }
+    if (look.santa) { // brim, cone, then the tip flopping behind with a bobble
+      for (let u = -3; u <= 2; u++) { at(u, -4, 'santa'); at(u, -3, 'white'); } at(-4, -3, 'white'); at(3, -3, 'white');
+      for (let u = -3; u <= 1; u++) at(u, -5, 'santa'); for (let u = -4; u <= 0; u++) at(u, -6, 'santa');
+      at(-5, -5, 'santa'); at(-4, -5, 'santa'); at(-5, -4, 'white'); at(-6, -4, 'white'); at(-5, -3, 'white'); at(-6, -3, 'white');
+    }
     if (look.glasses) for (let u = front ? -3 : -1; u <= 2; u++) at(u, 0, 'glass');
     if (front) { at(-2, 0, look.glasses ? 'lens' : 'eye'); at(1, 0, look.glasses ? 'lens' : 'eye'); } else at(1, 0, look.glasses ? 'lens' : 'eye');
   }
@@ -324,9 +330,11 @@ POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip']);
 export const SPRITES = Object.keys(POSES);
 
+export const season = { santa: false }; // everyone wears a Santa hat while this is on
 const cache = new Map();
 export function sprite(id, session, look, size = 64, own = false) {
   if (!POSES[id]) return '';
+  look = { ...look, santa: season.santa };
   const key = id + JSON.stringify(look);
   if (!cache.has(key)) cache.set(key, POSES[id].map((f, i) => {
     const by = new Map();

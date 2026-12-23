@@ -176,3 +176,4 @@ body { --u: 96px; } body.at-welcome, #scene.go { --u: min(45vw, 230px); }
 .card { scroll-margin-top: 20px; }
 
 [data-s=act] { --c: #a63aa6; --on: #fff; } .split { display: block; color: var(--dim); } .how { margin: 0; padding-left: 24px; } .how li + li { margin-top: 6px; }
+.sprite { --p-santa: #d92038; }
