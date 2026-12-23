@@ -80,7 +80,7 @@ function alerts() {
 const pilates = d => {
   if (d > today() || C.beforeStart(state, d)) return '';
   const on = !!state.pilates[d], n = C.pilatesInWeek(state, d);
-  return `<button class="check" role="checkbox" aria-checked="${on}" data-act="pilates" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>Pilates</b><span class="dim">${on ? 'Done' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${sprite('press', 'upperA', state.look, 48)}${sprite('press', 'her', PARTNER, 48, true)}</span></button>`;
+  return `<button class="check" role="checkbox" aria-checked="${on}" data-act="pilates" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>Pilates</b><span class="dim">${on ? 'Done' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${sprite('teaser', 'upperA', state.look, 48)}${sprite('teaser', 'her', PARTNER, 48, true)}</span></button>`;
 };
 function planList(w, light) {
   return `<ul class="list">${PROGRAM[w].ex.map(b => {

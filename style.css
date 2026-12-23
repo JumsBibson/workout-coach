@@ -124,3 +124,4 @@ details summary { justify-content: space-between; list-style: none; } summary::a
 .meal { padding: 6px 14px 14px; } .meal h2 { font-size: 12px; } .meal ul { margin: 8px 0; padding: 0; list-style: none; } .meal ul li::before { content: "+ "; color: var(--dim); } .meal p + p { margin-top: 8px; }
 details > h2 { margin-top: 20px; } details > * + * { margin-top: 12px; }
 .buy { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; text-align: left; margin-top: 0; } .buy .box { width: 28px; height: 28px; } .buy[aria-checked=true] { color: var(--dim); text-decoration: line-through; } .buy[aria-checked=true] .box { background: #a63aa6; border-color: #a63aa6; --on: #fff; }
+.sprite { --p-mat: #3fb8b0; } .sprite[data-s=her] { --p-mat: #a63aa6; transform: scaleX(-1); }
