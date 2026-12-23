@@ -362,7 +362,7 @@ function viewMore() {
     <div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>
     <div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
-    <div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button></div>
+    <div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button></div>
     <div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${C.allExercises(state).filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>
   </div>`;
@@ -370,9 +370,27 @@ function viewMore() {
 
 /* ---------- render ---------- */
 const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore };
+// The character stays on the couch during setup, then jumps up and runs off to the gym.
+let sceneLook = '', goT;
+function scene() {
+  const s = $('#scene'), key = JSON.stringify(state.look), going = s.classList.contains('go');
+  document.body.classList.toggle('at-welcome', ui.setup?.step === 0);
+  if (going) return;
+  s.hidden = !ui.setup;
+  if (ui.setup && key !== sceneLook) { s.innerHTML = Q.sceneArt(state.look); sceneLook = key; }
+}
+function endRun() { clearTimeout(goT); const s = $('#scene'), then = s.onend; s.onend = null; s.classList.remove('go'); delete s.dataset.act; scene(); then?.(); }
+function runToGym(then) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return then?.();
+  const s = $('#scene'); clearTimeout(goT);
+  s.innerHTML = Q.sceneArt(state.look); sceneLook = JSON.stringify(state.look);
+  s.onend = then; s.dataset.act = 'endrun'; s.hidden = false; s.classList.add('go'); goT = setTimeout(endRun, 3000);
+}
+
 function render(top) {
   const root = document.documentElement.style; root.setProperty('--skin', SKINS[state.look.skin]); root.setProperty('--hair', HAIRS[state.look.hair]);
   document.body.classList.toggle('setting-up', !!ui.setup);
+  scene();
   if (ui.setup) {
     try { sessionStorage.setItem(DRAFT, JSON.stringify(ui.setup.redo ? {} : { ...ui.setup, look: state.look })); } catch { /* only a convenience */ }
     $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, bar, redo: ui.setup.redo });
@@ -513,6 +531,8 @@ const ACT = {
     save(); render(true); toast('Workout unticked');
   },
   testlevel: () => { unlockAudio(); levelUp(true); },
+  endrun: endRun,
+  testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
   closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; },
   finish: async () => {
@@ -571,7 +591,7 @@ const ACT = {
     state.plan = { heightCm: a.cm, ...(food.cut && a.target && { goalLow: a.target, goalHigh: a.target }) }; delete state.mdHead;
     state.body = [...state.body.filter(b => b.date !== t), { waist: null, ...state.body.find(b => b.date === t), date: t, kg: a.kg }];
     useProgram(state.program); ui.setup = null; ui.oldLook = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0].ex[0].id;
-    sessionStorage.removeItem(DRAFT); save(); navigator.storage?.persist?.(); render(true); toast(`Welcome, ${myName()}. Your plan is ready.`);
+    sessionStorage.removeItem(DRAFT); save(); navigator.storage?.persist?.(); runToGym(() => toast(`Welcome, ${myName()}. Your plan is ready.`)); render(true);
   },
   share: async () => {
     const url = new URL('./', location.href).href;
@@ -641,7 +661,7 @@ const CHANGE = {
   step: (d, v) => { const n = Number(v.replace(',', '.')); if (!(n >= .1 && n <= 100)) { toast('Use a number from 0.1 to 100.'); return; } state.steps[d.id] = n; save(); toast('Saved'); },
 };
 const showPlates = () => { const p = $('#plates'); if (p) p.innerHTML = plateHtml(readNum('#w'), activeEx(state.active.cur).bar); };
-document.addEventListener('click', e => { const b = e.target.closest('button[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b.dataset); } });
+document.addEventListener('click', e => { const b = e.target.closest('button[data-act], #scene[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b.dataset); } });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('input', e => { if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });

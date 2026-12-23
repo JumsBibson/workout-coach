@@ -257,9 +257,12 @@ Object.assign(POSES, {
 });
 // Welcome screen: someone on the sofa, telly on
 const sofa = [['rect', 1, 14, 6, 14, 'couch'], ['rect', 1, 24, 19, 5, 'couch'], ['rect', 2, 15, 4, 8, 'couch2'], ['rect', 2, 29, 2, 2, 'metal2'], ['rect', 17, 29, 2, 2, 'metal2']];
-const sit = { S: [10, 16], H: [10, 22], K: [18, 22], F: [19, 29], D: [12, 11], behind: sofa };
+const sit = { S: [10, 16], H: [10, 22], K: [18, 22], F: [19, 29], D: [12, 11], bare: true }; // bare: no floor line, so it can sit on top of the sofa and move
 const telly = (a, b, x) => ({ none: true, behind: [['rect', 6, 8, 22, 16, 'eye'], ['rect', 7, 9, 20, 13, a], ['rect', 7, 18, 20, 4, b], ['rect', x, 14, 2, 5, 'shirt'], ['rect', x, 12, 2, 2, 'white'], ['rect', 8, 24, 18, 1, 'metal2'], ['rect', 5, 25, 24, 6, 'pad'], ['line', 14, 8, 10, 3, 'metal'], ['line', 18, 8, 22, 3, 'metal']] });
-POSES.couch = [P(sit, { E: [12, 20], W: [17, 19], kit: [['rect', 17, 17, 4, 4, 'white'], ['rect', 18, 16, 2, 1, 'plate']] }), P(sit, { E: [15, 18], W: [15, 13], kit: [['rect', 17, 17, 4, 4, 'white'], ['rect', 18, 16, 2, 1, 'plate'], ['rect', 15, 12, 1, 1, 'plate']] })];
+POSES.sofa = [{ none: true, behind: sofa }];
+POSES.sit = [P(sit, { E: [12, 20], W: [17, 19], kit: [['rect', 17, 17, 4, 4, 'white'], ['rect', 18, 16, 2, 1, 'plate']] }), P(sit, { E: [15, 18], W: [15, 13], kit: [['rect', 17, 17, 4, 4, 'white'], ['rect', 18, 16, 2, 1, 'plate'], ['rect', 15, 12, 1, 1, 'plate']] })];
+POSES.leap = [P(stand, { S: [15, 11], H: [14, 17], K: [18, 20], F: [14, 24], K2: [14, 23], F2: [10, 27], D: [16, 6], E: [18, 8], W: [20, 3], E2: [12, 8], W2: [10, 3], bare: true })];
+POSES.dash = POSES.running.map(f => ({ ...f, bare: true }));
 POSES.tv = [telly('lens', 'mat', 10), telly('lens', 'mat', 14), telly('lens', 'mat', 19), telly('plate', 'mat', 22)];
 
 // Celebrations
@@ -296,7 +299,7 @@ export function sprite(id, session, look, size = 64, own = false) {
   const key = id + JSON.stringify(look);
   if (!cache.has(key)) cache.set(key, POSES[id].map((f, i) => {
     const by = new Map();
-    for (const [k, c] of raster({ ...f, behind: [floor, ...(f.behind || [])] }, look, FRONT.has(id))) by.set(c, (by.get(c) || '') + `M${k % N} ${k / N | 0}h1v1h-1z`);
+    for (const [k, c] of raster({ ...f, behind: [...(f.bare ? [] : [floor]), ...(f.behind || [])] }, look, FRONT.has(id))) by.set(c, (by.get(c) || '') + `M${k % N} ${k / N | 0}h1v1h-1z`);
     return `<g class="fr n${POSES[id].length} f${i}">${[...by].map(([c, d]) => `<path fill="var(--p-${c})" d="${d}"/>`).join('')}</g>`;
   }).join(''));
   return `<svg class="sprite" ${own ? `style="--skin:${SKINS[look.skin]};--hair:${HAIRS[look.hair]}"` : ''} data-s="${session}" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" aria-hidden="true">${cache.get(key)}</svg>`;

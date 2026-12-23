@@ -42,13 +42,14 @@ const STEPS = [
       ${h.redo ? '<p class="dim">This replaces your current plan from today. Your log, EXP and level are kept.</p>' : ''}`;
   } },
 ];
+// The living room under the questions. The character is separate from the sofa so it can get up and leave.
+export const sceneArt = char => `<h1>Let's go!</h1><div class="room">${sprite('sofa', 'upperA', char, 160)}${sprite('tv', 'upperA', char, 160)}<div class="hero-me">${['sit', 'leap', 'dash'].map(k => `<div class="${k}">${sprite(k, 'upperA', char, 160)}</div>`).join('')}</div></div>`;
 export const LAST = STEPS.length - 1;
 export const problem = d => STEPS[d.step]?.check?.(d) || false;
 
 export function setupView(d, h) {
   if (d.step === 0) return `<div class="welcome"><div class="logo"><h1>+EXP</h1><p>Training Master</p></div>
-    <div class="stack"><button class="btn main" data-act="qnext">Press start</button>${h.redo ? '<button class="link center" data-act="qcancel">Back to my app</button>' : '<button class="link center" data-act="import">I have a backup file</button>'}</div>
-    <div class="scene" aria-hidden="true">${sprite('couch', 'upperA', h.char, 160)}${sprite('tv', 'upperA', h.char, 160)}</div></div>`;
+    <div class="stack"><button class="btn main" data-act="qnext">Press start</button>${h.redo ? '<button class="link center" data-act="qcancel">Back to my app</button>' : '<button class="link center" data-act="import">I have a backup file</button>'}</div></div>`;
   const s = STEPS[d.step];
   return `<div class="stack setup"><div data-s="upperB">${h.bar(d.step, LAST, 'steps')}</div><h1>${s.title}</h1>${s.body(d, h)}
     <div class="row"><button class="btn" data-act="qback">Back</button><button class="btn main" data-act="${d.step === LAST ? 'qdone' : 'qnext'}">${d.step === LAST ? 'Use this plan' : 'Next'}</button></div>
