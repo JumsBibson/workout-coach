@@ -193,7 +193,7 @@ export function sprite(id, session, look, size = 64, own = false) {
 export const SKINS = ['#ffe0c4', '#f2c29a', '#d99e6c', '#b0743f', '#7d4c28', '#55321c'];
 export const HAIRS = ['#1d1a22', '#4b2e1e', '#87552b', '#d8a84a', '#c4532a', '#a9adb8'];
 export const STYLES = { short: 'Short', buzz: 'Buzz cut', bald: 'Bald', curly: 'Curly', long: 'Long', tail: 'Ponytail' };
-export const PARTNER = { skin: 1, hair: 3, style: 'tail', beard: false, glasses: false, fem: true };
+export const PARTNER = { skin: 1, hair: 2, style: 'tail', beard: false, glasses: false, fem: true };
 export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: false };
 export function cleanLook(o) {
   const l = { ...LOOK, ...(o && typeof o === 'object' ? o : {}) };
