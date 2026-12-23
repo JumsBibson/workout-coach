@@ -323,14 +323,14 @@ function xpPop(n) {
   void el.offsetWidth; el.className = 'on'; xpT = setTimeout(() => { el.className = ''; el.innerHTML = ''; }, 1900);
 }
 function closeParty() { clearTimeout(partyT); const p = $('#party'); p.hidden = true; p.innerHTML = ''; }
-function highFive(n) {
+function highFive(n, test) {
   const p = $('#party'); clearTimeout(partyT); p.className = 'soft'; p.hidden = false;
-  p.innerHTML = `<div class="panel"><h2>Pilates done!</h2><div class="duo">${sprite('highfive', 'upperA', state.look, 144)}${sprite('highfive', 'her', PARTNER, 144, true)}</div><p>+${C.XP.pilates} EXP. ${n} this week</p></div>`;
+  p.innerHTML = `<div class="panel"><h2>Pilates done!</h2><div class="duo">${sprite('highfive', 'upperA', state.look, 144)}${sprite('highfive', 'her', PARTNER, 144, true)}</div><p>${test ? 'Just a test' : `+${C.XP.pilates} EXP. ${n} this week`}</p></div>`;
   partyT = setTimeout(closeParty, 4200);
 }
-function levelUp() {
+function levelUp(test) {
   const p = $('#party'), pr = C.progress(state); clearTimeout(partyT); p.className = 'level'; p.hidden = false;
-  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Level up"><h1>LEVEL UP!</h1><div class="lift-art">${sprite('herolift', 'upperA', state.look, 224)}</div><h2>${esc(myName())}</h2><p>Every exercise done this week. You are now level ${pr.level}. +${C.XP.week} EXP</p><button class="btn main" data-act="closeparty">Continue</button></div>`;
+  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Level up"><h1>LEVEL UP!</h1><div class="lift-art">${sprite('herolift', 'upperA', state.look, 224)}</div><h2>${esc(myName())}</h2><p>${test ? `Just a test. You are still level ${pr.level}.` : `Every exercise done this week. You are now level ${pr.level}. +${C.XP.week} EXP`}</p><button class="btn main" data-act="closeparty">Continue</button></div>`;
   partyT = setTimeout(() => { const a = $('.lift-art'); if (a) { a.innerHTML = sprite('hero', 'upperA', state.look, 224); fireworks(); jingle([523, 659, 784, 1047, 784, 1047, 1319], .13); } }, 1250);
   p.querySelector('button').focus({ preventScroll: true });
 }
@@ -345,6 +345,7 @@ function viewMore() {
       <button class="btn main" data-act="backup">Save backup</button><button class="btn" data-act="import">Import backup or data file</button></div>
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log in your original Markdown format.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     <div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>
+    <div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button></div>
     <div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${C.allExercises(state).map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>
   </div>`;
@@ -488,6 +489,8 @@ const ACT = {
     if (!a.entries.some(x => x.sets.length || x.done)) { state.active = null; ui.day = a.date; }
     save(); render(true); toast('Workout unticked');
   },
+  testlevel: () => { unlockAudio(); levelUp(true); },
+  testfive: () => { fireworks(); highFive(0, true); },
   closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; },
   finish: async () => {
     const a = state.active, got = a.entries.some(x => x.sets.length || x.done), missing = a.entries.filter((x, i) => !isDone(i)).length;
