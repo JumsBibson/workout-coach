@@ -104,6 +104,32 @@ export function targetFor(state, e) {
   return last ? nextTarget(e, last.sets) : null;
 }
 
+/* ---------- EXP and levels: always worked out from the log, so unticking takes them back ---------- */
+export const XP = { set: 10, pilates: 50, week: 200 };
+const everySession = state => [...state.sessions.filter(s => s.done), ...(state.active ? [state.active] : [])];
+export function setsDone(state, s, base) {
+  const en = s.entries.find(x => x.id === base.id || base.swaps?.some(w => w.id === x.id)), need = setCount(base, s.light);
+  return !en ? 0 : en.done ? need : Math.min(en.sets.length, need);
+}
+export const exercisesDone = (state, s) => PROGRAM[s.workout].ex.filter(b => setsDone(state, s, b) >= setCount(b, s.light)).length;
+// Counts by workout, not by day, so doing Saturday's session on Friday still counts.
+export function weekProgress(state, date) {
+  const m = monday(date), left = everySession(state).filter(s => monday(s.date) === m).map(s => ({ w: s.workout, n: exercisesDone(state, s) })).sort((a, b) => b.n - a.n);
+  let done = 0, total = 0;
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(m, i), w = planFor(state, d); if (!PROGRAM[w] || beforeStart(state, d)) continue;
+    total += PROGRAM[w].ex.length;
+    const j = left.findIndex(x => x.w === w); if (j >= 0) done += left.splice(j, 1)[0].n;
+  }
+  return { done, total, full: total > 0 && done >= total };
+}
+export function progress(state) {
+  const all = everySession(state), weeks = new Set(all.map(s => monday(s.date)));
+  const full = [...weeks].filter(w => weekProgress(state, w).full).length;
+  const sets = all.reduce((n, s) => n + PROGRAM[s.workout].ex.reduce((k, b) => k + setsDone(state, s, b), 0), 0);
+  return { level: 1 + full, xp: sets * XP.set + Object.values(state.pilates || {}).filter(Boolean).length * XP.pilates + full * XP.week };
+}
+
 /* ---------- lighter week and lift trends ---------- */
 export const est1RM = (sets, add = 0) => Math.max(...sets.map(s => (s.w + add) * (1 + s.r / 30)));
 
@@ -204,7 +230,7 @@ export function toMarkdown(state, today) {
   const byId = new Map(allExercises(state).map(e => [e.id, e]));
   for (const s of finished(state).reverse()) {
     L.push(`### ${longDate(s.date)}: ${PROGRAM[s.workout]?.name || s.workout}${s.light ? ' (lighter week)' : ''}`, '', '| Exercise | Sets |', '|---|---|');
-    for (const en of s.entries) { const e = byId.get(en.id); if (e && en.sets.length) L.push(`| ${e.name} | ${setsText(e, en.sets)} |`); }
+    for (const en of s.entries) { const e = byId.get(en.id); if (e && (en.sets.length || en.done)) L.push(`| ${e.name} | ${en.sets.length ? setsText(e, en.sets) : 'Done, no weight logged'} |`); }
     if (s.note) L.push('', s.note.replace(/\n/g, ' '));
     L.push('');
   }
@@ -225,7 +251,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(PROGRAM, s.workout) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, pilates: {}, look: cleanLook(), food: cleanFood(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, pilates: {}, name: '', look: cleanLook(), food: cleanFood(), lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a Workout Coach backup file.');
@@ -240,6 +266,7 @@ export function validate(raw) {
   s.pilates = Object.fromEntries(Object.entries(obj(raw.pilates)).filter(([d, v]) => isDate(d) && v === true));
   s.look = cleanLook(raw.look);
   s.food = cleanFood(raw.food);
+  s.name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 12) : '';
   s.lightWeeks = obj(raw.lightWeeks);
   const p = obj(raw.plan); s.plan = {};
   if (n(p.heightCm, 100, 250)) s.plan.heightCm = p.heightCm;

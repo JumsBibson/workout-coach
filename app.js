@@ -39,7 +39,11 @@ const activeEx = i => { const a = state.active, b = PROGRAM[a.workout].ex[i]; re
 const need = i => C.setCount(activeEx(i), state.active.light);
 const range = e => `${e.lo}-${e.hi}${e.each ? ' each side' : ''}`;
 const targetLine = e => { const t = C.targetFor(state, e); return t ? C.setsText(e, t.sets, t.hi) : `${range(e)} reps. No weight logged yet`; };
-const nextIncomplete = from => { const n = state.active.entries.length; for (let k = 0; k < n; k++) { const i = (from + k) % n; if (state.active.entries[i].sets.length < need(i)) return i; } return -1; };
+const isDone = i => { const en = state.active.entries[i]; return !!en.done || en.sets.length >= need(i); };
+const nextIncomplete = from => { const n = state.active.entries.length; for (let k = 0; k < n; k++) { const i = (from + k) % n; if (!isDone(i)) return i; } return -1; };
+const myName = () => state.name || 'Player 1';
+const tickBox = on => `<span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span>`;
+const markBtn = (i, on, name, extra = '') => `<button class="tick" role="checkbox" aria-checked="${on}" aria-label="Mark ${esc(name)} complete" data-act="mark" data-i="${i}" ${extra}>${tickBox(on)}</button>`;
 // Pixel-art weight plate, drawn on a 16x16 grid from circle tests so it stays crisp at any size.
 const PLATE = ['', ''];
 for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
@@ -49,7 +53,7 @@ for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
 }
 const TICK = '<path d="M4 7h2v2h2v-1h1v-1h1v-1h1v-1h2v2h-1v1h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1z" fill="var(--on)"/>';
 const plateIcon = (s, kind) => `<svg class="px" data-s="${s}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${kind === 'done' ? `<path d="${PLATE[0]}M6 6h4v4h-4z"/>${TICK}` : kind === 'big' ? `<path d="${PLATE[0]}"/><path d="M4 3h3v1h-2v1h-1v2h-1v-3h1z" fill="#fff" opacity=".7"/><path d="M6 5h4v1h1v4h-1v1h-4v-1h-1v-4h1zM7 7v2h2v-2z" fill="var(--steel)" fill-rule="evenodd"/>` : `<path d="${PLATE[1]}"/>`}</svg>`;
-const bar = (on, n) => `<div class="bar" role="img" aria-label="${on} of ${n} sets done">${[...Array(n)].map((_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</div>`;
+const bar = (on, n, what = 'sets') => `<div class="bar" role="img" aria-label="${on} of ${n} ${what} done">${[...Array(n)].map((_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</div>`;
 const nextTraining = d => { let n = d, k = 0; do n = C.addDays(n, 1); while ((C.planFor(state, n) === 'rest' || doneOn(n)) && ++k < 60); return n; };
 const note = (tone, title, text, extra = '') => `<div class="card note ${tone}"><p><b>${esc(title)}</b>${esc(text)}</p>${extra}</div>`;
 
@@ -82,10 +86,10 @@ const pilates = d => {
   const on = !!state.pilates[d], n = C.pilatesInWeek(state, d);
   return `<button class="check" role="checkbox" aria-checked="${on}" data-act="pilates" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>Pilates</b><span class="dim">${on ? 'Done' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${sprite('teaser', 'upperA', state.look, 48)}${sprite('teaser', 'her', PARTNER, 48, true)}</span></button>`;
 };
-function planList(w, light) {
-  return `<ul class="list">${PROGRAM[w].ex.map(b => {
+function planList(w, light, d) {
+  return `<ul class="list">${PROGRAM[w].ex.map((b, i) => {
     const e = C.resolve(state, b), t = C.targetFor(state, e), why = t?.why || t?.note;
-    return `<li class="item"><span class="fig">${sprite(e.id, w, state.look)}<span class="dim small">${C.setCount(e, light)}&times;${e.lo}-${e.hi}</span></span><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, C.setCount(e, light)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span></li>`;
+    return `<li class="item"><span class="fig">${sprite(e.id, w, state.look)}<span class="dim small">${C.setCount(e, light)}&times;${e.lo}-${e.hi}</span></span><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, C.setCount(e, light)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span>${d ? markBtn(i, false, e.name, `data-w="${w}" data-d="${d}"`) : ''}</li>`;
   }).join('')}</ul>${PROGRAM[w].ex.some(b => !C.targetFor(state, C.resolve(state, b))) ? '<button class="btn" data-act="lifts">Enter my lifts</button>' : ''}`;
 }
 function upNext(d) {
@@ -99,12 +103,13 @@ function viewToday() {
   const light = done ? done.light : C.isLight(state, d);
   let body;
   if (done) {
-    body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item">${sprite(e.id, done.workout, state.look)}<span class="grow"><b>${esc(e.name)}</b><span>${C.setsText(e, en.sets)}</span></span></li>` : ''; }).join('')}</ul>
-      ${done.note ? `<div class="card"><p>${esc(done.note)}</p></div>` : ''}<button class="btn" data-act="reopen" data-id="${done.id}">Edit this session</button>${upNext(d)}`;
+    body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item">${sprite(e.id, done.workout, state.look)}<span class="grow"><b>${esc(e.name)}</b><span>${en.sets.length ? C.setsText(e, en.sets) : 'Done, no weight logged'}</span></span></li>` : ''; }).join('')}</ul>
+      ${done.note ? `<div class="card"><p>${esc(done.note)}</p></div>` : ''}<button class="btn" data-act="reopen" data-id="${done.id}">Edit this session</button>${done.entries.some(x => x.mark !== undefined) ? `<button class="btn" data-act="unmarkall" data-id="${done.id}">Undo mark complete</button>` : ''}${upNext(d)}`;
   } else if (p) {
     const label = d === t ? 'Start session' : d > t ? 'Do it today instead' : `Log it for ${C.longDate(d).slice(0, -5)}`;
     body = `<button class="btn main" data-s="${w}" data-act="start" data-w="${w}" data-d="${d > t ? t : d}">${label}</button>
-      ${planList(w, light)}`;
+      <button class="btn" data-act="markall" data-w="${w}" data-d="${d > t ? t : d}">Mark workout complete</button>
+      ${planList(w, light, d > t ? '' : d)}`;
   } else {
     body = upNext(d);
   }
@@ -125,10 +130,10 @@ function draft(i, k) {
   return t || { w: last ? last.w : e.unit === 'body' ? 0 : '', r: e.lo };
 }
 function viewSession() {
-  const a = state.active, i = a.cur, e = i >= 0 ? activeEx(i) : null, total = a.entries.reduce((n, _, k) => n + need(k), 0), got = a.entries.reduce((n, x) => n + x.sets.length, 0);
+  const a = state.active, i = a.cur, e = i >= 0 ? activeEx(i) : null, total = a.entries.reduce((n, _, k) => n + need(k), 0), got = a.entries.reduce((n, x, k) => n + (x.done ? need(k) : Math.min(x.sets.length, need(k))), 0);
   let card;
   if (e) {
-    const en = a.entries[i], n = need(i), k = ui.edit ?? en.sets.length, full = k >= n, v = full ? null : draft(i, k), t = C.targetFor(state, e), base = PROGRAM[a.workout].ex[i];
+    const en = a.entries[i], n = need(i), k = ui.edit ?? (en.done ? n : en.sets.length), full = k >= n, v = full ? null : draft(i, k), t = C.targetFor(state, e), base = PROGRAM[a.workout].ex[i];
     const prev = C.historyFor(state, e.id).pop();
     const lastIso = !e.compound && k === n - 1;
     card = `<section class="card lift">
@@ -137,7 +142,7 @@ function viewSession() {
       ${t?.why || t?.note ? `<p class="dim small">${esc(t.why || t.note)}</p>` : ''}
       ${prev ? `<p class="dim small">Last time: ${C.setsText(e, prev.sets)}</p>` : ''}
       <div class="sets">${[...Array(n)].map((_, j) => { const s = en.sets[j], tg = t?.sets[j]; return `<button class="set ${j === k ? 'now' : s ? 'done' : ''}" ${s ? '' : 'disabled'} data-act="edit" data-j="${j}" aria-label="Set ${j + 1}${s ? ', edit' : ''}">${s ? `${C.num(s.w)}<small>x ${s.r}</small>` : tg ? `${C.num(tg.w)}<small>x ${tg.r}${t.hi > tg.r ? '-' + t.hi : ''}</small>` : j + 1}</button>`; }).join('')}</div>
-      ${full ? '<p>All sets done. Tap a set to correct it.</p>' : `
+      ${full ? `<p>${en.sets.length ? 'All sets done. Tap a set to correct it.' : 'Marked complete with no weight logged.'}</p>` : `
       <label>${e.unit === 'hand' ? 'Weight per hand (kg)' : e.unit === 'stack' ? 'Stack number' : e.unit === 'body' ? 'Added weight (kg). Go below zero for assistance' : 'Weight (kg)'}
         <span class="steps"><button class="step" data-act="bump" data-f="w" data-n="${-e.step}" aria-label="Less weight">-</button><input id="w" inputmode="decimal" autocomplete="off" value="${v.w}"><button class="step" data-act="bump" data-f="w" data-n="${e.step}" aria-label="More weight">+</button></span></label>
       ${e.bar ? `<p class="small" id="plates">${plateHtml(v.w, e.bar)}</p>` : ''}
@@ -146,6 +151,7 @@ function viewSession() {
       <button class="btn main" data-act="log">${ui.edit != null ? `Save set ${k + 1}` : `Log set ${k + 1} of ${n}`}</button>
       <p class="dim small">${lastIso ? 'Last set: stop with 0-1 reps left.' : 'Stop with 1-2 reps left.'}</p>
       ${ui.edit != null ? '<div class="row"><button class="link grow" data-act="unedit">Cancel edit</button><button class="link grow" data-act="delset">Remove set</button></div>' : ''}`}
+      ${ui.edit == null ? `<button class="btn" data-act="mark" data-i="${i}">${isDone(i) ? 'Untick, not complete' : 'Mark complete'}</button>` : ''}
       ${base.swaps && !en.sets.length ? `<label>Swap exercise<select data-act="swap"><option value="">${esc(base.name)}</option>${base.swaps.map(s => `<option value="${s.id}" ${s.id === e.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : ''}
     </section>`;
   } else card = `<section class="card lift"><h2>That's every set</h2><p>Finish to save the session and set your next targets.</p></section>`;
@@ -154,9 +160,10 @@ function viewSession() {
     ${bar(got, total)}
     ${ui.doneMsg ? note('good', ui.doneMsg[0], ui.doneMsg[1]) : ''}
     ${card}
-    <ul class="list">${a.entries.map((en, j) => { const x = activeEx(j), ok = en.sets.length >= need(j); return `<li><button class="item" data-act="go" data-i="${j}" ${j === i ? 'aria-current="step"' : ''}>${sprite(x.id, a.workout, state.look, 48)}<span class="grow"><b>${esc(x.name)}</b><span class="dim small">${en.sets.length ? C.setsText(x, en.sets) : targetLine(x)}</span></span><span class="count ${ok ? 'ok' : ''}">${en.sets.length}/${need(j)}</span></button></li>`; }).join('')}</ul>
+    <ul class="list">${a.entries.map((en, j) => { const x = activeEx(j), ok = isDone(j); return `<li class="pair"><button class="item" data-act="go" data-i="${j}" ${j === i ? 'aria-current="step"' : ''}>${sprite(x.id, a.workout, state.look, 48)}<span class="grow"><b>${esc(x.name)}</b><span class="dim small">${en.sets.length ? `${en.sets.length}/${need(j)}: ${C.setsText(x, en.sets)}` : ok ? 'Done, no weight logged' : targetLine(x)}</span></span></button>${markBtn(j, ok, x.name)}</li>`; }).join('')}</ul>
     ${pilates(a.date)}
     <label>Session note<textarea id="note" rows="2" maxlength="500">${esc(a.note)}</textarea></label>
+    ${i >= 0 ? '<button class="btn" data-act="markall">Mark workout complete</button>' : ''}
     <button class="btn ${i < 0 ? 'main' : ''}" data-act="finish">Finish session</button>
     <button class="link" data-act="discard">${a.prior ? 'Discard changes' : 'Discard session'}</button>
   </div>`;
@@ -229,10 +236,14 @@ function viewLifts() {
 
 /* ---------- you ---------- */
 function viewYou() {
+  const pr = C.progress(state), wk7 = C.weekProgress(state, today());
   const p = state.plan, adv = C.weightAdvice(state, today()), wk = C.weeklyAverages(state), t = today(), cur = state.body.find(b => b.date === t);
   const rows = [...state.body].sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="stack"><h1>You</h1>
     <div class="card me">${sprite('skip', 'upperA', state.look, 192)}
+      <div class="who"><h2>${esc(myName())}</h2><p>Level ${pr.level}. ${pr.xp} EXP</p></div>
+      <div data-s="upperA">${bar(wk7.done, Math.max(wk7.total, 1), 'exercises')}</div><p class="dim">${wk7.full ? 'Week complete!' : `${wk7.done} of ${wk7.total} exercises this week. Finish them all to level up.`}</p>
+      <label>Character name<input data-act="name" maxlength="12" autocomplete="off" autocapitalize="words" value="${esc(state.name)}" placeholder="Player 1"></label>
       <details ${ui.look ? 'open' : ''}><summary data-look>Make it look like me</summary>
         <p class="dim">Skin</p><div class="sw">${SKINS.map((c, i) => `<button data-act="look" data-k="skin" data-v="${i}" aria-label="Skin tone ${i + 1}" aria-pressed="${i === state.look.skin}" style="background:${c}"></button>`).join('')}</div>
         <p class="dim">Hair colour</p><div class="sw">${HAIRS.map((c, i) => `<button data-act="look" data-k="hair" data-v="${i}" aria-label="Hair colour ${i + 1}" aria-pressed="${i === state.look.hair}" style="background:${c}"></button>`).join('')}</div>
@@ -304,6 +315,28 @@ function fireworks() {
   requestAnimationFrame(frame);
 }
 
+/* ---------- celebrations ---------- */
+let xpT, partyT;
+function xpPop(n) {
+  const el = $('#xp'); clearTimeout(xpT); el.className = '';
+  el.innerHTML = `${sprite('cheer', state.active?.workout || 'upperA', state.look, 80)}<b>+${n} EXP</b>`;
+  void el.offsetWidth; el.className = 'on'; xpT = setTimeout(() => { el.className = ''; el.innerHTML = ''; }, 1900);
+}
+function closeParty() { clearTimeout(partyT); const p = $('#party'); p.hidden = true; p.innerHTML = ''; }
+function highFive(n) {
+  const p = $('#party'); clearTimeout(partyT); p.className = 'soft'; p.hidden = false;
+  p.innerHTML = `<div class="panel"><h2>Pilates done!</h2><div class="duo">${sprite('highfive', 'upperA', state.look, 144)}${sprite('highfive', 'her', PARTNER, 144, true)}</div><p>+${C.XP.pilates} EXP. ${n} this week</p></div>`;
+  partyT = setTimeout(closeParty, 4200);
+}
+function levelUp() {
+  const p = $('#party'), pr = C.progress(state); clearTimeout(partyT); p.className = 'level'; p.hidden = false;
+  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Level up"><h1>LEVEL UP!</h1><div class="lift-art">${sprite('herolift', 'upperA', state.look, 224)}</div><h2>${esc(myName())}</h2><p>Every exercise done this week. You are now level ${pr.level}. +${C.XP.week} EXP</p><button class="btn main" data-act="closeparty">Continue</button></div>`;
+  partyT = setTimeout(() => { const a = $('.lift-art'); if (a) { a.innerHTML = sprite('hero', 'upperA', state.look, 224); fireworks(); jingle([523, 659, 784, 1047, 784, 1047, 1319], .13); } }, 1250);
+  p.querySelector('button').focus({ preventScroll: true });
+}
+// Run a change, and celebrate if it is what finished the week.
+const weekFull = () => { const d = state.active?.date || ui.day; return C.weekProgress(state, d).full; };
+
 /* ---------- more ---------- */
 const RULES = ['Compounds: stop with 1-2 reps left. Last set of isolation work: 0-1.', 'Rest 2-3 min on the first two lifts, 60-90 sec on the rest.', 'Add a rep somewhere each week. Add load when every set reaches the top of its range.', 'Stick to the listed number of sets.', 'Take a lighter week every 5-6 weeks: half the sets, about the same weights.', 'If two main lifts drop for two weeks running, eat 150-200 more calories a day or take a lighter week.'];
 function viewMore() {
@@ -333,6 +366,9 @@ function unlockAudio() { try { audio ||= new AudioContext(); audio.resume(); } c
 function beep() {
   navigator.vibrate?.([250, 120, 250]);
   if (audio) [0, .25].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = t ? 1319 : 988; g.gain.value = .12; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .15); });
+}
+function jingle(notes, len) {
+  if (audio) notes.forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * len, end = t + len * (i === notes.length - 1 ? 4 : .9); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.09, t); g.gain.linearRampToValueAtTime(0, end); o.connect(g).connect(audio.destination); o.start(t); o.stop(end); });
 }
 function tick() {
   const el = $('#timer'), end = state.active?.restEnd;
@@ -372,6 +408,23 @@ $('#file').addEventListener('change', async ev => {
   } catch (e) { toast(e instanceof SyntaxError ? 'That file is not valid JSON.' : e.message); }
 });
 
+/* ---------- marking exercises complete ---------- */
+function completed(i) { // message and move on to the next exercise
+  const a = state.active, en = a.entries[i], e = activeEx(i), nx = nextIncomplete(i); a.cur = nx;
+  const seed = state.targets[e.id], keep = !en.sets.length || a.light || (seed && seed.after >= a.date), nt = keep ? null : C.nextTarget(e, en.sets);
+  ui.doneMsg = [nt?.up ? `Weight up! ${e.name}` : `${e.name} clear`, (keep ? 'Your target stays the same.' : `Next time: ${C.setsText(e, nt.sets)}. ${nt.why}`) + (nx >= 0 ? ` Now: ${activeEx(nx).name}.` : '')];
+}
+// Fill the sets not yet logged with the target (or the last set, or what is in the boxes). With nothing to go on, just tick it.
+function fillSets(i) {
+  const a = state.active, en = a.entries[i], e = activeEx(i), t = C.targetFor(state, e)?.sets;
+  en.mark = en.sets.length;
+  let box = null;
+  if (!t && !en.sets.length && a.cur === i && $('#w') && ui.tab === 'today') { const w = readNum('#w'), r = readNum('#r'); if ($('#w').value.trim() && (w > 0 || e.unit === 'body') && w <= 2000 && Number.isInteger(r) && r > 0 && r <= 200) box = { w, r }; }
+  if (e.unit === 'body' && !t && box?.w === 0) box = null; // untouched default
+  while (en.sets.length < need(i)) { const s = t?.[en.sets.length] || en.sets[en.sets.length - 1] || box; if (!s) { en.done = true; break; } en.sets.push({ w: s.w, r: s.r }); }
+}
+function unfill(en) { if (en.mark !== undefined) en.sets.length = Math.min(en.sets.length, en.mark); else en.sets = []; delete en.mark; delete en.done; }
+
 /* ---------- actions ---------- */
 const readNum = sel => { const v = $(sel).value.trim().replace(',', '.').replace('\u2212', '-'); return v === '' ? NaN : Number(v); };
 const ACT = {
@@ -393,30 +446,54 @@ const ACT = {
   },
   log: () => {
     unlockAudio();
-    const a = state.active, i = a.cur, e = activeEx(i), en = a.entries[i], w = readNum('#w'), r = readNum('#r');
+    const was = weekFull(), a = state.active, i = a.cur, e = activeEx(i), en = a.entries[i], w = readNum('#w'), r = readNum('#r');
     if (isNaN(w) || w > 2000 || w < -500 || (e.unit !== 'body' && w < 0)) return toast('Enter the weight you used.');
     if (!Number.isInteger(r) || r < 0 || r > 200) return toast('Enter the reps as a whole number.');
     if (ui.edit != null) { en.sets[ui.edit] = { w, r }; ui.edit = null; save(); return render(); }
     en.sets.push({ w, r }); ui.doneMsg = null;
-    let moved = false;
-    if (en.sets.length >= need(i)) {
-      const nx = nextIncomplete(i); a.cur = nx; moved = true;
-      const seed = state.targets[e.id], keep = a.light || (seed && seed.after >= a.date), nt = C.nextTarget(e, en.sets);
-      ui.doneMsg = [!keep && nt.up ? `Level up! ${e.name}` : `${e.name} clear`, (keep ? 'Your target stays the same.' : `Next time: ${C.setsText(e, nt.sets)}. ${nt.why}`) + (nx >= 0 ? ` Now: ${activeEx(nx).name}.` : '')];
-    }
+    const moved = en.sets.length >= need(i);
+    if (moved) completed(i);
     a.restEnd = a.cur < 0 || a.prior ? null : Date.now() + (i < 2 ? REST_LONG : REST_SHORT) * 1000; beeped = false;
-    save(); render(moved);
+    save(); render(moved); if (moved) xpPop(need(i) * C.XP.set); if (!was && weekFull()) levelUp();
   },
   edit: d => { ui.edit = +d.j; render(); },
   unedit: () => { ui.edit = null; render(); },
-  delset: () => { state.active.entries[state.active.cur].sets.splice(ui.edit, 1); ui.edit = null; ui.doneMsg = null; save(); render(); },
+  delset: () => { const en = state.active.entries[state.active.cur]; en.sets.splice(ui.edit, 1); delete en.mark; delete en.done; ui.edit = null; ui.doneMsg = null; save(); render(); },
   go: d => { state.active.cur = +d.i; ui.edit = ui.doneMsg = null; save(); render(true); },
   rest: d => { const a = state.active; if (!a) return; a.restEnd = +d.n ? Math.max(a.restEnd, +d.n > 0 ? Date.now() : 0) + d.n * 1000 : null; if (+d.n > 0) beeped = false; save(); tick(); },
+  mark: async d => {
+    unlockAudio();
+    if (!state.active) { ACT.start(d); if (!state.active) return; }
+    const a = state.active, i = +d.i, en = a.entries[i], was = weekFull();
+    ui.edit = null;
+    if (isDone(i)) {
+      if (en.mark === undefined && en.sets.length && !await ask('Not complete?', `This removes the ${en.sets.length} sets you logged for ${activeEx(i).name}.`, 'Remove sets')) return;
+      unfill(en); a.cur = i; ui.doneMsg = null; save(); render(); return toast('Unticked');
+    }
+    const add = need(i) * C.XP.set;
+    fillSets(i); completed(i); a.restEnd = null; save(); render(); xpPop(add);
+    if (!was && weekFull()) levelUp();
+  },
+  markall: async d => {
+    unlockAudio();
+    if (!state.active) { ACT.start(d); if (!state.active) return; }
+    const a = state.active, was = weekFull(), n = a.entries.reduce((k, x, i) => k + (isDone(i) ? 0 : need(i)), 0);
+    a.entries.forEach((x, i) => { if (!isDone(i)) fillSets(i); });
+    await ACT.finish(); xpPop(n * C.XP.set); if (!was && weekFull()) levelUp();
+  },
+  unmarkall: d => {
+    ACT.reopen(d); const a = state.active; if (!a) return;
+    a.entries.forEach(x => { if (x.mark !== undefined) unfill(x); });
+    delete a.prior; a.cur = Math.max(0, nextIncomplete(0));
+    if (!a.entries.some(x => x.sets.length || x.done)) { state.active = null; ui.day = a.date; }
+    save(); render(true); toast('Workout unticked');
+  },
+  closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; },
   finish: async () => {
-    const a = state.active, got = a.entries.some(x => x.sets.length), missing = a.entries.filter((x, i) => x.sets.length < need(i)).length;
+    const a = state.active, got = a.entries.some(x => x.sets.length || x.done), missing = a.entries.filter((x, i) => !isDone(i)).length;
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
-    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length).map(({ id, sets }) => ({ id, sets })) });
+    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done).map(({ id, sets, done, mark }) => ({ id, sets, ...(done && { done }), ...(mark !== undefined && { mark }) })) });
     a.entries.forEach(x => { if (x.sets.length && !a.light && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
     state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true); toast('Session saved. Next targets are set.');
   },
@@ -429,14 +506,14 @@ const ACT = {
   reopen: d => {
     const s = state.sessions.find(x => x.id === d.id); if (!s) return;
     state.sessions = state.sessions.filter(x => x !== s);
-    const entries = PROGRAM[s.workout].ex.map(b => { const en = s.entries.find(x => x.id === b.id || b.swaps?.some(w => w.id === x.id)); return en ? { id: en.id, sets: en.sets.map(x => ({ ...x })) } : { id: b.id, sets: [] }; });
+    const entries = PROGRAM[s.workout].ex.map(b => { const en = s.entries.find(x => x.id === b.id || b.swaps?.some(w => w.id === x.id)); return en ? { ...en, sets: en.sets.map(x => ({ ...x })) } : { id: b.id, sets: [] }; });
     state.active = { id: s.id, date: s.date, workout: s.workout, light: !!s.light, note: s.note || '', cur: 0, restEnd: null, entries, prior: s };
     save(); render(true);
   },
   pilates: d => {
     const on = !state.pilates[d.d];
     if (on) state.pilates[d.d] = true; else delete state.pilates[d.d];
-    save(); render(); if (on) { fireworks(); toast(`Pilates done! ${C.pilatesInWeek(state, d.d)} this week`); } else { fxRun++; $('#fx').hidden = true; }
+    save(); render(); if (on) { fireworks(); highFive(C.pilatesInWeek(state, d.d)); } else { fxRun++; $('#fx').hidden = true; closeParty(); }
   },
   swapmeal: d => { const k = `${ui.day}:${d.slot}`; state.food.swaps[k] = (state.food.swaps[k] || 0) + 1; save(); render(); },
   shop: d => { state.food.shop[d.k] ? delete state.food.shop[d.k] : state.food.shop[d.k] = true; save(); render(); },
@@ -484,9 +561,10 @@ const CHANGE = {
     else state.food[d.k] = n;
     save(); render();
   },
+  name: (d, v) => { state.name = v.trim().slice(0, 12); save(); render(); toast(`Hello, ${myName()}`); },
   hairstyle: (d, v) => { ui.look = true; state.look.style = v; save(); render(); },
   lift: (d, v) => { ui.lift = v; render(); },
-  swap: (d, v) => { const a = state.active; a.entries[a.cur].id = v || PROGRAM[a.workout].ex[a.cur].id; save(); render(); },
+  swap: (d, v) => { const a = state.active; a.entries[a.cur].id = v || PROGRAM[a.workout].ex[a.cur].id; delete a.entries[a.cur].done; delete a.entries[a.cur].mark; save(); render(); },
   known: (d, v, el) => {
     const li = el.closest('.know'), id = li.dataset.id, e = C.allExercises(state).find(x => x.id === id);
     const get = f => { const t = li.querySelector(`[data-f=${f}]`).value.trim().replace(',', '.'); return t === '' ? null : Number(t); };

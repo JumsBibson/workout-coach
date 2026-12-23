@@ -172,11 +172,32 @@ POSES.teaser = [
   { S: [6, 22], H: [13, 26], K: [20, 24], F: [27, 22], toe: [1, -.3], D: [5, 16], E: [11, 21], W: [17, 20], behind: mat },
   { S: [9, 18], H: [14, 26], K: [20, 20], F: [25, 14], toe: [.7, -.9], D: [9, 12], E: [14, 16], W: [19, 13], behind: mat },
 ];
+// Celebrations
+const spark = (...at) => at.flatMap(([x, y]) => [['rect', x, y - 1, 1, 3, 'white'], ['rect', x - 1, y, 3, 1, 'white']]);
+POSES.cheer = [
+  front({ ...both([8, 15], [9, 19]) }),
+  front({ dy: -2, ...both([9, 8], [8, 3]), F: [12, 26], F2: [20, 26] }),
+];
+POSES.herolift = [
+  front({ dy: 1, ...both([9, 18], [10, 22]), kit: barFront(22) }),
+  front({ dy: 1, ...both([10, 18], [10, 14]), kit: barFront(13) }),
+];
+POSES.hero = [
+  front({ dy: 1, ...both([10, 10], [10, 5]), behind: spark([4, 14], [27, 20]), kit: barFront(3) }),
+  front({ dy: 1, ...both([10, 10], [10, 5]), behind: spark([27, 13], [4, 21]), kit: barFront(3) }),
+];
+const jump = { S: [21, 12], H: [19, 19], K: [21, 23], F: [16, 26], K2: [17, 23], F2: [12, 25], D: [21, 7], E: [26, 9], W: [30, 3] };
+POSES.highfive = [
+  { S: [15, 12], H: [14, 19], K: [15, 24], F: [14, 29], D: [16, 7], E: [15, 16], W: [18, 19] },
+  { S: [16, 16], H: [12, 22], K: [18, 24], F: [14, 29], D: [18, 11], E: [12, 19], W: [9, 22] },
+  { ...jump, kit: spark([27, 2]) },
+  { ...jump, kit: [['rect', 27, 0, 1, 2, 'white'], ['rect', 24, 2, 2, 1, 'white']] },
+];
 // Chef flipping a pancake
 const chefKit = (y, x = 24) => [['hat', 16, 5], ['rect', 14, 15, 4, 8, 'white'], ['rect', 15, 16, 1, 1, 'metal2'], ['rect', 15, 19, 1, 1, 'metal2'], ['rect', 3, 25, 26, 2, 'pad'], ['rect', 4, 27, 24, 5, 'metal2'], ['rect', 6, 28, 8, 3, 'floor'], ['rect', 18, 28, 8, 3, 'floor'], ['rect', 21, 21, 7, 2, 'metal'], ['line', 18, 21, 21, 21, 'metal', 1], ['rect', x - 2, y, 5, 1, 'plate'], ['rect', x - 2, y + 1, 5, 1, 'plate2']];
 const chef = (hy, y) => front({ D: [16, 10], S: [12, 15], S2: [19, 15], E: [9, 18], W: [10, 22], E2: [21, 18], W2: [19, hy], kit: chefKit(y) });
 POSES.chef = [chef(21, 19), chef(20, 13), chef(20, 7), chef(20, 13)];
-const FRONT = new Set(['chef', 'lateral', 'ohp', 'pullup', 'skip']);
+const FRONT = new Set(['cheer', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip']);
 export const SPRITES = Object.keys(POSES);
 
 const cache = new Map();

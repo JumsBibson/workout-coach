@@ -112,3 +112,16 @@ test('pilates can be ticked on any number of days', () => {
 test('every exercise has its own figure', () => {
   for (const e of c.allExercises(c.emptyState())) { assert.ok(SPRITES.includes(e.id), e.id); assert.match(sprite(e.id, 'upperA', LOOK), /f1/); }
 });
+test('EXP and levels come from the log', () => {
+  const s = c.emptyState(), full = (w, date) => ({ date, workout: w, done: true, entries: PROGRAM[w].ex.map(e => ({ id: e.id, sets: S(50, ...Array(e.sets).fill(8)) })) });
+  s.sessions = [full('upperA', '2026-12-28'), full('lowerA', '2026-12-29'), full('upperB', '2026-12-31')];
+  assert.deepEqual(c.weekProgress(s, '2026-12-30'), { done: 18, total: 23, full: false });
+  assert.equal(c.progress(s).level, 1);
+  const before = c.progress(s).xp;
+  s.active = { ...full('lowerB', '2027-01-03'), done: false }; // moved from Friday to Sunday
+  s.active.entries[4] = { id: 'knee-raise', sets: [], done: true };
+  assert.equal(c.weekProgress(s, '2026-12-30').full, true);
+  assert.deepEqual(c.progress(s), { level: 2, xp: before + 150 + c.XP.week });
+  s.active.entries[0].sets.pop();
+  assert.equal(c.progress(s).level, 1);
+});
