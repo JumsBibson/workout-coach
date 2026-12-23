@@ -1,0 +1,217 @@
+// Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
+import { PROGRAM, WEEK } from './program.js';
+
+/* ---------- dates (local calendar days as YYYY-MM-DD) ---------- */
+export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d, 12); };
+export const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
+export const monday = s => addDays(s, -((parse(s).getDay() + 6) % 7));
+export const daysBetween = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
+
+export const planFor = (state, date) => state.overrides?.[date] ?? WEEK[parse(date).getDay()];
+
+/* ---------- exercises ---------- */
+export function resolve(state, base, swapId) {
+  const swap = swapId && base.swaps?.find(s => s.id === swapId);
+  const e = swap ? { ...base, ...swap, baseId: base.id } : { ...base, baseId: base.id };
+  const step = state.steps?.[e.id];
+  return step > 0 ? { ...e, step } : e;
+}
+export function allExercises(state) {
+  const seen = new Map();
+  for (const w of Object.values(PROGRAM)) for (const b of w.ex) {
+    for (const id of [null, ...(b.swaps || []).map(s => s.id)]) {
+      const e = resolve(state, b, id);
+      if (!seen.has(e.id)) seen.set(e.id, e);
+    }
+  }
+  return [...seen.values()];
+}
+export const isLight = (state, date) => !!state.lightWeeks?.[monday(date)];
+export const setCount = (e, light) => light ? Math.ceil(e.sets / 2) : e.sets;
+
+/* ---------- progression ---------- */
+const round = n => Math.round(n * 100) / 100;
+
+// Working sets just done -> per-set targets for next time.
+export function nextTarget(e, done) {
+  const sets = done.slice(0, e.sets);
+  if (!sets.length) return null;
+  const top = Math.max(...sets.map(s => s.w));
+  const atTop = sets.filter(s => s.w === top);
+  const need = e.advanceSets || e.sets;
+  const complete = sets.length >= e.sets;
+
+  // Every set at the top of the range: add load.
+  if (complete && atTop.length >= need && atTop.every(s => s.r >= e.hi)) {
+    return { up: true, sets: sets.map(() => ({ w: round(top + e.step), r: e.lo })) };
+  }
+
+  let out = sets.map(s => {
+    // Missed the range by two or more: take about 5% off that set.
+    if (s.r <= e.lo - 2) {
+      const drop = Math.max(e.step, Math.round(Math.abs(s.w) * 0.05 / e.step) * e.step);
+      const w = e.unit === 'body' ? s.w - e.step : Math.max(0, s.w - drop);
+      return { w: round(w), r: e.lo, moved: true };
+    }
+    if (s.r < e.lo) return { w: s.w, r: e.lo, moved: true };
+    // A lighter set that has topped its range moves up towards the top weight.
+    if (s.w < top && s.r >= e.hi) return { w: round(Math.min(top, s.w + e.step)), r: e.lo, moved: true };
+    return { w: s.w, r: Math.min(s.r, e.hi) };
+  });
+  // Add one rep to the weakest set that still has room.
+  const room = out.filter(s => !s.moved && s.r < e.hi);
+  if (room.length) room.reduce((a, b) => (b.r < a.r ? b : a)).r++;
+  out = out.map(({ w, r }) => ({ w, r }));
+  while (out.length < e.sets) out.push({ w: out[out.length - 1].w, r: e.lo });
+  return { up: false, sets: out };
+}
+
+const finished = state => state.sessions.filter(s => s.done).sort((a, b) => a.date.localeCompare(b.date));
+
+export function historyFor(state, id) {
+  return finished(state).flatMap(s => {
+    const en = s.entries.find(x => x.id === id && x.sets.length);
+    return en ? [{ date: s.date, light: !!s.light, sets: en.sets }] : [];
+  });
+}
+// Targets are always derived from the log, so editing the log corrects them.
+export function targetFor(state, e) {
+  const last = historyFor(state, e.id).filter(h => !h.light).pop();
+  const seed = state.targets?.[e.id];
+  if (seed && (!last || seed.after >= last.date)) return { sets: seed.sets, hi: seed.hi, note: seed.note };
+  return last ? nextTarget(e, last.sets) : null;
+}
+
+/* ---------- lighter week and lift trends ---------- */
+export const est1RM = (sets, add = 0) => Math.max(...sets.map(s => (s.w + add) * (1 + s.r / 30)));
+
+export function trainedWeeksSinceLight(state, today) {
+  const now = monday(today);
+  const lastLight = Object.keys(state.lightWeeks || {}).filter(w => state.lightWeeks[w] && w <= now).sort().pop() || '';
+  return new Set(finished(state).map(s => monday(s.date)).filter(w => w > lastLight && w < now)).size;
+}
+export function fallingLifts(state, today) {
+  const bw = latestWeight(state) ?? 75;
+  const lastLight = Object.keys(state.lightWeeks || {}).filter(w => state.lightWeeks[w] && w <= today).sort().pop() || '';
+  return allExercises(state).filter(e => e.main).filter(e => {
+    const h = historyFor(state, e.id).filter(x => !x.light && x.date > lastLight).slice(-3);
+    if (h.length < 3 || daysBetween(h[2].date, today) > 21) return false;
+    const v = h.map(x => est1RM(x.sets, e.unit === 'body' ? bw : 0));
+    return v[1] < v[0] && v[2] < v[1];
+  });
+}
+
+/* ---------- body weight ---------- */
+export const latestWeight = state => state.body.filter(b => b.kg).sort((a, b) => a.date.localeCompare(b.date)).pop()?.kg;
+
+export function weeklyAverages(state) {
+  const m = new Map();
+  for (const b of state.body) if (b.kg) { const k = monday(b.date); m.set(k, [...(m.get(k) || []), b.kg]); }
+  return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([week, v]) => ({ week, avg: v.reduce((x, y) => x + y) / v.length, n: v.length }));
+}
+export function weightAdvice(state, today) {
+  const p = state.plan || {};
+  const full = weeklyAverages(state).filter(w => w.week < monday(today));
+  const last = full[full.length - 1];
+  if (last && p.goalHigh && last.avg <= p.goalHigh) return { tone: 'good', text: `Weekly average is ${last.avg.toFixed(1)} kg, inside your ${p.goalLow}-${p.goalHigh} kg target. Time to reassess.` };
+  if (p.deficitStart && today < p.deficitStart) return { tone: 'info', text: 'Deficit has not started yet. Weigh in a few mornings now so you have a baseline.' };
+  const start = p.deficitStart ? monday(p.deficitStart) : '';
+  const inDef = full.filter(w => w.week >= start);
+  const a = inDef[inDef.length - 3], b = inDef[inDef.length - 1];
+  if (!a || daysBetween(b.week, today) > 14 || daysBetween(a.week, b.week) > 28) return { tone: 'info', text: 'Needs three full weeks of weigh-ins before it can judge your rate of loss.' };
+  const rate = (a.avg - b.avg) / (daysBetween(a.week, b.week) / 7);
+  const r = `${Math.abs(rate).toFixed(2)} kg a week`;
+  if (rate < 0.1) return { tone: 'warn', text: `${rate < -0.1 ? `Average is up ${r}` : 'Average has not really moved'} over the last three weeks. Cut 150-200 calories a day.` };
+  if (rate < 0.4) return { tone: 'info', text: `Losing ${r}, a bit under the 0.4-0.6 target. Hold steady and check again next week.` };
+  if (rate <= 0.6) return { tone: 'good', text: `Losing ${r}. On target.` };
+  return { tone: 'warn', text: `Losing ${r}, faster than the 0.4-0.6 target. Watch your lifts and check you are eating enough.` };
+}
+
+/* ---------- formatting ---------- */
+export const num = n => String(round(n)).replace('-', '\u2212');
+export function weightText(e, w) {
+  if (e.unit === 'hand') return `${num(w)} kg per hand`;
+  if (e.unit === 'stack') return `${num(w)} (stack number)`;
+  if (e.unit === 'body') return w === 0 ? 'Bodyweight' : w > 0 ? `Bodyweight +${num(w)} kg` : `${num(-w)} kg assistance`;
+  return `${num(w)} kg`;
+}
+// Groups runs of equal weight: "80 kg x 7, 7, 6, then 75 kg x 8"
+export function setsText(e, sets, hi) {
+  const g = [];
+  for (const s of sets) { const l = g[g.length - 1]; l && l.w === s.w ? l.r.push(s.r) : g.push({ w: s.w, r: [s.r] }); }
+  return g.map(x => {
+    const same = x.r.every(r => r === x.r[0]);
+    const reps = hi && same && x.r[0] < hi ? `${x.r.length} sets of ${x.r[0]}-${hi}` : x.r.join(', ');
+    return `${weightText(e, x.w)} x ${reps}`;
+  }).join(', then ');
+}
+// Plates per side for a barbell lift; null when the weight can't be loaded exactly.
+export function plates(total, bar) {
+  let left = (total - bar) / 2; const out = [];
+  if (left < 0) return null;
+  for (const p of [25, 20, 15, 10, 5, 2.5, 1.25]) while (left >= p - 1e-9) { out.push(p); left -= p; }
+  return left > 1e-6 ? null : out;
+}
+
+/* ---------- Markdown export ---------- */
+const longDate = s => parse(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).replace(',', '');
+export { longDate };
+
+export function toMarkdown(state, today) {
+  const L = [];
+  if (state.mdHead) L.push(state.mdHead.trim(), '');
+  else {
+    L.push('# Workout coach', '', '## Program', '');
+    for (const w of Object.values(PROGRAM)) { L.push(`### ${w.name}`); w.ex.forEach((e, i) => L.push(`${i + 1}. ${e.name} ${e.sets}x${e.lo}-${e.hi}${e.each ? ' each side' : ''}`)); L.push(''); }
+  }
+  const moved = Object.keys(state.overrides || {}).filter(d => d >= today).sort();
+  if (moved.length) L.push('## Schedule changes', '', ...moved.map(d => `- ${longDate(d)}: ${PROGRAM[state.overrides[d]]?.name || 'Rest'}`), '');
+  L.push('## Next targets', '');
+  for (const w of Object.values(PROGRAM)) {
+    L.push(`### ${w.name}`, '', '| Exercise | Target |', '|---|---|');
+    for (const b of w.ex) for (const id of [null, ...(b.swaps || []).map(s => s.id)]) {
+      const e = resolve(state, b, id), t = targetFor(state, e);
+      if (id && !t) continue;
+      L.push(`| ${e.name} | ${t ? setsText(e, t.sets, t.hi) + (t.note ? `. ${t.note}` : '') : 'No weight logged yet'} |`);
+    }
+    L.push('');
+  }
+  L.push('## Log', '');
+  const byId = new Map(allExercises(state).map(e => [e.id, e]));
+  for (const s of finished(state).reverse()) {
+    L.push(`### ${longDate(s.date)}: ${PROGRAM[s.workout]?.name || s.workout}${s.light ? ' (lighter week)' : ''}`, '', '| Exercise | Sets |', '|---|---|');
+    for (const en of s.entries) { const e = byId.get(en.id); if (e && en.sets.length) L.push(`| ${e.name} | ${setsText(e, en.sets)} |`); }
+    if (s.note) L.push('', s.note.replace(/\n/g, ' '));
+    L.push('');
+  }
+  if (state.body.length) {
+    L.push('## Body', '', '| Date | Weight (kg) | Waist (cm) |', '|---|---|---|');
+    for (const b of [...state.body].sort((x, y) => y.date.localeCompare(x.date))) L.push(`| ${longDate(b.date)} | ${b.kg ?? ''} | ${b.waist ?? ''} |`);
+    L.push('');
+  }
+  return L.join('\n');
+}
+
+/* ---------- backup validation ---------- */
+const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parse(s)) && iso(parse(s)) === s;
+const n = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
+const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && n(s.r, 0, 200));
+const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
+const goodSession = s => s && isDate(s.date) && Object.hasOwn(PROGRAM, s.workout) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
+
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+
+export function validate(raw) {
+  if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a Workout Coach backup file.');
+  if (raw.version !== 1) throw new Error('That backup is from a different version of the app.');
+  if (!Array.isArray(raw.sessions) || !raw.sessions.every(goodSession)) throw new Error('The training log in that file is damaged.');
+  if (!Array.isArray(raw.body) || !raw.body.every(b => b && isDate(b.date) && (b.kg == null || n(b.kg, 20, 400)) && (b.waist == null || n(b.waist, 30, 300)))) throw new Error('The body measurements in that file are damaged.');
+  const s = { ...emptyState(), ...raw };
+  s.overrides = Object.fromEntries(Object.entries(obj(raw.overrides)).filter(([d, w]) => isDate(d) && (w === 'rest' || Object.hasOwn(PROGRAM, w))));
+  s.targets = Object.fromEntries(Object.entries(obj(raw.targets)).filter(([, t]) => t && isDate(t.after) && okSets(t.sets) && t.sets.length));
+  s.steps = Object.fromEntries(Object.entries(obj(raw.steps)).filter(([, v]) => n(v, 0.1, 100)));
+  s.lightWeeks = obj(raw.lightWeeks); s.plan = obj(raw.plan);
+  if (!goodSession(raw.active)) s.active = null;
+  return s;
+}

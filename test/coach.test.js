@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PROGRAM } from '../program.js';
+import * as c from '../coach.js';
+
+const S = (w, ...r) => r.map(x => ({ w, r: x }));
+const by = id => Object.values(PROGRAM).flatMap(w => w.ex).find(e => e.id === id);
+const sess = (date, id, sets, o = {}) => ({ date, workout: 'upperA', done: true, entries: [{ id, sets }], ...o });
+
+test('normal week and overrides', () => {
+  const s = c.emptyState();
+  assert.equal(c.planFor(s, '2026-12-28'), 'upperA');
+  assert.equal(c.planFor(s, '2026-12-24'), 'upperB');
+  s.overrides['2026-12-24'] = 'lowerA';
+  assert.equal(c.planFor(s, '2026-12-24'), 'lowerA');
+  assert.equal(c.monday('2026-12-27'), '2026-12-21');
+  assert.equal(c.monday('2027-01-01'), '2026-12-28');
+});
+test('adds one rep to the weakest set', () => {
+  assert.deepEqual(c.nextTarget(by('pulldown'), S(57.5, 10, 8, 8)).sets, S(57.5, 10, 9, 8));
+});
+test('adds load only when every set tops the range', () => {
+  assert.deepEqual(c.nextTarget(by('squat'), S(100, 8, 8, 8)), { up: true, sets: S(102.5, 6, 6, 6) });
+  assert.equal(c.nextTarget(by('squat'), S(100, 8, 8)).up, false);
+  assert.equal(c.nextTarget(by('squat'), S(100, 8, 8, 7)).up, false);
+});
+test('bench goes up after 80 x 8 on three sets', () => {
+  const t = c.nextTarget(by('bench'), [...S(80, 8, 8, 8), ...S(75, 8)]);
+  assert.equal(t.up, true); assert.equal(t.sets[0].w, 82.5);
+});
+test('far below range drops that set, just below holds it', () => {
+  assert.deepEqual(c.nextTarget(by('bench'), S(80, 8, 6, 5, 4)).sets, [...S(80, 8, 7, 6), ...S(75, 6)]);
+});
+test('a fourth set is ignored', () => {
+  assert.equal(c.nextTarget(by('incline-db'), S(25, 10, 10, 10, 6)).sets.length, 3);
+});
+test('assisted pull-ups progress towards bodyweight', () => {
+  assert.equal(c.nextTarget(by('pullup'), S(-20, 10, 10, 10, 10)).sets[0].w, -17.5);
+  assert.equal(c.nextTarget(by('pullup'), S(-20, 8, 8, 8, 3)).sets[3].w, -22.5);
+});
+test('seed target holds until a later session; light sessions never set targets', () => {
+  const s = c.emptyState();
+  s.targets.squat = { after: '2026-12-23', sets: S(90, 6, 6, 6) };
+  s.sessions = [sess('2026-12-23', 'squat', S(50, 8, 8, 8))];
+  assert.equal(c.targetFor(s, by('squat')).sets[0].w, 90);
+  s.sessions.push(sess('2026-12-30', 'squat', S(95, 7, 7, 7)));
+  assert.equal(c.targetFor(s, by('squat')).sets[0].w, 95);
+  s.sessions.push(sess('2027-01-06', 'squat', S(60, 7, 7), { light: true }));
+  assert.equal(c.targetFor(s, by('squat')).sets[0].w, 95);
+});
+test('lighter week counter and falling lifts', () => {
+  const s = c.emptyState();
+  for (let i = 0; i < 5; i++) s.sessions.push(sess(c.addDays('2026-12-28', 7 * i), 'bench', S(80 - 2.5 * i, 8, 8, 8, 8)));
+  assert.equal(c.trainedWeeksSinceLight(s, '2027-02-01'), 5);
+  assert.deepEqual(c.fallingLifts(s, '2027-01-26').map(e => e.id), ['bench']);
+  s.lightWeeks['2027-02-01'] = true;
+  assert.equal(c.trainedWeeksSinceLight(s, '2027-02-08'), 0);
+  assert.equal(c.fallingLifts(s, '2027-02-08').length, 0);
+});
+test('weight advice', () => {
+  const mk = kgs => ({ ...c.emptyState(), plan: { deficitStart: '2027-01-01', goalLow: 73, goalHigh: 75 }, body: kgs.map((kg, i) => ({ date: c.addDays('2027-01-04', 7 * i), kg })) });
+  assert.match(c.weightAdvice(mk([79, 78.5, 78]), '2027-01-25').text, /On target/);
+  assert.match(c.weightAdvice(mk([79, 79, 79]), '2027-01-25').text, /Cut 150-200/);
+  assert.match(c.weightAdvice(mk([79, 77, 76]), '2027-01-25').text, /faster/);
+  assert.match(c.weightAdvice(mk([79]), '2027-01-25').text, /three full weeks/);
+  assert.match(c.weightAdvice(mk([]), '2026-12-25').text, /not started/);
+});
+test('plates', () => {
+  assert.deepEqual(c.plates(80, 20), [25, 5]);
+  assert.deepEqual(c.plates(82.5, 20), [25, 5, 1.25]);
+  assert.equal(c.plates(81, 20), null);
+});
+test('backup round trip and rejection', () => {
+  const s = c.emptyState(); s.sessions = [sess('2026-12-23', 'bench', S(80, 8))];
+  assert.deepEqual(c.validate(JSON.parse(JSON.stringify(s))).sessions, s.sessions);
+  assert.throws(() => c.validate({}));
+  assert.throws(() => c.validate({ ...s, sessions: [{ date: 'x' }] }));
+  assert.match(c.toMarkdown(s, '2026-12-24'), /Bench press \| 80 kg x 8 \|/);
+});
