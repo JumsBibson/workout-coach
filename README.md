@@ -31,7 +31,7 @@ Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit
 
 ## Accounts
 
-Sign-up uses Firebase Authentication and Firestore, and stays hidden until `config.js` holds a project and a contact email. `cloud.js` does the signing in and saving. Paste `firestore.rules` into Firestore's Rules tab: it is what stops people opening each other's data.
+Sign-up uses Firebase Authentication and Firestore, and stays hidden until `config.js` holds a project and a contact email. `cloud.js` does the signing in and saving. When a log is replaced and something would be lost, the phone keeps the old one (last five) under More. Paste `firestore.rules` into Firestore's Rules tab: it is what stops people opening each other's data.
 
 Run the logic tests with `npm test`.
 
