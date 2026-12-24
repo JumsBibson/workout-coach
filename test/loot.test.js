@@ -34,3 +34,8 @@ test('a full week earns one stage, and an opened chest is kept and survives sync
   const bad = C.validate({ ...C.emptyState(), games: { x: [1], '2027-01-04': [9e9, null], '2027-01-11': [50, 'pet:lion'] } }).games; assert.deepEqual(bad, { '2027-01-11': [50, null] });
   assert.equal(cleanLook({ top: 'cap', pet: 'cat' }).pet, 'cat'); assert.equal(cleanLook({ pet: 'lion' }).pet, undefined);
 });
+test('every game and boss has its own tune, and each one is written correctly', async () => {
+  const { TUNES } = await import('../music.js'), ids = [...L.GAMES, L.RUSH].map(g => g[0]).concat(L.BOSSES.map((_, i) => `boss${i}`)); assert.deepEqual(Object.keys(TUNES).sort(), ids.sort());
+  for (const [id, t] of Object.entries(TUNES)) { assert.equal(t.lead.length, 8, id); assert.equal(t.chords.length, 8, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[1-9abc.-]+$/); } }
+  assert.equal(new Set(Object.values(TUNES).map(t => t.lead.join())).size, 12);
+});

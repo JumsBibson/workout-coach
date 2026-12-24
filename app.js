@@ -533,7 +533,7 @@ function weekWon() {
 }
 let test = null; // a game being tried out from the More page: nothing is saved
 async function playStage(s) {
-  closeParty(); const b = C.bossPower(state, s.week), o = { look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], ...b, sound: jingle };
+  closeParty(); const b = C.bossPower(state, s.week), o = { look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], ...b, sound: jingle, audio };
   // A good warm-up makes the first hit on the boss harder.
   const warm = s.only === 'boss' ? 0 : await play({ ...o, stage: s }), fight = s.only === 'warm' ? 0 : await play({ ...o, stage: bossOf(s), boost: b.boost + Math.round(Math.min(1, warm ?? 0) * 10) });
   const score = s.only ? warm || fight : (Math.min(1, warm ?? 0) + Math.min(1, fight ?? 0)) / 2;

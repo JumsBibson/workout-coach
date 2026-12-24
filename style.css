@@ -223,3 +223,5 @@ body.gaming { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .bob, .shut, .withpet .pet { animation: none; } }
 .g-intro, #party.level { overflow-y: auto; align-items: safe center; }
 @media (max-height: 660px) { .g-intro { padding: 12px; } .g-intro .pix { width: 96px; height: auto; } .g-intro .panel, #party.level .panel { padding: 14px; } .g-intro .panel > * + *, #party.level .panel > * + * { margin-top: 10px; } #party.level .lift-art .sprite { width: 120px; height: auto; } #party.level .chestbox .pix { width: 96px; height: auto; } }
+#gmusic { flex: none; margin-left: auto; width: 48px; height: 48px; margin-block: -10px; display: grid; place-items: center; background: none; border: 0; padding: 0; position: relative; z-index: 2; } #gmusic[aria-pressed=false] .pix { opacity: .35; } #gmusic[aria-pressed=false]::after { content: ""; position: absolute; width: 34px; height: 4px; background: #ff5268; rotate: -45deg; }
+#game .g-top { position: relative; } .g-top:has(~ .g-intro) { z-index: 2; pointer-events: none; } .g-top #gmusic { pointer-events: auto; } .g-top:has(~ .g-intro) > :not(#gmusic) { opacity: .15; }

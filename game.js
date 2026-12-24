@@ -1,32 +1,36 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, SKINS, HAIRS } from './sprites.js';
 import { pix, pet, SHAKE, FOODS } from './loot.js';
+import { startTune, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
 const rand = (a, b) => a + Math.random() * (b - a), pick = l => l[Math.floor(Math.random() * l.length)];
 const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const put = (el, x, y, more = '') => { el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) ${more}`; };
 const node = (html, cls) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('.stage').append(d); return d; };
+const NOTE = pix(['....yyyyy.', '....yyyyy.', '....y...y.', '....y...y.', '....y...y.', '....y...y.', '..yyy.yyy.', '.yyyyyyyy.', '..yy...yy.'], 26);
 const buzz = n => navigator.vibrate?.(n);
 
-// o: { stage, look, partner: [look, name] or null, moves, boost, power, sound }. Gives a score from 0 to 1, or null if it was skipped.
+// o: { stage, look, partner: [look, name] or null, moves, boost, power, sound, audio }. Gives a score from 0 to 1, or null if it was skipped.
 export function play(o) {
   const root = document.querySelector('#game'), s = o.stage, boss = s.id === 'boss';
   root.hidden = false; root.className = 'g-' + s.id; document.body.classList.add('gaming');
-  root.innerHTML = `<div class="g-top"><h2>${esc(s.title)}</h2><button class="link" id="gskip">${boss ? 'Skip to the chest' : 'Skip to the boss'}</button></div><div class="g-bar" id="gbar"><i></i></div><p class="g-say" aria-live="polite"></p><div class="stage"></div>
+  root.innerHTML = `<div class="g-top"><h2>${esc(s.title)}</h2><button id="gmusic" aria-label="Music">${NOTE}</button><button class="link" id="gskip" aria-label="${boss ? 'Skip to the chest' : 'Skip to the boss'}">Skip</button></div><div class="g-bar" id="gbar"><i></i></div><p class="g-say" aria-live="polite"></p><div class="stage"></div>
     <div class="g-intro"><div class="panel">${boss ? pix(s.boss[2], 160, 'bob') : ''}<h1>${boss ? 'BOSS FIGHT!' : esc(s.title)}</h1>${boss ? `<h2>${esc(s.title)}</h2>` : ''}${boss ? `<p>"${esc(s.boss[1])}"</p><p>This week’s training gave you <b>${o.power} power</b>.</p>` : ''}<p>${esc(s.how.replace('your partner', o.partner[1]))}</p><button class="btn main" id="gstart">Start</button></div></div>`;
   $('#gstart').focus({ preventScroll: true });
+  const tune = startTune(o.audio, boss ? `boss${s.n % 8}` : s.id, 1 + Math.min(.2, s.round * .02)), mb = $('#gmusic'), show = () => mb.setAttribute('aria-pressed', musicOn()); show();
+  mb.addEventListener('click', () => { setMusic(!musicOn()); tune.on(musicOn()); show(); });
   return new Promise(done => {
     const off = new AbortController(), on = (el, ev, f) => el.addEventListener(ev, f, { signal: off.signal, passive: false });
     let ended = false, step = null, last = 0;
-    const close = v => { if (off.signal.aborted) return; off.abort(); ended = true; root.hidden = true; root.innerHTML = ''; document.body.classList.remove('gaming'); done(v); };
+    const close = v => { if (off.signal.aborted) return; off.abort(); tune.stop(); ended = true; root.hidden = true; root.innerHTML = ''; document.body.classList.remove('gaming'); done(v); };
     const say = t => { const e = $('.g-say'); if (e) e.textContent = t; }, bar = v => { $('#gbar i').style.width = `${Math.max(0, Math.min(1, v)) * 100}%`; };
-    const finish = (score, text) => { if (ended) return; ended = true; say(text); o.sound([523, 659, 784, 1047], .1); setTimeout(() => close(score), 1500); };
+    const finish = (score, text) => { if (ended) return; ended = true; say(text); tune.stop(); o.sound([523, 659, 784, 1047], .1); setTimeout(() => close(score), 1500); };
     // Time only passes while the app is on screen, so a phone call doesn't cost anything.
     const loop = now => { if (ended) return; const dt = Math.min(50, now - (last || now)) / 1000; last = now; step(dt); requestAnimationFrame(loop); };
     on($('#gskip'), 'click', () => close(null));
     on($('#gstart'), 'click', () => {
-      $('.g-intro').remove(); const st = $('.stage'), ctx = { ...o, st, W: st.clientWidth, H: st.clientHeight, on, say, bar, finish, over: () => ended, tap: f => { on(st, 'pointerdown', e => { e.preventDefault(); if (!ended) f(e); }); on(document, 'keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && e.target.id !== 'gskip' && !e.repeat) { e.preventDefault(); if (!ended) f(null); } }); } };
+      $('.g-intro').remove(); const st = $('.stage'), ctx = { ...o, tune, st, W: st.clientWidth, H: st.clientHeight, on, say, bar, finish, over: () => ended, tap: f => { on(st, 'pointerdown', e => { e.preventDefault(); if (!ended) f(e); }); on(document, 'keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.target.closest?.('button') && !e.repeat) { e.preventDefault(); if (!ended) f(null); } }); } };
       step = PLAY[s.id](ctx); requestAnimationFrame(loop);
     });
   });
@@ -75,13 +79,14 @@ const PLAY = {
       bar(1 - t / time); if (t >= time) finish((all - left) / all, `${all - left} plates smashed!`);
     };
   },
-  boss({ W, H, look, tap, say, bar, finish, stage, sound, moves, boost }) {
+  boss({ W, H, look, tap, say, bar, finish, stage, sound, moves, boost, tune }) {
     const big = Math.min(200, W * .52), size = Math.min(150, W * .42), foe = node(pix(stage.boss[2], big, 'bob'), 'foe'), me = node(sprite('punch', 'upperA', look, size), 'me still punch'), meter = node('<i></i><b></b><u></u>', 'meter'), mark = meter.querySelector('u'); document.querySelector('#gbar').classList.add('hp');
     if (look.pet) put(node(pet(look.pet, 44), 'me'), 6, H - 118);
     let hp = 100, t = 0, wait = .6, turns = 0, good = 0, fly = 0, blow = 0, p = 0; const speed = .75 + Math.min(.6, stage.round * .07);
     const strike = (n, text, best) => {
       hp = Math.max(0, hp - n); fly = .35; blow = .25; wait = .75; buzz(best ? 60 : 25); sound(best ? [784, 1175] : [494], .07); say(text);
       const e = node(best ? `CRITICAL ${n}` : String(n), `dmg ${best ? 'best' : ''}`); put(e, best ? W * .3 : W * .62, H - big - 130); setTimeout(() => e.remove(), 800);
+      if (hp < 35) tune.speed(1.18); // nearly there
       if (!hp) { foe.classList.add('gone'); finish(good / turns, `${stage.boss[0]} is beaten!`); }
     };
     tap(() => {
