@@ -10,12 +10,13 @@ export const project = FIREBASE;
 export const ready = () => !!FIREBASE;
 
 // me: { uid, email, refresh, rev: version last seen online, dirty: changes not sent yet, out: must sign in again, at: last saved }
-let me = null, token = null, host = null, problem = null;
-export const load = () => { try { me = FIREBASE && JSON.parse(localStorage.getItem(ME)); } catch { me = null; } token = null; };
+let me = null, token = null, host = null, problem = null, old = null; // old: email of a sign-in from an earlier Firebase project
+export const load = () => { try { me = FIREBASE && JSON.parse(localStorage.getItem(ME)); } catch { me = null; } token = old = null; if (me && me.project !== FIREBASE.projectId) { old = me.email; me = null; } };
 load();
 const keep = () => { try { me ? localStorage.setItem(ME, JSON.stringify(me)) : localStorage.removeItem(ME); } catch { /* storage full: the app already warns */ } };
 export const account = () => me && { email: me.email, out: !!me.out, waiting: !!me.dirty, at: me.at, problem };
-export const forget = () => { me = token = problem = null; clearTimeout(timer); keep(); };
+export const moved = () => old;
+export const forget = () => { me = token = problem = old = null; clearTimeout(timer); keep(); };
 // host: { get(): state, apply(state), changed(), read(text): state or throws, merge(mine, theirs) }
 export const connect = h => { host = h; };
 
@@ -103,7 +104,7 @@ async function run(look) {
 export async function signIn(make, email, password, choose, hasData) {
   const s = signedIn(await post(make ? 'signUp' : 'signInWithPassword', { email, password, returnSecureToken: true }));
   if (make) post('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: s.id }).catch(() => {}); // a mistyped address shows up as a missing email
-  const next = { uid: s.uid, email: s.email, refresh: s.refresh, rev: null, dirty: false };
+  old = null; const next = { project: FIREBASE.projectId, uid: s.uid, email: s.email, refresh: s.refresh, rev: null, dirty: false };
   if (me?.uid === s.uid) { me = { ...me, refresh: s.refresh, email: s.email }; delete me.out; token = s; keep(); await sync(); return true; }
   const there = await pull(s.uid, s.id);
   if (there) {

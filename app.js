@@ -99,6 +99,7 @@ function alerts() {
     else if (weeks >= 5) out.push(note('warn', 'Lighter week due. ', `You have trained ${weeks} weeks since the last one.`, btn));
   }
   const n = state.sessions.filter(s => s.done && (!state.lastBackup || s.date > state.lastBackup)).length;
+  if (Cloud.moved()) out.push(note('warn', 'Sign up once more. ', 'Accounts have moved to a new home. Your log is safe on this phone, but it is not saving online until you do.', '<button class="btn" data-act="acct" data-m="up">Sign up</button>'));
   if (Cloud.account()?.out) out.push(note('warn', 'Sign in again. ', 'Your log is safe on this phone, but it has stopped saving online.', '<button class="btn" data-act="acct" data-m="in">Sign in</button>'));
   if (n >= 4 && !Cloud.account()) out.push(note('', `${n} sessions since your last backup. `, 'Clearing Chrome site data would erase them.', '<button class="btn" data-act="backup">Save backup</button>'));
   return out.join('');
@@ -474,7 +475,7 @@ async function accountForm() {
     if (q.m === 'delete') { await Cloud.remove(pass); ui.acct = null; render(true); return toast('Account deleted. Your log is still on this phone.'); }
     const ok = await Cloud.signIn(agreed, email, pass, chooseCopy, hasData);
     if (!ok) { q.busy = false; return bad(''); }
-    ui.acct = null; render(true); toast(agreed ? `Signed up. We've sent an email to ${email}, so check it arrives.` : 'Signed in'); offerMate();
+    ui.acct = null; render(true); toast(agreed ? `Signed up. We've sent an email to ${email}. If you can't see it, check your junk folder.` : 'Signed in'); offerMate();
   } catch (e) { q.busy = false; if (ui.acct === q) bad(Cloud.explain(e)); }
 }
 const choice = (title, text, buttons) => { // like ask(), with more than one way forward
@@ -731,7 +732,7 @@ const ACT = {
   },
   acct: d => {
     const was = ui.acct, m = d.m;
-    ui.acct = m ? { m, email: $('#am')?.value.trim() || was?.email || Cloud.account()?.email || '', say: '', from: m === 'privacy' ? was?.m : null } : null;
+    ui.acct = m ? { m, email: $('#am')?.value.trim() || was?.email || Cloud.account()?.email || Cloud.moved() || '', say: '', from: m === 'privacy' ? was?.m : null } : null;
     render(true);
   },
   earlier: async () => {
