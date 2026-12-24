@@ -1,6 +1,8 @@
 // Optional accounts. The phone always holds the working copy; this keeps one compressed copy online per person.
 // Talks to Firebase over plain HTTPS so the app needs no libraries.
-import { FIREBASE } from './config.js';
+import { FIREBASE as SET } from './config.js';
+
+const FIREBASE = SET?.contact ? SET : null; // no sign-up until people have someone to contact about their data
 
 const ME = 'workout-coach:cloud';
 const AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts:', DOCS = 'https://firestore.googleapis.com/v1/projects/';
