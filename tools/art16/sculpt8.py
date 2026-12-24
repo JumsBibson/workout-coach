@@ -106,6 +106,7 @@ def build(f,front,spec,ys):
         s.box(h,c,(.50*w*fz,.56*w*fz,.60*w*fz),.16*w*fz,Rh,k=.1)
         s.box(h,c+d2*.42*w*fz+side*.16*w,(.46*w*fz,.22*w*fz,.62*w*fz),.1*w*fz,Rh,k=.04)
         s.cone(h,c+side*.55*w-b2*.3*w,c+side*.62*w+b2*.35*w,.25*w,k=.1)
+        if f.get('gloves'): s.ell(kitg,c+d2*.55,(1.45,1.65,1.5),Rh,k=.05,mat='glove');s.ell(kitg,c+side*1.1+d2*.1,(.55,.95,.55),Rh,k=.05,mat='glove');s.cone(kitg,W-d2*1.0,W-d2*.1,1.0,1.15,k=.02,mat='white')
         info['arms'].append((g,h,S,Ep,W))
     def limb_leg(H,K,F,toe,out):
         g=s.group(H,3.4*w,1.8);d=nz(K-H);so=nz(H-Hm);d2=nz(F-K);L=np.linalg.norm(K-H);L2=np.linalg.norm(F-K);bk=-(fw-d2*np.dot(fw,d2));bk=bk if np.linalg.norm(bk)>.2 else V(.1,-1,.1);bk=nz(bk-d2*np.dot(bk,d2));a=.05
@@ -284,7 +285,7 @@ def shoot(f,front=False,spec=HERO,k=3.4,ys=1.14,yaw=None,flip=False,box=(46,44))
     fc=I['face'];hc=I['D']+I['hu']*(.55 if fc=='up' else .3)+I['hf']*(0 if front else .45);hd=(hc-o)@view
     if flip: IDX=IDX[:,::-1];DP=DP[:,::-1]
     fx=lambda q_: [W-1-q_[0],q_[1]] if flip else q_
-    return dict(i=IDX,over=DP<hd-(1.3 if fc=='up' else 1.6),h=fx(pt(hc)),face=fc,front=bool(front),S=fx(pt(I['Sm'])),H=fx(pt(I['Hm'])),hb=f.get('hb',0),flip=flip)
+    return dict(i=IDX,over=DP<hd-(1.3 if fc=='up' else 1.6),h=fx(pt(hc)),face=fc,front=bool(front),S=fx(pt(I['Sm'])),H=fx(pt(I['Hm'])),hb=f.get('hb',0),flip=flip,W=[fx(pt(a[4])) for a in I['arms']])
 G0=dict(S=[15.2,15.2],H=[13.4,21.2],K=[8.6,23.8],F=[5.4,29],K2=[20.2,23.4],F2=[21.6,28.9],D=[17.6,10.6],E=[12,19.4],W=[18.4,18.4],wz=3.0,E2=[21,19.2],W2=[25.2,14.8],yaw=44)
 THG=dict(G0,S=[14.4,12.2],H=[14,19.6],K=[11.6,24.2],F=[9.2,29],K2=[19.6,23.8],F2=[20.4,28.9],D=[16.6,7.4],E=[11.4,17],W=[14.4,20],wz=4.2,E2=[19.4,16.6],W2=[23,18.4],yaw=46)
 HUR=dict(G0,K=[12,24.2],F=[10.4,29],K2=[19.6,23.8],F2=[20.4,28.9],S=[12.2,12.6],H=[14,19.6],D=[10.6,8.8],E=[8.4,15.6],W=[7.4,11],E2=[16.4,16.4],W2=[20.4,18],yaw=46)

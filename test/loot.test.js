@@ -7,14 +7,14 @@ import { cleanLook, sprite, LOOK } from '../sprites.js';
 test('art is complete and every row lines up', () => {
   for (const [n, , rows] of L.BOSSES) assert.equal(new Set(rows.map(r => r.length)).size, 1, n);
   for (const [n, , rows] of Object.values(L.PETS)) assert.equal(new Set(rows.map(r => r.length)).size, 1, n);
-  for (const f of [...L.FOODS, ...L.SHAKE]) assert.equal(new Set(f.map(r => r.length)).size, 1);
+  for (const f of [...L.FOODS, ...L.SHAKE, ...L.BAG, L.POW, L.GLOVE]) assert.equal(new Set(f.map(r => r.length)).size, 1);
   for (const top of Object.keys(L.HATS)) assert.notEqual(sprite('cheer', 'upperA', { ...LOOK, top }), sprite('cheer', 'upperA', LOOK), top);
 });
 test('a warm-up then a boss every week, with a different boss each time', () => {
-  assert.deepEqual([0, 1, 2, 3].map(n => L.stageFor(n).id), ['catch', 'rope', 'smash', 'catch']);
+  assert.deepEqual([0, 1, 2, 3].map(n => L.stageFor(n).id), ['catch', 'rope', 'box', 'catch']);
   assert.equal(new Set([...Array(8)].map((_, i) => L.stageFor(i).foe)).size, 8); assert.match(L.stageFor(9).foe, /returns/); assert.equal(L.bossOf(L.stageFor(1)).id, 'boss');
-  assert.equal(L.stageFor(3, L.RUSH).id, 'rush');
-  const w = [...Array(400)].map((_, i) => L.isRush(C.addDays('2026-12-21', i * 7))), k = w.filter(Boolean).length; assert.ok(k > 60 && k < 140, k); assert.ok(!w.some((x, i) => x && w[i + 1]));
+  assert.equal(L.stageFor(3, L.DASH).id, 'dash');
+  const w = [...Array(400)].map((_, i) => L.isDash(C.addDays('2026-12-21', i * 7))), k = w.filter(Boolean).length; assert.ok(k > 60 && k < 140, k); assert.ok(!w.some((x, i) => x && w[i + 1]));
 });
 test('chests always give coins, never repeat, and are never empty three times running', () => {
   const s = C.emptyState(); let gap = 0, week = '2027-01-04';
@@ -35,9 +35,9 @@ test('a full week earns one stage, and an opened chest is kept and survives sync
   assert.equal(cleanLook({ top: 'cap', pet: 'cat' }).pet, 'cat'); assert.equal(cleanLook({ pet: 'lion' }).pet, undefined);
 });
 test('every game and boss has its own tune, and each one is written correctly', async () => {
-  const { TUNES } = await import('../music.js'), ids = [...L.GAMES, L.RUSH, L.DASH].map(g => g[0]).concat(L.BOSSES.map((_, i) => `boss${i}`)); assert.deepEqual(Object.keys(TUNES).sort(), ids.sort());
+  const { TUNES } = await import('../music.js'), ids = [...L.GAMES, L.DASH].map(g => g[0]).concat(L.BOSSES.map((_, i) => `boss${i}`)); assert.deepEqual(Object.keys(TUNES).sort(), ids.sort());
   for (const [id, t] of Object.entries(TUNES)) { assert.equal(t.lead.length, 8, id); assert.equal(t.chords.length, 8, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[1-9abc.-]+$/); } }
-  assert.equal(new Set(Object.values(TUNES).map(t => t.lead.join())).size, 13);
+  assert.equal(new Set(Object.values(TUNES).map(t => t.lead.join())).size, 12);
 });
 test('exercises done that week become attacks in the right lanes, and new bests are gold', async () => {
   const s = C.emptyState(), ses = (date, id, w, extra) => ({ id: date, date, workout: 'upperA', done: true, entries: [{ id, sets: [{ w, r: 5 }], ...extra }] });
@@ -65,9 +65,9 @@ test('real team damage reaches the partner', async () => {
   } finally { P.useProgram(null); }
 });
 
-test('the two kitchen games take turns, on the same weeks as before', () => {
-  const w = [...Array(300)].map((_, i) => C.addDays('2026-12-21', i * 7)); for (const x of w) assert.equal(!!L.kitchen(x), L.isRush(x));
-  const k = w.map(L.kitchen).filter(Boolean).map(g => g[0]); k.forEach((g, i) => i && assert.notEqual(g, k[i - 1])); assert.equal(L.stageFor(2, L.DASH).name, 'Dinner dash');
+test('the kitchen game comes round on the same weeks for both partners', () => {
+  const w = [...Array(300)].map((_, i) => C.addDays('2026-12-21', i * 7)); for (const x of w) assert.equal(!!L.kitchen(x), L.isDash(x));
+  assert.equal(L.stageFor(2, L.DASH).name, 'Dinner dash');
   const s = { ...C.emptyState(), games: {} }, x = w.find(L.kitchen); assert.notEqual(C.nextStage(s, x).id, L.kitchen(x)[0]); assert.equal(C.nextStage({ ...s, mate: { name: 'Alex' } }, x).id, L.kitchen(x)[0]);
 });
 test('every hair style is its own picture, and an unknown one falls back', async () => {

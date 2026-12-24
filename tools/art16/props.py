@@ -158,6 +158,25 @@ for on in(0,1):
     @T(f'medal:{on}',30,40)
     def _(c):
         c.p('4,1 12,1 18,16 11,18','red' if on else 'grey',puff=2);c.p('26,1 18,1 12,16 19,18','blue' if on else 'grey',puff=2);c.e(15,26,11.4,11.4,'gold' if on else 'grey',puff=3);c.e(15,26,7.6,7.6,'brass' if on else 'stone',puff=30,line=2);c.p('15,20 17,24 21,24.4 18,27 19,31 15,29 11,31 12,27 9,24.4 13,24','cream' if on else 'grey',puff=2);c.b(8,19,3,2,'white',tone=5)
+for i in range(3): # punch bag: at rest, dented where a straight lands, dented low by an uppercut
+    @T(f'bag:{i}',40,104)
+    def _(c):
+        for x in(10,28): c.p(f'19,0 21,0 {x+2},16 {x},16','iron',puff=1)
+        side=[(4,14),(4,40),(4,70),(4,96)] if not i else [(4,14),(4,24),(9,30),(13,36),(9,43),(4,50),(3,74),(4,96)] if i==1 else [(4,14),(4,58),(8,68),(15,78),(14,86),(9,93),(7,99)]
+        L=' '.join(f'{x},{y}' for x,y in side);r=36 if not i else 38
+        c.p(f'{L} 8,101 33,101 {r},96 {r+(i==1)},{40} 36,14','blue',puff=16)
+        c.b(5,14,31,7,'ink',puff=3);c.b(8,16,25,1.4,'grey',tone=4)
+        if i!=2: c.b(5,86,33,6,'ink',puff=3);c.b(8,88,26,1.4,'grey',tone=4)
+        else: c.p('14,84 37,84 37,90 12,90','ink',puff=3)
+        x=22+(2 if i else 0);c.p(' '.join(f'{x+(8.4 if k%2==0 else 3.7)*np.sin(k*np.pi/5)},{58-(8.4 if k%2==0 else 3.7)*np.cos(k*np.pi/5)}' for k in range(10)),'gold',puff=3)
+        c.b(29,26,2.2,20,'white',tone=3)
+@T('pow',44,44)
+def _(c):
+    pts=lambda R,r,n=9:' '.join(f'{22+(R if k%2==0 else r)*np.sin(k*np.pi/n+.2)},{22-(R if k%2==0 else r)*np.cos(k*np.pi/n+.2)}' for k in range(2*n))
+    c.p(pts(21,12),'orange',tone=3);c.p(pts(16.5,9.4),'gold',tone=4);c.p(pts(10,5.6),'white',tone=5)
+@T('glove',36,34)
+def _(c):
+    c.p('6,16 8,7 15,3 25,4 31,9 32,17 28,24 18,26 10,25','red',smooth=2,puff=9);c.p('9,18 15,15 21,17 22,22 16,25 10,24','red',smooth=2,puff=4);c.b(1,12,7,14,'white',puff=3);c.b(3,12,1.6,14,'red',tone=2);c.p('17,7 24,7 27,10 25,11 18,10','white',tone=5)
 for i,(a,b) in enumerate((('red','pink'),('brass','gold'))):
     @T(f'shake:{i}',26,42)
     def _(c):

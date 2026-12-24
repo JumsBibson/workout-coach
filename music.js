@@ -5,8 +5,7 @@ const T = (bpm, key, scale, wave, bass, drums, chords, lead) => ({ bpm, key, sca
 export const TUNES = {
   catch: T(132, 60, 'major', 'square', 'bounce', 'k.h.s.h.', '15641541', '3.5.8.5. 7.5.9.7. 8.6.a.8. 6.4.8-6. 5.3.8.a. 9.7.5.7. 6.8.6.4. 5.3.1--.'),
   rope: T(120, 55, 'major', 'square', 'half', 'k.hhs.hh', '11415415', '1.35.3.1 5.53.1.. 4.68.6.4 3.53.1.. 2.57.5.2 4.64.6.8 5.35.8.5 7.5.2.5.'),
-  smash: T(150, 52, 'minor', 'sawtooth', 'pump', 'k.s.k.s.', '11671145', '1.11.3.1 5.55.4.3 6.66.8.6 7.77.9.7 8.88.a.8 5.55.3.1 4.66.8.6 5.77.9.7'),
-  rush: T(144, 53, 'major', 'triangle', 'walk', 'h.shh.sh', '16251625', '5.35.8.. 6.8.a.8. 6.46.9.. 7.59.7.. 8.5.3.5. a.8.6.8. 9.6.4.6. 5.7.9-7.'),
+  box: T(150, 52, 'minor', 'sawtooth', 'pump', 'k.s.k.s.', '11671145', '1.11.3.1 5.55.4.3 6.66.8.6 7.77.9.7 8.88.a.8 5.55.3.1 4.66.8.6 5.77.9.7'),
   dash: T(138, 55, 'dorian', 'square', 'walk', 'k.hsk.hs', '14147414', '1.3.5.85 6.4.6.8. 5.3.1.35 6-6.4.2. 7.9.7.42 6.8.6.46 5.8.a.85 4.2.1-..'),
   boss0: T(104, 48, 'minor', 'sawtooth', 'half', 'k...s...', '11651145', '1--.3-1. 5--.4-3. 6--.8-6. 5--.7-5. 8--.7-5. 3--.5-1. 4--.6-8. 7--.5-..'),
   boss1: T(96, 62, 'minor', 'triangle', 'bounce', 'k..h..h.', '14156451', '5-.3-.1. 6-.4-.8. 5-.3-.5. 7-.5-.2. 8-.6-.3. 6-.4-.1. 5-.7-.9. 8---....'),
@@ -54,4 +53,15 @@ export function startTune(ctx, id, quick = 1) {
   // Where the music has got to, in half beats as heard, so the boss fight can stay in time with it.
   const pos = () => ctx.state !== 'running' || !last ? null : Math.min(last.n + 1, last.n + (ctx.currentTime - (ctx.outputLatency || 0) - last.at) / last.len);
   return { pos, speed: v => { rate = quick * v; }, on: v => { on = v; change(); tick(); }, stop: () => { if (done) return; done = true; clearInterval(timer); document.removeEventListener('visibilitychange', change); fade(0); setTimeout(() => out.disconnect(), 500); } };
+}
+
+// The noise of a glove on the bag: a low thump, a slap of leather, and the chain when it is a big one. A duck is a swish.
+export function thump(ctx, kind = 'hit') {
+  if (!ctx) return; const at = ctx.currentTime, noise = (type, from, to, len, vol) => {
+    const b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; f.type = type; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + len); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + len); s.connect(f).connect(g).connect(ctx.destination); s.start(at); };
+  if (kind === 'duck') return noise('bandpass', 500, 1800, .22, .35);
+  const big = kind === 'big', o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(big ? 170 : 210, at); o.frequency.exponentialRampToValueAtTime(big ? 38 : 52, at + .16); g.gain.setValueAtTime(big ? .75 : .55, at); g.gain.exponentialRampToValueAtTime(.001, at + (big ? .3 : .2)); o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + .32);
+  noise('lowpass', 2600, 300, big ? .13 : .09, big ? .6 : .45);
+  if (big) [2093, 2489, 1976].forEach((f, i) => voice(ctx, ctx.destination, 'square', f, at + .06 + i * .05, .03, .018));
 }

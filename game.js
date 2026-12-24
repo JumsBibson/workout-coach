@@ -1,7 +1,7 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
-import { pix, prop, hd16, SHAKE, FOODS } from './loot.js';
-import { TUNES, startTune, musicOn, setMusic } from './music.js';
+import { pix, prop, hd16, SHAKE, FOODS, BAG, POW, GLOVE } from './loot.js';
+import { TUNES, startTune, thump, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
 const rand = (a, b) => a + Math.random() * (b - a), pick = l => l[Math.floor(Math.random() * l.length)];
@@ -11,6 +11,8 @@ const node = (html, cls) => { const d = document.createElement('div'); d.classNa
 const NOTE = pix(['....yyyyy.', '....yyyyy.', '....y...y.', '....y...y.', '....y...y.', '....y...y.', '..yyy.yyy.', '.yyyyyyyy.', '..yy...yy.'], 26);
 const DISH = ['Burger', 'Eggs', 'Salad', 'Noodles', 'Pizza'];
 const food = () => { const i = Math.floor(Math.random() * FOODS.length); return prop(`food:${i}`, FOODS[i], 32); };
+// Shows one picture of a pose at a time, for games that decide when the character moves.
+const flick = el => { const l = [...el.querySelectorAll('.fr, .hf')]; let now = -1; return i => { if (i !== now) { now = i; l.forEach((f, j) => { f.style.visibility = i === j ? 'visible' : 'hidden'; }); } }; };
 const buzz = n => navigator.vibrate?.(n);
 
 // o: { stage, look, partner: [look, name], pet: size => picture, moves, boost, power, sound, audio }. Gives a score from 0 to 1, or null if it was skipped.
@@ -55,45 +57,75 @@ export function chart(moves, len, bar, round) {
 
 const PLAY = {
   catch({ pet, st, W, H, on, look, say, bar, finish, stage, sound }) {
-    const size = 112, me = node(sprite('hooray', 'upperA', look, size) + pet(40), 'me'), time = 20, falls = [], speed = H / Math.max(1.5, 2.6 - stage.round * .15);
-    let x = W / 2, to = x, t = 0, next = .2, got = 0, out = 0; const keys = {};
+    const size = hd16() ? Math.min(200, W * .54, H * .4) : Math.min(150, W * .4), me = node(`<div class="runner">${sprite('catch', 'upperA', look, size)}${pet(40)}</div>`, 'me'), time = 20, falls = [], speed = H / Math.max(1.5, 2.6 - stage.round * .15);
+    let x = W / 2, to = x, t = 0, next = .2, got = 0, out = 0, left = false; const keys = {};
     const move = e => { e.preventDefault(); to = e.clientX - st.getBoundingClientRect().left; };
     on(st, 'pointerdown', move); on(st, 'pointermove', move); on(document, 'keydown', e => { keys[e.key] = 1; }); on(document, 'keyup', e => { keys[e.key] = 0; });
     say('Slide to catch them');
     return dt => {
-      t += dt; next -= dt; to += ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)) * W * dt; to = Math.max(30, Math.min(W - 30, to)); x += Math.max(-W * 2.4 * dt, Math.min(W * 2.4 * dt, to - x)); put(me, x - size / 2, H - size);
+      t += dt; next -= dt; to += ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)) * W * dt; to = Math.max(30, Math.min(W - 30, to)); const go = Math.max(-W * 2.4 * dt, Math.min(W * 2.4 * dt, to - x)); x += go; if (Math.abs(go) > .6 && go < 0 !== left) { left = go < 0; me.firstChild.classList.toggle('left', left); } put(me, x - size / 2, H - size);
       if (next <= 0 && t < time - 1.5) { const gold = Math.random() < .14; falls.push({ el: node(prop(`shake:${gold ? 1 : 0}`, SHAKE[gold ? 1 : 0], 32), 'fall'), x: rand(24, W - 24), y: -44, n: gold ? 3 : 1 }); out += gold ? 3 : 1; next = Math.max(.42, .75 - stage.round * .04); }
-      for (const f of falls) { f.y += speed * dt; put(f.el, f.x - 16, f.y); if (f.y > H - size - 22 && f.y < H - 40 && Math.abs(f.x - x) < 44) { f.y = H * 2; f.el.remove(); got += f.n; sound([f.n > 1 ? 1319 : 988], .06); say(f.n > 1 ? `Gold! ${got} caught` : `${got} caught`); } else if (f.y > H && f.y < H * 1.9) { f.y = H * 2; f.el.remove(); } }
+      for (const f of falls) { f.y += speed * dt; put(f.el, f.x - 16, f.y); if (f.y > H - size - 14 && f.y < H - 40 && Math.abs(f.x - x) < 44) { f.y = H * 2; f.el.remove(); got += f.n; sound([f.n > 1 ? 1319 : 988], .06); say(f.n > 1 ? `Gold! ${got} caught` : `${got} caught`); } else if (f.y > H && f.y < H * 1.9) { f.y = H * 2; f.el.remove(); } }
       bar(1 - t / time); if (t >= time) finish(got / Math.max(1, out * .85), `${got} shakes caught!`);
     };
   },
   rope({ pet, W, H, look, tap, say, bar, finish, stage, sound }) {
-    const size = Math.min(224, W * .6), rope = i => { const e = node('<svg width="100%" height="100%"><path fill="none" stroke="#ffcb3d" stroke-width="6"/></svg>', `rope ${i ? 'front' : ''}`); return e.querySelector('path'); };
-    const back = rope(0), me = node(sprite('jacks', 'upperA', look, size), 'me still'), front = rope(1), friend = pet(40) ? node(pet(48), 'me') : null; let ph = -Math.PI * 1.7, air = 9, n = 0, hits = 0, passed = false; const all = 16;
+    const size = Math.min(250, W * .66), hd = hd16(), px = size / (hd ? 88 : 32), layer = () => { const c = document.createElement('canvas'); c.width = Math.ceil(W / px); c.height = Math.ceil(H / px); node('', 'rope').append(c); return c.getContext('2d'); };
+    const back = layer(), me = node(sprite('skipping', 'upperA', look, size), 'me still'), front = layer(), show = flick(me), friend = pet(40) ? node(pet(48), 'me') : null; let ph = -Math.PI * 1.7, air = 9, n = 0, hits = 0, passed = false; const all = 16, floor = H - 18;
+    const hands = i => hd ? hd.hands('skipping', i, look.fem) : (y => [[7.5 / 32, y / 32], [24.5 / 32, y / 32]])(i === 1 || i === 4 ? 18 : 20);
     if (friend) put(friend, 8, H - 60);
     tap(() => { if (air > .5) { air = 0; } }); say('Jump as the rope reaches your feet');
+    // The rope is drawn pixel by pixel, the same size as the character's. In 16-bit it is a twisted red and cream cord with an outline.
+    const draw = (c, [x1, y1], [x2, y2], y, wide) => {
+      const pts = [], seen = new Set(), mid = (x1 + x2) / 2; for (let i = 0; i <= 160; i++) { const t = i / 160, a = (1 - t) ** 3, b = 3 * t * (1 - t) ** 2, d = 3 * t * t * (1 - t), e = t ** 3, X = Math.round(a * x1 + b * (mid - wide) + d * (mid + wide) + e * x2), Y = Math.round(a * y1 + (b + d) * (y1 + (y - y1) * 1.33) + e * y2); if (!seen.has(X + ',' + Y)) { seen.add(X + ',' + Y); pts.push([X, Y]); } }
+      const dot = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
+      if (!hd) return pts.forEach(([X, Y]) => dot(X, Y, 1, 1, '#ffcb3d'));
+      for (const [X, Y] of pts) dot(X - 1, Y - 1, 4, 4, '#1c0c28');
+      pts.forEach(([X, Y], i) => { const red = i % 6 < 3; dot(X, Y, 2, 2, red ? '#a81838' : '#c8a878'); dot(X, Y, i % 3 ? 2 : 1, 1, red ? '#f04858' : '#fff0c8'); });
+      for (const [X, Y] of [[x1, y1], [x2, y2]].map(p => p.map(Math.round))) { dot(X - 2, Y - 3, 5, 8, '#1c0c28'); dot(X - 1, Y - 2, 3, 6, '#2848b0'); dot(X - 1, Y - 2, 1, 6, '#68a0f8'); }
+    };
     return dt => {
       const lap = Math.max(.8, 1.35 - stage.round * .06 - n * .015); ph += dt / lap * Math.PI * 2; air += dt;
-      const up = air < .5 ? Math.sin(air / .5 * Math.PI) * 58 : 0; put(me, W / 2 - size / 2, H - size - 18 - up);
-      const hand = H - size * .42 - 18, y = hand + Math.cos(ph) * (size * .42 + 12), wide = size * .46, near = Math.sin(ph) < 0; // near = coming down in front
-      const d = `M${W / 2 - size * .24} ${hand}C${W / 2 - wide} ${hand + (y - hand) * 1.3} ${W / 2 + wide} ${hand + (y - hand) * 1.3} ${W / 2 + size * .24} ${hand}`; front.setAttribute('d', near ? d : ''); back.setAttribute('d', near ? '' : d);
+      const up = air < .5 ? Math.sin(air / .5 * Math.PI) * 58 : 0, high = Math.cos(ph) < 0, i = air < .05 || (air > .5 && air < .62) ? 2 : up ? (high ? 4 : 3) : high ? 1 : 0; show(i); put(me, W / 2 - size / 2, floor - size - up);
+      const [a, b] = hands(i).map(([x, y]) => [(W / 2 - size / 2 + x * size) / px, (floor - size - up + y * size) / px]), hand = floor - size * .42, y = hand + Math.cos(ph) * (size * .42 + (Math.cos(ph) > 0 ? 4 : 26)), near = Math.sin(ph) < 0; // near = coming down in front
+      for (const c of [back, front]) c.clearRect(0, 0, c.canvas.width, c.canvas.height);
+      const w = Math.max(6, (size * .3 - up * .5) / px), X = Math.round(W / 2 / px); for (const [q, h] of [[1, 3], [.8, 5]]) { back.fillStyle = 'rgb(10 4 24 / .4)'; back.fillRect(Math.round(X - w * q), Math.round(floor / px - 1 - h / 2), Math.round(w * 2 * q), h > 3 && !hd ? 2 : h > 3 ? h : hd ? h : 1); }
+      draw(near ? front : back, a, b, y / px, size * .62 / px);
+      const slap = Math.abs(ph); if (slap < .5) { front.fillStyle = hd ? '#d8c8b0' : '#a9adc6'; for (const s of [-1, 1]) for (let k = 0; k < 3; k++) front.fillRect(Math.round(X + s * (w * .7 + slap * 14 + k * 4)), Math.round(floor / px - 1 - slap * (4 + k * 5)), k ? 1 : hd ? 2 : 1, k ? 1 : hd ? 2 : 1); }
       if (ph > .35 && !passed) { passed = true; n++; const ok = up > 8 || air < .62; if (ok) { hits++; sound([660 + hits * 30], .06); } say(ok ? pick(['Nice!', 'Great jump!', 'Yes!', 'Smooth!']) + ` ${hits}` : 'Nearly! Next one'); }
       if (ph > Math.PI) { ph -= Math.PI * 2; passed = false; }
       bar(1 - n / all); if (n >= all && ph < 0) finish(hits / (all * .9), `${hits} jumps!`);
     };
   },
-  smash({ pet, W, H, look, tap, say, bar, finish, stage, sound }) {
-    const size = Math.min(150, W * .42), all = 10, each = 4 + Math.min(3, Math.floor(stage.round / 2)), ph = Math.min(26, (H - 40) / all), me = node(sprite('punch', 'upperA', look, size), 'me still punch'), cols = ['#e0344c', '#4f8be8', '#ffcb3d', '#5cc25a'];
-    const pile = [...Array(all)].map((_, i) => { const e = node('', 'plate'); e.style.cssText = `width:${W * .4}px;height:${ph - 3}px;background:${cols[i % 4]}`; return e; }), time = 15; let left = all, hit = 0, t = 0, shake = 0, blow = 0;
-    if (pet(40)) put(node(pet(40), 'me'), 4, H - 50);
-    tap(() => {
-      hit++; blow = .1; shake = .12; buzz(12);
-      if (hit % each === 0) { const e = pile[--left]; e.classList.add('gone'); setTimeout(() => e.remove(), 400); sound([392 + (all - left) * 50], .07); say(left ? `Smash! ${left} to go` : 'SMASH!'); if (!left) finish(1 - Math.max(0, t - 9) / 15, 'The whole stack!'); }
-    }); say('Tap tap tap!');
+  box({ pet, st, W, H, look, say, bar, finish, stage, audio, on }) {
+    const ring = Math.round(Math.min(H * .58, H - 190)), size = Math.min(250, W * .66, ring * .86), hd = hd16(), unit = size / (hd ? 96 : 32), time = 30;
+    const MOVES = { left: ['Left', 2], up: ['Uppercut', 8], right: ['Right', 4], duck: ['Duck', 10], hook: ['Hook', 6] }, ids = Object.keys(MOVES);
+    // The bag hangs where a straight left lands. It swings like a pendulum and dents where it is hit.
+    const reach = hd ? Math.max(...hd.hands('box', 3, look.fem).map(h => h[0])) : 28.5 / 32, bagW = hd ? unit * 40 : unit * 16, bagX = 2 + reach * size - (hd ? 1 : 2) * unit, bagTop = Math.max(8, ring - size * (hd ? 1.08 : 1.04) - 22);
+    const swing = node(`<div class="chain" style="height:${bagTop + 4}px"></div><div class="bags">${BAG.map((b, i) => prop(`bag:${i}`, b, Math.round(bagW))).join('')}</div>`, 'swing'), bags = [...swing.querySelector('.bags').children], shade = node('', 'mat'); st.insertBefore(shade, swing); shade.style.cssText = `top:${ring - 12}px;height:${H - ring + 12}px`;
+    swing.style.width = `${bagW}px`; swing.style.left = `${bagX}px`;
+    const me = node(sprite('box', 'upperA', look, size), 'me still'), show = flick(me), pow = node(prop('pow', POW, Math.round(unit * (hd ? 25 : 9))), 'pow'); put(me, 2, ring - size); if (pet(40)) put(node(pet(40), 'me'), W - 46, ring - 46);
+    const pads = node('', 'pads'); pads.style.cssText = `top:${ring + 8}px;height:${H - ring - 16}px`; let t = 0, next = .7, hits = 0, out = 0, run = 0, act = null, at = 0, ang = 0, vel = 0, hop = 0, dent = 0, last = '', jolt = 0; const live = {};
+    const pad = id => { const b = document.createElement('button'); b.className = `zone z-${id}`; b.dataset.move = id; b.innerHTML = `${id === 'duck' ? ARROW : prop('glove', GLOVE, 40)}<b>${MOVES[id][0]}</b><i></i>`; pads.append(b); on(b, 'pointerdown', e => { e.preventDefault(); go(id); }); on(b, 'click', e => { if (!e.detail) go(id); }); return b; };
+    const zone = Object.fromEntries(ids.map(id => [id, pad(id)])), off = id => { delete live[id]; zone[id].classList.remove('on'); zone[id].removeAttribute('aria-current'); };
+    const go = id => {
+      if (!live[id] || t >= time) return; const quick = live[id].left > live[id].all * .45; off(id); hits++; run++; act = id; at = 0; buzz(id === 'duck' ? 10 : 25);
+      zone[id].classList.add('hit'); setTimeout(() => zone[id].classList.remove('hit'), 180);
+      if (id === 'duck') { thump(audio, 'duck'); vel += 2.6; } else { const big = id !== 'left'; thump(audio, id === 'left' || id === 'right' ? 'hit' : 'big'); vel -= { left: 1.7, right: 2.6, hook: 3.6, up: 1.4 }[id]; dent = .24; if (id === 'up') hop = 1; if (big) jolt = .16;
+        const h = hd ? hd.hands('box', MOVES[id][1] + 1, look.fem).sort((a, b) => b[0] - a[0])[0] : { left: [.88, .36], right: [.88, .36], hook: [.88, .39], up: [.76, .2] }[id], s = unit * (hd ? 25 : 9); put(pow, 2 + h[0] * size - s * .45, ring - size + h[1] * size - s / 2); pow.classList.remove('on'); void pow.offsetWidth; pow.classList.add('on'); }
+      say(run > 0 && run % 5 === 0 ? `${run} in a row!` : id === 'duck' ? pick(['Missed you!', 'Nice duck!', 'Too slow, bag!']) : quick ? pick(['POW!', 'BAM!', 'WHAM!']) : pick(['Good hit!', 'Nice!', 'Solid!']));
+    };
+    on(document, 'keydown', e => { const id = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'duck', h: 'hook' }[e.key]; if (id && !e.repeat) { e.preventDefault(); go(id); } }); say('Gloves up!');
     return dt => {
-      t += dt; shake -= dt; blow -= dt; me.classList.toggle('hit', blow > 0); put(me, W * .5 - size + (blow > 0 ? 12 : 0), H - size);
-      pile.slice(0, left).forEach((e, i) => put(e, W * .54 + (shake > 0 && i === left - 1 ? rand(-4, 4) : 0), H - (i + 1) * ph));
-      bar(1 - t / time); if (t >= time) finish((all - left) / all, `${all - left} plates smashed!`);
+      t += dt; next -= dt; at += dt; dent -= dt; jolt -= dt;
+      const open = Object.keys(live), most = t > 9 ? 2 : 1;
+      if (next <= 0 && t < time - 1.6 && open.length < most) { const id = pick(ids.filter(k => !live[k] && k !== last && !(open.length && (k === 'duck' || live.duck)))); if (id) { last = id; const all = Math.max(1.05, 1.9 - t * .02 - stage.round * .05); live[id] = { left: all, all }; out++; zone[id].classList.add('on'); zone[id].setAttribute('aria-current', 'true'); say(`${MOVES[id][0]}!`); if (id === 'duck') vel -= 3; next = Math.max(.32, .7 - t * .012); } }
+      for (const id of Object.keys(live)) { const z = live[id]; z.left -= dt; zone[id].style.setProperty('--left', Math.max(0, z.left / z.all)); if (z.left <= 0) { off(id); run = 0; say(id === 'duck' ? 'Bonk! No harm done' : 'Here comes another'); next = Math.min(next, .35); } }
+      vel += (-34 * ang - 2.6 * vel) * dt; ang = Math.max(-.6, Math.min(.5, ang + vel * dt)); hop = Math.max(0, hop - dt * 5);
+      swing.style.transform = `translateY(${Math.round(-Math.sin(hop * Math.PI) * 16)}px) rotate(${(Math.round(ang * 57.3 * 2) / 2).toFixed(1)}deg)`; const face = dent > 0 ? act === 'up' ? 2 : 1 : 0; bags.forEach((b, i) => { b.style.opacity = i === face ? 1 : 0; });
+      st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : '';
+      const f = act && MOVES[act][1]; if (act === 'duck') { show(at < .05 || (at > .42 && at < .5) ? f : at < .5 ? f + 1 : 0); if (at > .5) act = null; } else if (act) { show(at < .03 ? f : at < .19 ? f + 1 : f); if (at > .25) act = null; } else show(Math.floor(t / .32) % 2);
+      bar(1 - t / time); if (t >= time) { ids.forEach(off); st.style.translate = ''; finish(hits / Math.max(1, out * .88), `${hits} clean moves!`); }
     };
   },
   boss({ st, W, H, on, look, partner, pet, say, bar, finish, over, stage, sound, moves, boost, tune }) {
@@ -162,22 +194,6 @@ const PLAY = {
       }
       for (const f of [...flying]) { f.t += dt / .28; if (f.t >= 1) { f.e.remove(); flying.splice(flying.indexOf(f), 1); } else put(f.e, f.x + (f.g.x + size / 2 - 22 - f.x) * f.t, f.y + (line - size * .6 - f.y) * f.t - Math.sin(f.t * Math.PI) * 40); }
       bar(1 - t / time); if (t >= time) finish(n / goal, `${n} happy customers!`);
-    };
-  },
-  rush({ pet, st, W, H, look, partner, say, bar, finish, stage, sound, on }) {
-    const size = Math.min(104, W * .3), cook = Math.min(92, W * .26), cols = 3, rows = H > 430 ? 3 : 2, rowH = Math.min(size + 34, (H - cook - 16) / rows), spots = [], time = 22, poses = ['jacks', 'cheer', 'hooray']; let t = 0, next = .3, n = 0, out = 0;
-    for (let i = 0; i < cols * rows; i++) { const b = document.createElement('button'); b.className = 'spot'; b.setAttribute('aria-label', 'Empty table'); b.style.cssText = `left:${W / cols * (i % cols)}px;top:${rowH * Math.floor(i / cols)}px;width:${W / cols}px;height:${rowH}px`; b.innerHTML = '<div class="guest"></div><i></i>'; st.append(b); const s = { b, g: b.firstChild, left: 0, busy: false }; spots.push(s);
-      const serve = e => { e.preventDefault(); if (!s.busy || s.fed) return; s.fed = true; n++; s.left = .45; b.classList.add('fed'); b.querySelector('.want')?.remove(); sound([784 + (n % 5) * 80], .06); buzz(15); say(`${pick(['Yum!', 'Order up!', 'Thank you!', 'Delicious!'])} ${n} served`); }; on(b, 'pointerdown', serve); on(b, 'click', serve); }
-    const team = node(sprite('chef', 'chef', look, cook) + sprite('chef', 'chef', partner[0], cook, true) + pet(36), 'team'); put(team, 0, H - cook); say(`You and ${partner[1]} are open!`);
-    return dt => {
-      t += dt; next -= dt;
-      for (const s of spots) if (s.busy && (s.left -= dt) <= 0) { s.busy = false; s.b.classList.remove('up', 'fed'); s.b.setAttribute('aria-label', 'Empty table'); next = Math.min(next, .5); }
-      const free = spots.filter(s => !s.busy && s.left < -.25); spots.forEach(s => { if (!s.busy) s.left -= dt; });
-      if (next <= 0 && t < time - 2 && (free.length || !out)) {
-        const s = pick(free.length ? free : spots), fem = Math.random() < .5, l = { skin: Math.floor(rand(0, SKINS.length)), hair: Math.floor(rand(0, HAIRS.length)), style: pick(fem ? ['long', 'tail', 'curly'] : ['short', 'buzz', 'curly', 'bald']), fem, beard: !fem && Math.random() < .3, glasses: Math.random() < .25 };
-        s.g.innerHTML = sprite(pick(poses), pick(['upperA', 'lowerA', 'upperB', 'lowerB']), l, size, true) + `<div class="want">${food()}</div>`; s.busy = true; s.fed = false; s.left = Math.max(1.5, 2.5 - stage.round * .1); out++; s.b.classList.add('up'); s.b.setAttribute('aria-label', 'Customer waiting'); next = Math.max(.5, .95 - t * .015 - stage.round * .04);
-      }
-      bar(1 - t / time); if (t >= time) finish(n / Math.max(1, out * .9), `${n} happy customers!`);
     };
   },
 };

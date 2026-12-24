@@ -7,8 +7,10 @@ const ROOM = { city: 'city', beach: 'beach', dojo: 'temple', castle: 'castle', m
 export async function loadHd() {
   if (!art) { const r = await fetch('hd/art.json'); if (!r.ok) throw new Error('no art'); art = await r.json(); }
   if (globalThis.document) for (const f of [...BACK, 'gym', 'city', 'kitchen', ...BACK.map((_, i) => `map${i}`)]) fetch(`hd/${f}.png`).catch(() => {}); // so they are there offline too
-  return { sprite: hdSprite, foe, hasFoe, prop, back: BACK };
+  return { sprite: hdSprite, foe, hasFoe, prop, back: BACK, hands };
 }
+// Where both hands are in one picture of a pose, as parts of its width.
+const hands = (id, i, fem) => { const p = (fem ? art.fem : art.man)[id]; return p.f[i].W.map(([x, y]) => [x / p.w, y / p.w]); };
 
 /* ---------- colours: an outline, a line, then shade, base, light and shine ---------- */
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');

@@ -364,10 +364,25 @@ Object.assign(POSES, {
   jacks: [front({ ...both([9, 17], [9, 21]) }), front({ dy: -1, ...both([8, 9], [6, 4]), K: [10, 24], F: [8, 28], K2: [22, 24], F2: [24, 28] })],
   hooray: [front({ bare: true, ...both([9, 11], [8, 6]), K: [11, 24], F: [9, 27], K2: [21, 24], F2: [23, 27] }), front({ bare: true, ...both([10, 9], [11, 4]), K: [11, 23], F: [13, 27], K2: [21, 23], F2: [19, 27] })],
 });
-POSES.punch = POSES.boxing.map(f => ({ ...f, bare: true, behind: [], kit: (f.kit || []).filter(k => k[0] === 'disc') })); // no bag, for the bonus games
+// For the bonus games. Boxing: guard twice, then wind up and hit for left, right, hook and uppercut, then two for ducking.
+const boxer = (o = {}) => { const f = { S: [12, 12], H: [11, 19], K: [14, 24], F: [15, 29], K2: [9, 24], F2: [7, 29], D: [14, 7], E: [13, 17], W: [16, 12], E2: [16, 16], W2: [19, 10], bare: true, ...o }; return { ...f, behind: [ball(...f.W2, 2, 'glove2')], kit: [ball(...f.W2, 2, 'glove2'), ball(...f.W, 2, 'glove')] }; };
+POSES.box = [boxer(), boxer({ S: [12, 13], D: [14, 8], E: [13, 18], W: [16, 13], E2: [16, 17], W2: [19, 11] }),
+  boxer({ S: [11, 12], D: [13, 7], W2: [16, 11] }), boxer({ S: [14, 12], D: [16, 7], E2: [20, 12], W2: [27, 11], K: [15, 24], F: [16, 29] }),
+  boxer({ S: [11, 12], D: [13, 7], E: [8, 15], W: [11, 13] }), boxer({ S: [15, 12], D: [17, 7], H: [12, 19], E: [21, 12], W: [27, 11], E2: [18, 16], W2: [20, 12], K: [16, 24], F: [17, 29] }),
+  boxer({ S: [11, 12], D: [13, 7], E: [6, 12], W: [8, 9] }), boxer({ S: [15, 12], D: [16, 7], H: [12, 19], E: [21, 9], W: [27, 12], E2: [18, 16], W2: [20, 13], K: [16, 24], F: [17, 29] }),
+  boxer({ S: [13, 15], D: [16, 10], H: [11, 21], K: [15, 25], E: [12, 20], W: [16, 22], W2: [20, 13] }), boxer({ S: [14, 11], D: [15, 6], H: [12, 18], E: [20, 14], W: [23, 6], W2: [18, 11] }),
+  boxer({ S: [13, 15], D: [15, 10], H: [11, 21], K: [16, 25], E: [13, 20], W: [17, 15], E2: [17, 19], W2: [20, 14] }), boxer({ S: [13, 20], D: [15, 15], H: [10, 24], K: [17, 26], F: [17, 29], K2: [8, 27], F2: [5, 29], E: [13, 24], W: [17, 20], E2: [17, 24], W2: [20, 19] })];
+// Running with both hands up to catch.
+const reach = { E: [18, 8], W: [20, 4], E2: [21, 9], W2: [24, 5], bare: true };
+POSES.catch = [{ ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [18, 22], F: [19, 28], K2: [11, 23], F2: [6, 24] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [14, 24], F: [13, 29], K2: [16, 23], F2: [11, 25] },
+  { ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [11, 23], F: [6, 24], K2: [18, 22], F2: [19, 28] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [16, 23], F: [11, 25], K2: [14, 24], F2: [13, 29] }];
+// Skipping: two for turning the rope, landing, and two in the air. The game draws the rope.
+const turnRope = y => both([9, 17], [7, y]);
+POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ...turnRope(18) }), front({ bare: true, ...turnRope(20), S: [12, 15], S2: [19, 15], D: [16, 10], H: [14, 22], H2: [18, 22], K: [11, 26], K2: [21, 26] }),
+  front({ bare: true, ...turnRope(20), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] }), front({ bare: true, ...turnRope(18), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip']);
+const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
   { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },

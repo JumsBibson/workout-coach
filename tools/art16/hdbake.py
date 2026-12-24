@@ -20,6 +20,7 @@ def bake(key,fs,front=False,spec=HERO,flip=False,pp=False,ys=1.14):
         P=np.pad(r['i'],pad)[Y+pad:Y+pad+s,X+pad:X+pad+s];hx_,hy_=int(round(r['h'][0]))-X,int(round(r['h'][1]))-Y
         ov=np.pad(r['over'],pad)[Y+pad:Y+pad+s,X+pad:X+pad+s]&(P>0);yy,xx=np.mgrid[0:s,0:s];ov&=(abs(xx-hx_)<24)&(abs(yy-hy_)<24)
         f=dict(d=idat(P),h=[hx_,hy_],m=r['face'],r=int(r['front']),S=[round(r['S'][0]-X),round(r['S'][1]-Y)],H=[round(r['H'][0]-X),round(r['H'][1]-Y)])
+        if key.split('-')[1] in ('box','skipping'): f['W']=[[round(q[0]-X),round(q[1]-Y)] for q in r['W']]
         if r['hb']: f['b']=r['hb']
         if ov.any(): f['o']=idat(np.where(ov,P,0))
         out.append(f)
@@ -32,7 +33,10 @@ WOM=dict(HERO,m=1.08,fem=True)
 J=[('foe-thug',dict(fs=idle(THG,4,.9),spec=THUG,flip=True)),('foe-thughurt',dict(fs=[HUR],spec=THUG,flip=True)),('foe-suit',dict(fs=idle(SUT,4,.45),spec=SUIT,flip=True)),('foe-suithurt',dict(fs=[HUR],spec=SUIT,flip=True))]
 for g,sp in(('man',HERO),('fem',WOM)):
     J+=[(f'{g}-guard',dict(fs=idle(G1,6),spec=sp)),(f'{g}-jab',dict(fs=jab(),spec=sp)),(f'{g}-upper',dict(fs=upper(),spec=sp)),(f'{g}-stroll',dict(fs=walk(),spec=sp))]
+    from moves import BOX,CATCH,SKIPPING,SKIP
+    J+=[(f'{g}-box',dict(fs=BOX,spec=sp)),(f'{g}-catch',dict(fs=CATCH,spec=sp)),(f'{g}-skipping',dict(fs=SKIPPING,front=True,spec=sp)),(f'{g}-skip',dict(fs=SKIP,front=True,spec=sp))]
     for k,v in POSES.items():
+        if k=='skip': continue
         F=v['f']
         if any(f.get('none') for f in F): continue
         J.append((f'{g}-{k}',dict(fs=[F[0],lp(F[0],F[1],.5),F[1]] if len(F)==2 and k!='handstand' else F,front=v['front'],spec=sp,pp=len(F)==2 and k!='handstand',ys=1.05 if k in('bench','cs-row','leg-press','crunch') else 1.14)))

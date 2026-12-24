@@ -34,11 +34,16 @@ test('nothing is left in 8-bit when 16-bit is on', async () => {
   const { loadHd } = await import('../hd.js'); setHd(await loadHd()); const hdp = s => assert.match(s, /class="pix hdp|class="sprite hd/);
   Object.keys(PETS).forEach(id => hdp(pet(id))); Object.keys(DECOR).forEach(id => hdp(decor(id, 40))); [...BOSSES, ...TEAM].forEach(b => hdp(foeArt(b, 96)));
   for (const w of [0, 1, 4, 8, 16]) for (let e = 0; e < EGGS; e++) hdp(buddy(w, e));
-  for (const n of ['chest:0', 'chest:1', 'coin', 'shake:0', 'shake:1', ...FOODS.map((_, i) => `food:${i}`)]) hdp(prop(n, ['k'], 30)); hdp(chest(true));
+  for (const n of ['chest:0', 'chest:1', 'coin', 'shake:0', 'shake:1', 'bag:0', 'bag:1', 'bag:2', 'pow', 'glove', ...FOODS.map((_, i) => `food:${i}`)]) hdp(prop(n, ['k'], 30)); hdp(chest(true));
   AREAS.forEach((_, i) => { assert.match(land(i), /hd\/map/); assert(readFileSync(new URL(`../hd/map${i}.png`, import.meta.url)).length > 500); });
   setHd(null); assert.match(land(0), /<svg/); assert.doesNotMatch(pet('cat'), /hdp/);
 });
 test('trying a hat on shows that hat, even on a day with a seasonal one', async () => {
   const { season } = await import('../sprites.js'); season.hat = 'santa'; const a = sprite('cheer', 'upperA', { ...LOOK, top: 'cowboy', trying: true }), b = sprite('cheer', 'upperA', { ...LOOK, top: 'cowboy' });
   season.hat = ''; assert.notEqual(a, b); assert.equal(a, sprite('cheer', 'upperA', { ...LOOK, top: 'cowboy' }));
+});
+
+test('the game poses have the same pictures in the same order in both styles', async () => {
+  const { loadHd } = await import('../hd.js'), h = await loadHd(), count = s => new Set(s.match(/class="(?:fr n\d+ f\d+|hf h\d+[^"]*" style="--i:\d+)"/g)).size;
+  for (const [id, n] of [['box', 12], ['skipping', 5]]) for (const l of [LOOK, PARTNER]) { assert.equal(count(sprite(id, 'upperA', l)), n); assert.equal(count(h.sprite(id, 'upperA', l)), n); for (let i = 0; i < n; i++) for (const p of h.hands(id, i, l.fem)) assert(p.every(v => v > 0 && v < 1)); }
 });

@@ -78,27 +78,26 @@ const CHEST = [M('........ ........ ..nnnnnn .nNNNNNN nNnnnnnn nNnnnnnn yyyyyyyy
 export const chest = (open, size = 176) => prop(`chest:${open ? 1 : 0}`, CHEST[open ? 1 : 0], size, open ? '' : 'shut');
 export const SHAKE = [M('..kk .rrr rrrr .www .wii .wii .iii .iii .iii ..ii'.replace(/\S+/g, r => r.padEnd(4, '.'))), M('..kk .YYY YYYY .www .wyy .wyy .yyy .yyy .yyy ..yy'.replace(/\S+/g, r => r.padEnd(4, '.')))];
 
+// Punch bag: at rest, dented by a straight, and dented low by an uppercut
+const bag = dent => ['.......kk.......', '......k..k......', '.....k....k.....', '....k......k....', '.kkkkkkkkkkkkkk.', ...Array.from({ length: 28 }, (_, y) => { const n = dent === 1 ? [0, 0, 0, 1, 2, 4, 5, 4, 2, 1][y] || 0 : dent === 2 ? [1, 2, 4, 5, 4, 2, 1][y - 17] || 0 : 0; const star = { 12: 'y', 13: 'yyy', 14: 'yyyyyyy', 15: 'yyyyy', 16: 'yy.yy' }[y]; let row = 'b'.repeat(11 - n) + 'BBB'; if (star) { const at = Math.floor(row.length / 2 - star.length / 2); row = row.slice(0, at) + star.replace('.', 'b') + row.slice(at + star.length); } return '.'.repeat(1 + n) + row + '.'; }), '.kkkkkkkkkkkkkk.', '..BBBBBBBBBBBB..'];
+export const BAG = [bag(0), bag(1), bag(2)];
+export const POW = ['.....o......', '.o..oo..oo..', '..ooyyoooo..', '..oyyyyyo...', 'ooyywwyyyoo.', '.oyywwwyyooo', '..oyywwyyo..', '.ooyyyyyyoo.', '.o.ooyyoo.o.', '....oo.oo...', '....o...o...'];
+export const GLOVE = ['....rrrrrr..', '...rrrrwwrr.', 'ww.rrrrrrwrr', 'wwrrrrrrrrrr', 'wwrRRRRrrrrr', 'wwrRrrrRrrrr', 'wwrrRRRrrrr.', '...rrrrrrr..'];
 export const FOODS = ['.oooo oowoo ooooo ggggg rrrrr NNNNN ooooo .oooo', '..... wwwww wwwww wwwyy wwyyy wwwyy wwwww .wwww', '...gg .gglg gglgg grggg wwwww Wwwww .wwww ..www', '..... ..W.W ...W. wwwww wNNNN wwwww wwwww .wwww', '.OOOO OyyyO yyryy yyyyy .yyry .yyyy ..yyy ....y'].map(M);
 
 // Every week ends the same way: a quick warm-up game, then a boss. The warm-ups come round in this order.
 export const GAMES = [
   ['catch', 'Catch the shakes', 'Slide your character to catch the falling shakes. Gold ones count for three.'],
   ['rope', 'Skipping rope', 'Tap to jump as the rope reaches your feet.'],
-  ['smash', 'Plate smash', 'Tap as fast as you can to break the stack.'],
+  ['box', 'Boxing', 'Your coach calls the moves. Tap each spot when it lights up: left, right, hook, uppercut and duck.'],
 ];
 // People who cook with someone sometimes get this as the warm-up instead.
-export const RUSH = ['rush', 'Dinner rush', 'You and your partner run the kitchen. Tap each customer as they pop up to serve their order.'];
 export const DASH = ['dash', 'Dinner dash', 'You and your partner are in the kitchen. Customers walk in and yell what they want. Tap that dish to serve it.'];
 // Picked from the date, so it doesn't change if the app is closed, and both partners get it the same week.
 // Never two weeks running.
 const coin = week => { let h = 2166136261; for (const c of week) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 2 ** 32 < .55; };
-export const isRush = week => coin(week) && !coin(new Date(Date.parse(week) - 6048e5).toISOString().slice(0, 10));
-// Dinner rush and Dinner dash take turns, so both partners always get the same one.
-export function kitchen(week) {
-  if (!isRush(week)) return null; let n = 0;
-  for (let t = Date.UTC(2026, 11, 21), end = Date.parse(week); t < end; t += 6048e5) if (isRush(new Date(t).toISOString().slice(0, 10))) n++;
-  return n % 2 ? RUSH : DASH;
-}
+export const isDash = week => coin(week) && !coin(new Date(Date.parse(week) - 6048e5).toISOString().slice(0, 10));
+export const kitchen = week => isDash(week) ? DASH : null;
 // n = weeks already won. Each week has the next boss in the list, and it all gets a little quicker over time.
 export function stageFor(n, meal) {
   const [id, name, how] = meal || GAMES[n % GAMES.length], b = BOSSES[n % BOSSES.length];
