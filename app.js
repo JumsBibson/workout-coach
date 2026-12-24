@@ -30,6 +30,14 @@ function save() {
   catch { toast('Could not save. Export a backup now.'); }
   Cloud.changed();
 }
+// When a log is about to be replaced, the old one is set aside on this phone so it can be brought back.
+const OLD = 'workout-coach:earlier';
+const earlier = () => { try { const l = JSON.parse(localStorage.getItem(OLD)); return Array.isArray(l) ? l : []; } catch { return []; } };
+function setAside(old, next) {
+  if (!C.loses(old, next)) return;
+  let list = [{ at: Date.now(), state: old }, ...earlier()].slice(0, 5);
+  while (list.length) { try { localStorage.setItem(OLD, JSON.stringify(list)); return; } catch { list = list.slice(0, -1); } }
+}
 let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
 function ask(title, text, ok) {
@@ -476,8 +484,9 @@ const choice = (title, text, buttons) => { // like ask(), with more than one way
   return new Promise(res => d.addEventListener('close', () => res(d.returnValue || null), { once: true }));
 };
 const sessions = n => `${n} session${n === 1 ? '' : 's'}`;
-const chooseCopy = theirs => choice('Which log do you want?', `Your account has ${sessions(theirs.sessions.length)}. This phone has ${sessions(state.sessions.length)}. The one you don't pick is replaced.`, [['online', 'Use the one in my account'], ['phone', 'Use the one on this phone']]);
+const chooseCopy = theirs => choice('Which log do you want?', `Your account has ${sessions(theirs.sessions.length)}. This phone has ${sessions(state.sessions.length)}. The one you don't pick is replaced, but this phone keeps a copy you can bring back under More.`, [['online', 'Use the one in my account'], ['phone', 'Use the one on this phone']]).then(p => { if (p === 'phone') setAside(theirs, state); return p; });
 function takeState(next) { // from the account, or another phone
+  setAside(state, next);
   state = next; useProgram(state.program); for (const n of state.own) addOwn(n);
   if (!isNew()) { ui.setup = null; ui.oldLook = null; sessionStorage.removeItem(DRAFT); }
   if (state.active && state.active.cur >= state.active.entries.length) state.active.cur = 0;
@@ -493,7 +502,7 @@ Cloud.connect({
 function viewMore() {
   return `<div class="stack"><h1>More</h1>${Cloud.ready() ? accountCard() : ''}
     <div class="card"><h2>Backup</h2><p class="dim">${Cloud.account() ? 'Your log is saved online, but a backup file is still a good idea.' : 'Your log is stored only on this phone, inside Chrome.'} ${state.lastBackup ? `Last backup: ${C.longDate(state.lastBackup)}.` : 'No backup saved yet.'}</p>
-      <button class="btn main" data-act="backup">Save backup</button><button class="btn" data-act="import">Import backup or data file</button></div>
+      <button class="btn main" data-act="backup">Save backup</button><button class="btn" data-act="import">Import backup or data file</button>${earlier().length ? '<button class="btn" data-act="earlier">Bring back an earlier log</button>' : ''}</div>
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
     <div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>
@@ -604,7 +613,7 @@ $('#file').addEventListener('change', async ev => {
       for (const [k, v] of Object.entries(state.act)) next.act[k] = { ...v, ...next.act[k] };
       if (!JSON.parse(raw).look) next.look = state.look;
     }
-    state = next; useProgram(state.program); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = null; save(); render(true); toast('Data imported');
+    setAside(state, next); state = next; useProgram(state.program); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = null; save(); render(true); toast('Data imported');
   } catch (e) { toast(e instanceof SyntaxError ? 'That file is not valid JSON.' : e.message); }
 });
 
@@ -699,7 +708,7 @@ const ACT = {
     d.addEventListener('close', () => {
       if (d.returnValue === 'backup') return ACT.backup();
       if (d.returnValue !== 'reset') return;
-      Cloud.forget(); localStorage.removeItem(KEY); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT);
+      Cloud.forget(); localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT);
       location.reload();
     }, { once: true });
   },
@@ -725,6 +734,12 @@ const ACT = {
     ui.acct = m ? { m, email: $('#am')?.value.trim() || was?.email || Cloud.account()?.email || '', say: '', from: m === 'privacy' ? was?.m : null } : null;
     render(true);
   },
+  earlier: async () => {
+    const list = earlier(), when = t => `${C.longDate(C.iso(new Date(t))).slice(0, -5)}, ${new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+    const pick = await choice('Bring back an earlier log?', `These were replaced on this phone. The log you have now is kept in this list too, so you can switch back.${Cloud.account() ? ' Your account will follow.' : ''}`, list.map((x, i) => [String(i), `${when(x.at)}: ${sessions(x.state.sessions.length)}`]));
+    if (pick === null) return;
+    try { takeState(C.validate(list[+pick].state)); save(); toast('Earlier log is back'); } catch (e) { toast(e.message); }
+  },
   syncnow: async () => { await Cloud.sync(); const a = Cloud.account(); if (a) toast(a.problem || 'Saved online'); },
   signout: async () => {
     if (!Cloud.account().out) await Cloud.sync();
@@ -732,7 +747,7 @@ const ACT = {
     const left = a.waiting || a.out, pick = await choice('Sign out?', left ? 'Some changes are only on this phone and have not been saved online. Keep them here unless you have a backup.' : 'Your log is saved in your account.', [['keep', 'Keep my log on this phone'], ['wipe', 'Remove it from this phone']]);
     if (!pick || (pick === 'wipe' && left && !await ask('Lose those changes?', 'The changes not saved online will be deleted.', 'Remove'))) return;
     Cloud.forget(); if (pick === 'keep') { render(); return toast('Signed out'); }
-    localStorage.removeItem(KEY); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT); location.reload();
+    localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT); location.reload();
   },
   testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },

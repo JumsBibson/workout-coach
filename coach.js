@@ -305,6 +305,13 @@ const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) 
 
 export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
+// Would swapping one log for another lose anything that was logged?
+export function loses(old, next) {
+  const sets = s => s.entries.reduce((n, e) => n + e.sets.length + (e.done ? 1 : 0), 0), all = x => [...x.sessions, ...(x.active ? [x.active] : [])];
+  return all(old).some(s => sets(s) && !all(next).some(t => (t.id === s.id || t.date === s.date) && sets(t) >= sets(s))) || old.body.some(b => !next.body.some(c => c.date === b.date))
+    || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
+}
+
 // Two phones changed the same log while apart. Keep this phone's settings and everything either one logged.
 export function merge(mine, theirs) {
   const out = structuredClone(mine), busy = mine.active;

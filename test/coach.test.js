@@ -135,3 +135,9 @@ test('two phones that changed apart keep everything either one logged', async ()
   assert.deepEqual(m.act, { pilates: { '2027-01-05': true, '2027-01-04': true }, yoga: { '2027-01-06': true } }); assert.equal(a.sessions.length, 2);
   a.active = { ...s('4', '2027-01-07'), done: false, cur: 0 }; assert.equal(M.merge(a, b).sessions.length, 2); // reopened here: don't also bring back the finished one
 });
+test('knows when swapping logs would lose something', async () => {
+  const M = await import('../coach.js'), a = M.emptyState(), b = M.emptyState(), s = (id, date, n) => ({ id, date, workout: 'upperA', done: true, note: '', entries: [{ id: 'bench', sets: Array(n).fill({ w: 60, r: 8 }) }] });
+  assert.equal(M.loses(a, b), false); a.sessions = [s('1', '2027-01-04', 3)]; assert.equal(M.loses(a, b), true);
+  b.sessions = [s('1', '2027-01-04', 4), s('2', '2027-01-05', 1)]; assert.equal(M.loses(a, b), false); assert.equal(M.loses(b, a), true);
+  a.act = { pilates: { '2027-01-05': true } }; assert.equal(M.loses(a, b), true); b.act = a.act; a.body = [{ date: '2027-01-05', kg: 70 }]; assert.equal(M.loses(a, b), true);
+});
