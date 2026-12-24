@@ -6,6 +6,7 @@ import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Cloud from './cloud.js';
+import { OWNER } from './config.js';
 
 const KEY = 'workout-coach:v1';
 const $ = s => document.querySelector(s);
@@ -500,15 +501,28 @@ Cloud.connect({
   changed: what => { if (what === 'deleted') { toast('This account was deleted. Your log is still on this phone.'); if (!ui.acct) render(); return; } const el = $('#cloud'), a = Cloud.account(); if (el && a) { if (a.out) render(); else el.innerHTML = cloudLine(a); } },
 });
 
+// Checking the email takes a moment, so More is drawn again if it turns out to be the owner.
+let seenEmail = null, isOwner = false;
+function owner() {
+  const email = Cloud.account()?.email?.trim().toLowerCase() || '';
+  if (email !== seenEmail) {
+    seenEmail = email; isOwner = false;
+    if (email && OWNER) crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)).then(b => {
+      if (email !== seenEmail || [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') !== OWNER) return;
+      isOwner = true; if (ui.tab === 'more' && !ui.setup && !ui.acct) render();
+    });
+  }
+  return isOwner;
+}
 function viewMore() {
   return `<div class="stack"><h1>More</h1>${Cloud.ready() ? accountCard() : ''}
     <div class="card"><h2>Backup</h2><p class="dim">${Cloud.account() ? 'Your log is saved online, but a backup file is still a good idea.' : 'Your log is stored only on this phone, inside Chrome.'} ${state.lastBackup ? `Last backup: ${C.longDate(state.lastBackup)}.` : 'No backup saved yet.'}</p>
       <button class="btn main" data-act="backup">Save backup</button><button class="btn" data-act="import">Import backup or data file</button>${earlier().length ? '<button class="btn" data-act="earlier">Bring back an earlier log</button>' : ''}</div>
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
-    <div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>
+    ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>` : ''}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
-    <div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testsanta">${ui.santa ? 'Take off the Santa hat' : 'Test Santa hat'}</button></div>
+    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testsanta">${ui.santa ? 'Take off the Santa hat' : 'Test Santa hat'}</button></div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
     <div class="card"><h2>Reset app</h2><p class="dim">Deletes everything on this phone and starts again from the welcome screen.</p><button class="btn" data-act="reset">Reset app</button></div>
