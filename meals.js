@@ -1,7 +1,7 @@
 // Weekly meal plan. Reads the training calendar, sets each day's calories, picks meals that suit it,
 // then sizes the portions. All weights are raw or dry unless the name says otherwise.
 import { PROGRAM, WEEK } from './program.js';
-import { parse, planFor, monday, addDays, activitiesOn, daysBetween } from './coach.js';
+import { parse, planFor, monday, addDays, activitiesOn, daysBetween, teamDamage } from './coach.js';
 import { SPORTS, cleanText } from './plan.js';
 
 // name, kcal and protein per 100 g, aisle, contains, [unit name, grams each]
@@ -199,14 +199,14 @@ export function cleanMate(o) {
   if (!o || typeof o !== 'object' || !num(o.kcal, 1200, 6000) || !num(o.protein, 40, 400) || !Array.isArray(o.week) || o.week.length !== 7 || !o.week.every(k => Object.hasOwn(KIND, k))) return null;
   const { diet, avoid } = cleanFood(o), slots = Object.keys(SLOTS).filter(s => !Array.isArray(o.slots) || o.slots.includes(s));
   return { name: cleanText(o.name, 12) || 'Partner', kcal: Math.round(o.kcal), protein: Math.round(o.protein), diet, avoid, week: [...o.week], slots: slots.length ? slots : ['dinner'],
-    favs: cleanFavs(o.favs), swaps: cleanSwaps(o.swaps), slotsAt: num(o.slotsAt, 0, 1e14) ? o.slotsAt : 0, link: okLink(o.link) ? o.link : null, days: cleanDays(o.days) };
+    favs: cleanFavs(o.favs), swaps: cleanSwaps(o.swaps), slotsAt: num(o.slotsAt, 0, 1e14) ? o.slotsAt : 0, link: okLink(o.link) ? o.link : null, days: cleanDays(o.days), ...(num(o.team, 0, 1e6) && { team: o.team }) };
 }
 // Everything the other phone needs, and nothing else. It goes after the # so it is never sent to the web server.
 const mateData = state => { const b = baseTargets(state); return [state.name, b.kcal, b.protein, state.food.diet, state.food.avoid, weekKinds(state), state.mate?.slots || Object.keys(SLOTS), state.food.favs]; };
 // The same details kept online for a linked partner, plus this week's swaps so both menus move together.
-export const mateShare = (state, today) => JSON.stringify([...mateData(state), Object.fromEntries(Object.entries(state.food.swaps).filter(([k]) => k.slice(0, 10) >= monday(today) && state.mate?.slots.includes(k.slice(11))).sort()), state.mate?.slotsAt || 0, myDays(state, today, true)]);
+export const mateShare = (state, today) => JSON.stringify([...mateData(state), Object.fromEntries(Object.entries(state.food.swaps).filter(([k]) => k.slice(0, 10) >= monday(today) && state.mate?.slots.includes(k.slice(11))).sort()), state.mate?.slotsAt || 0, myDays(state, today, true), teamDamage(state, today)]);
 export function readShare(text, link) {
-  try { const [name, kcal, protein, diet, avoid, week, slots, favs, swaps, slotsAt, days] = JSON.parse(text); return cleanMate({ name, kcal, protein, diet, avoid, week, slots, favs, swaps, slotsAt, days, link }); } catch { return null; }
+  try { const [name, kcal, protein, diet, avoid, week, slots, favs, swaps, slotsAt, days, team] = JSON.parse(text); return cleanMate({ team, name, kcal, protein, diet, avoid, week, slots, favs, swaps, slotsAt, days, link }); } catch { return null; }
 }
 export function mateLink(state, base, link, today) {
   const data = [...mateData(state), link || null, ...(today ? [myDays(state, today)] : [])];

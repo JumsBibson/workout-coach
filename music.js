@@ -44,11 +44,13 @@ export const musicOn = () => { try { return localStorage.getItem(MUTE) !== '0'; 
 export const setMusic = on => { try { localStorage.setItem(MUTE, on ? '1' : '0'); } catch { /* just for now then */ } };
 // Starts a tune and returns { stop, speed, on }. It goes quiet while the app is in the background.
 export function startTune(ctx, id, quick = 1) {
-  const t = TUNES[id]; if (!ctx || !t) return { stop() {}, speed() {}, on() {} };
+  const t = TUNES[id]; if (!ctx || !t) return { stop() {}, speed() {}, on() {}, pos: () => null };
   const out = ctx.createGain(); out.gain.value = 0; out.connect(ctx.destination);
-  let n = 0, next = ctx.currentTime + .08, rate = quick, on = musicOn(), done = false;
-  const live = () => on && document.visibilityState === 'visible', fade = v => { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(v, ctx.currentTime, .05); };
-  const tick = () => { if (!live()) return; if (next < ctx.currentTime) next = ctx.currentTime + .05; while (next < ctx.currentTime + .25) { const len = 30 / t.bpm / rate; step(ctx, out, t, n++, next, len); next += len; } };
-  const change = () => fade(live() ? .8 : 0), timer = setInterval(tick, 60); document.addEventListener('visibilitychange', change); change(); tick();
-  return { speed: v => { rate = quick * v; }, on: v => { on = v; change(); tick(); }, stop: () => { if (done) return; done = true; clearInterval(timer); document.removeEventListener('visibilitychange', change); fade(0); setTimeout(() => out.disconnect(), 500); } };
+  let n = 0, next = ctx.currentTime + .08, rate = quick, on = musicOn(), done = false, last = null;
+  const live = () => document.visibilityState === 'visible', fade = v => { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(v, ctx.currentTime, .05); };
+  const tick = () => { if (!live()) return; if (next < ctx.currentTime) next = ctx.currentTime + .05; while (next < ctx.currentTime + .25) { const len = 30 / t.bpm / rate; last = { n, at: next, len }; step(ctx, out, t, n++, next, len); next += len; } };
+  const change = () => fade(live() && on ? .8 : 0), timer = setInterval(tick, 60); document.addEventListener('visibilitychange', change); change(); tick();
+  // Where the music has got to, in half beats as heard, so the boss fight can stay in time with it.
+  const pos = () => ctx.state !== 'running' || !last ? null : Math.min(last.n + 1, last.n + (ctx.currentTime - (ctx.outputLatency || 0) - last.at) / last.len);
+  return { pos, speed: v => { rate = quick * v; }, on: v => { on = v; change(); tick(); }, stop: () => { if (done) return; done = true; clearInterval(timer); document.removeEventListener('visibilitychange', change); fade(0); setTimeout(() => out.disconnect(), 500); } };
 }

@@ -2,10 +2,10 @@
 // Art is written as half a picture and mirrored, one letter per pixel.
 const INK = { k: '#191926', w: '#f4f4e8', W: '#b9bccf', r: '#e0344c', R: '#8f1c30', g: '#5cc25a', G: '#2f7d3c', b: '#4f8be8', B: '#2a4d9e', y: '#ffcb3d', Y: '#c98a12', o: '#f08a3c', O: '#b5561c', n: '#a8713f', N: '#6b4224', s: '#f2c29a', S: '#c98d62', e: '#9aa0bd', E: '#5d6383', p: '#8a5bd0', P: '#54358c', i: '#f58ac0', I: '#b84a86', t: '#4fd6c8', T: '#23897f', l: '#d4f04a' };
 const mirrored = rows => rows.map(r => r + [...r].reverse().join(''));
-export function pix(rows, size, cls = '') {
+export function pix(rows, size, cls = '', ink = null) {
   const by = {}, w = rows[0].length, h = rows.length;
   rows.forEach((r, y) => { for (let x = 0; x < w;) { const c = r[x]; let n = 1; while (r[x + n] === c) n++; if (INK[c]) by[c] = (by[c] || '') + `M${x} ${y}h${n}v1h-${n}z`; x += n; } });
-  return `<svg class="pix ${cls}" width="${size}" height="${Math.round(size * h / w)}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${Object.entries(by).map(([c, d]) => `<path fill="${INK[c]}" d="${d}"/>`).join('')}</svg>`;
+  return `<svg class="pix ${cls}" width="${size}" height="${Math.round(size * h / w)}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${Object.entries(by).map(([c, d]) => `<path fill="${INK[ink?.[c] || c]}" d="${d}"/>`).join('')}</svg>`;
 }
 const M = s => mirrored(s.trim().split(/\s+/));
 // Name, what it says when it turns up, and its picture. One per boss week, in this order, then round again.
@@ -19,6 +19,37 @@ export const BOSSES = [
   ['Soreness Golem', 'You will feel me tomorrow.', M('....eeee ...eeeee ...eEeee ...eooee ...eeeee ...eekkk EE.eeeee eeeeeeEe eeeEeeer eEe.eerr ee..eEer ee..eeee EE..EEEE ...eee.. ...eEe.. ..EEEE..')],
   ['Sugar Slime', 'Sticky sticky sticky!', M('.......y ......yy .......t .....ttt ....tttt ...ttwwt ..tttttt ..twwwtt .ttwkktt .ttwkktt .ttttttt tttttkkk ttttttkr ttttttkk ttTTtttt TTTTTTTT')],
 ];
+// Bosses too big for one person: you and your cooking partner wear them down together.
+export const TEAM = [
+  ['Burgerzilla', 'I will have you BOTH with fries!', M('....oooooo ..oooooooo .oowooooow .ooookkooo ooookwkooo ooookkkooo glgglggglg rrrrrrrrrr NNNNNNNNNN yyNyyyNNyy .kkkkkkkkk .kwkwkwkwk .kkkkkkkkk oooooooooo .ooooooooo ..NN......')],
+  ['The Procrastinator', 'Later. Much, much later.', M('....eeeeee ..eewwwwww .eewwwwwww .ewkkwwwww eewwkkwwww eewwwkkwww eewwkkkwww eewwkkkwwr eewwwwwwwr eewwwwwwww .ewwkkkkkk .ewwkwkwkw ..ewwkkkkk ..eewwwwww ...EEeeeee ..EEE.....')],
+  ['Kraken of Cramps', 'Eight arms, eight stitches!', M('....pppppp ..pppppppp .ppppppppp .ppyyypppp .ppykkpppp .ppykkpppp .ppppppppp ..pppkkkkk ..ppkwkwkw .ppppppppp pp.pp.pp.p p..pp.pp.p pi.pi.pp.i .p..p..p.p pp.pp.pp.p i...i..i.i')],
+  ['Count Slackula', 'I vant you to skip a veek!', M('R......... RR..kkkkkk RRRkkkkkkk RRRkkwwwwk RRkwwwwwww R.wwkkkwww R.wwwrkwww R.wwwwwwww RRwwwkkkkk RRRwwkwkkk RRRRwwwwww RRRRRwwwww RRRRkkkrrr RRRRkkkwww RRR.kkkwww R...kk....')],
+];
+// Everyone's own companion. It hatches after the first full week and grows with the weeks after that. It never shrinks.
+const GROW = [[0, 'Egg', M('....ww ...www ..wwww ..wggw .wwggw .wwwww .gwwww ggwwww ggwwwg .wwwgg ..wwww ...www')], [1, 'Hatchling', M('...ggg ..gggg .ggggg .gkkgg .gkkgg .ggggk .ggggg w.ww.w wwwwww .wwwww ..wwww ...www')], [4, 'Little one', M('..y... ..yggg ..gggg .ggggg .gkkgg .gkkgg .ggggk ..gggg .ggyyy .ggyyy ..gyyy ..gg..')],
+  [8, 'Big one', M('..y.... ..yy.gg ..ggggg .gggggg .gkkggg .gkkggg .ggggGg .gggkkk ..ggkwk gggyyyy .ggyyyy ..gyyyy ..ggggg ..GG...')], [16, 'Great dragon', M('...y..... ...yy..gg ...gggggg ..ggggggg ..gkkgggg G.gkkgggg GGggggGgg GGgggkkkk GGGggkwkw .GGgggggg ..ggyyyyy .gggyyyyy gg.gyyyyy ...gggggg ...ggg... ...GGG...')]];
+const TINT = [null, { g: 'b', G: 'B' }, { g: 'i', G: 'I' }, { g: 'o', G: 'O' }];
+export const EGGS = TINT.length;
+export const stageOf = weeks => GROW.filter(s => weeks >= s[0]).pop();
+export const nextGrow = weeks => GROW.find(s => s[0] > weeks);
+export const buddy = (weeks, egg, size = 48) => { const s = stageOf(weeks), k = s[0] === 0 ? .8 : Math.min(1.25, .8 + weeks * .025); return pix(s[2], Math.round(size * k * s[2][0].length / 12), 'pet', TINT[egg % EGGS]); };
+// Name, how rare, picture, and where it goes in the room
+export const DECOR = {
+  plant: ['Lucky plant', 'Rare', M('...g.. .g.ggg gggggg .ggGgg ..gGGg ...GGG .nnnnn .NNNNN ..nnnn ..nnnn'), 'left'], bells: ['Kettlebells', 'Rare', M('..eee ..e.. .EEEE EEEEE EErrr EEEEE .EEEE'), 'left'], tank: ['Fish tank', 'Epic', M('eeeeeeee ebbbbbbb ebbobbbb eboobbbb ebbobbbb ebbbbgbb ebbbbggb eyyyyyyy eeeeeeee .NN.....'), 'left'],
+  lamp: ['Gold lamp', 'Rare', M('...y ..yy .yyy yyyy yyyy ...e ...e ...e ...e ...e ...e .eee'), 'right'], arcade: ['Arcade machine', 'Legendary', M('.rrrrr .rrrrr .ryyyy .rkkkk .rktkk .rkkkt .rkkkk rrrrrr rreyey rrrrrr .bbbbb .bbbbb .bbbbb .bbbbb'), 'right'],
+  poster: ['Gym poster', 'Rare', M('wwwww wbbbb wbbss wbbss wrrrr wbrrr wbbrr wwwww'), 'wall'], trophy: ['Trophy shelf', 'Epic', M('.yyyyy y.yyyw y.yyyy .yyyyy ...yyy ....yy ....yy ..YYYY NNNNNN'), 'wall'], disco: ['Disco ball', 'Epic', M('...e ...e ..ew .ewt eptw etwi .ewp ..et'), 'sky'],
+};
+// The world map: one area every four weeks, then round again.
+const PROP = { tree: M('...g ..gg .ggG .ggg gggG gggg ...N ...N'), palm: M('gg.. .ggg g.gN ...N ...N ...N'), rock: M('..ee .eee eeeE eeEE'), peak: M('....w ...ww ..eeW .eeeE eeeEE eeEEE'), tower: M('.e.e .eee .eke .eee .eee .ekk'), cactus: M('...g g..g g..g gggg ...g ...g'), shroom: M('..rr .rwr rrrr rwrr ..ww ..ww'), ice: M('...t ..tt ..tw .ttt .tTT ..TT'), pine: M('...w ..ww ..Gg .wwg .GGg ...N'), star: M('...y yyyy .yyy .yyy .y..'), moon: M('.eee eeEe eeee eEee .eee') };
+export const AREAS = [['Gym Town', '#3f7f4c', '#4f9a5c', 'tree tree rock tree'], ['Sunny Beach', '#d3ab62', '#e6c784', 'palm rock palm palm'], ['Misty Mountains', '#66748a', '#7b8aa1', 'peak peak pine peak'], ['Iron Castle', '#463c5e', '#584c74', 'tower rock tower tower'], ['Dusty Desert', '#bd7f42', '#d39a5c', 'cactus rock cactus cactus'], ['Mushroom Woods', '#2c5747', '#3a6f5b', 'shroom tree shroom shroom'], ['Frozen Lake', '#8db6d2', '#b3d3e6', 'pine ice ice pine'], ['Outer Space', '#17172f', '#2d2d55', 'star moon star star']];
+export const STOPS = [[13, 66], [37, 36], [62, 68], [86, 38]]; // per cent across and down
+export const areaOf = week => { const i = Math.floor(week / 4); return { i, name: AREAS[i % AREAS.length][0] + (i >= AREAS.length ? ` ${Math.floor(i / AREAS.length) + 1}` : '') }; };
+export function land(i) {
+  const [, a, b, props] = AREAS[i % AREAS.length], spots = [[12, 6], [60, 4], [30, 44], [76, 46]];
+  const bits = [...Array(16)].map((_, k) => `<path fill="${b}" d="M${(k * 37 + i * 11) % 98} ${(k * 23 + i * 7) % 58}h3v1h-3z"/>`).join(''), dots = STOPS.slice(1).map(([x, y], k) => { const [u, v] = STOPS[k]; return [...Array(7)].map((_, d) => `<path fill="#f4f4e8" d="M${Math.round(u + (x - u) * (d + .5) / 7)} ${Math.round((v + (y - v) * (d + .5) / 7) * .6)}h2v2h-2z"/>`).join(''); }).join('');
+  return `<svg class="land" viewBox="0 0 100 60" shape-rendering="crispEdges" aria-hidden="true"><path fill="${a}" d="M0 0h100v60H0z"/>${bits}${dots}${props.split(' ').map((p, k) => pix(PROP[p], 12).replace('<svg ', `<svg x="${spots[k][0]}" y="${spots[k][1]}" `)).join('')}</svg>`;
+}
 // Name, how rare, picture
 export const PETS = {
   cat: ['Gym cat', 'Rare', M('.oo... .oio.. .ooooo .okkoo .okkoo .ooooi .wwooo ..oooo ..oooo ..owww ..owww ..oo.o')],
@@ -30,10 +61,11 @@ export const PETS = {
   dragon: ['Baby dragon', 'Legendary', M('..y... ..gy.. ..gggg .ggggg .gkkgg .gkkgg .ggggG P.gggg PPgggg PPgyyy .Pgyyy ..gg..')],
 };
 export const HATS = {
-  cap: ['Red cap', 'Rare'], beanie: ['Bobble hat', 'Rare'], phones: ['Headphones', 'Rare'], cowboy: ['Cowboy hat', 'Rare'], flower: ['Flower crown', 'Rare'],
+  cap: ['Red cap', 'Rare'], beanie: ['Bobble hat', 'Rare'], phones: ['Headset', 'Rare'], cowboy: ['Cowboy hat', 'Rare'], flower: ['Flower crown', 'Rare'],
   top: ['Top hat', 'Epic'], pirate: ['Pirate hat', 'Epic'], viking: ['Viking helmet', 'Epic'], wizard: ['Wizard hat', 'Legendary'], halo: ['Halo', 'Legendary'],
 };
-export const LOOT = { ...Object.fromEntries(Object.entries(HATS).map(([k, v]) => ['hat:' + k, v])), ...Object.fromEntries(Object.entries(PETS).map(([k, v]) => ['pet:' + k, v])) };
+export const LOOT = { ...Object.fromEntries(Object.entries(HATS).map(([k, v]) => ['hat:' + k, v])), ...Object.fromEntries(Object.entries(PETS).map(([k, v]) => ['pet:' + k, v])), ...Object.fromEntries(Object.entries(DECOR).map(([k, v]) => ['room:' + k, v])) };
+export const PRICE = { Rare: 300, Epic: 500, Legendary: 900 };
 export const pet = (id, size = 48) => Object.hasOwn(PETS, id) ? pix(PETS[id][2], size, 'pet') : '';
 const CHEST = [M('........ ........ ..nnnnnn .nNNNNNN nNnnnnnn nNnnnnnn yyyyyyyy nNnnnnyy nNnnnnyk nNnnnnyy nNnnnnnn nNnnnnnn yyyyyyyy'), M('.nnnnnnn nNNNNNNN nNnnnnnn yyyyyyyy kkkkkyyy kkkyywww kyywwwww yyyyyyyy nNnnnnyy nNnnnnyy nNnnnnnn nNnnnnnn yyyyyyyy')];
 export const chest = (open, size = 176) => pix(CHEST[open ? 1 : 0], size, open ? '' : 'shut');
@@ -58,13 +90,13 @@ export function stageFor(n, rush) {
   const [id, name, how] = rush ? RUSH : GAMES[n % GAMES.length], b = BOSSES[n % BOSSES.length];
   return { n, id, name, title: name, how, round: Math.floor(n / 4), boss: b, foe: `${b[0]}${n >= BOSSES.length ? ' returns' : ''}` };
 }
-export const bossOf = s => ({ ...s, id: 'boss', title: s.foe, how: 'Tap when the marker is in the green. Gold is a critical hit.' });
-// Bonus EXP always, and sometimes something to wear or a pet. Never a repeat, and never a third empty chest in a row.
+export const bossOf = s => ({ ...s, id: 'boss', title: s.foe, how: 'Your own exercises are your attacks. As each one reaches the line, tap its lane. Gold ones are your new bests and hit twice as hard.' });
+// Coins always, and sometimes something to wear or a pet. Never a repeat, and never a third empty chest in a row.
 export const CHANCE = .4;
 const WEIGHT = { Rare: 6, Epic: 3, Legendary: 1 };
 export function openChest(score, owned, empties, rnd = Math.random) {
-  const left = Object.keys(LOOT).filter(k => !owned.includes(k)), xp = 50 + Math.round(Math.max(0, Math.min(1, score)) * 10) * 10;
-  if (!left.length || !(empties >= 2 || rnd() < CHANCE)) return { xp, item: null };
+  const left = Object.keys(LOOT).filter(k => !owned.includes(k)), coins = 50 + Math.round(Math.max(0, Math.min(1, score)) * 10) * 10;
+  if (!left.length || !(empties >= 2 || rnd() < CHANCE)) return { coins, item: null };
   const w = left.map(k => WEIGHT[LOOT[k][1]]); let r = rnd() * w.reduce((a, b) => a + b, 0);
-  return { xp, item: left[Math.max(0, w.findIndex(x => (r -= x) < 0))] };
+  return { coins, item: left[Math.max(0, w.findIndex(x => (r -= x) < 0))] };
 }

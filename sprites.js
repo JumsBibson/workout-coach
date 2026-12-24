@@ -1,6 +1,6 @@
 // Pixel lifter. Each exercise is two or more poses of a jointed figure, rasterised onto a 32x32 grid.
 import { pictureOf } from './program.js';
-import { HATS, PETS } from './loot.js';
+import { HATS, PETS, DECOR } from './loot.js';
 // Joints: S shoulder, H hip, K knee, F foot, E elbow, W hand, D head centre. A "2" suffix is the other limb.
 // Colours are CSS variables, so the figure follows the person's chosen look and the session colour.
 const N = 32;
@@ -375,7 +375,7 @@ const cache = new Map();
 export function sprite(id, session, look, size = 64, own = false) {
   id = pictureOf(id); if (!POSES[id]) return '';
   look = { ...look, hat: season.hat, fit: session === 'chef' || look.fit === 'none' ? undefined : look.fit, top: session === 'chef' || look.top === 'none' ? undefined : look.top };
-  const room = STAGE.has(id) && SCENERY[look.room] || ''; delete look.room; delete look.pet;
+  const room = STAGE.has(id) && SCENERY[look.room] || ''; delete look.room; delete look.pet; delete look.den;
   const key = id + JSON.stringify(look);
   if (!cache.has(key)) cache.set(key, POSES[id].map((f, i) => {
     const by = new Map();
@@ -393,5 +393,5 @@ export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: f
 export const PARTNER_M = { ...LOOK, hair: 0 };
 export function cleanLook(o) {
   const l = { ...LOOK, ...(o && typeof o === 'object' ? o : {}) };
-  return { skin: SKINS[l.skin] ? +l.skin : LOOK.skin, hair: HAIRS[l.hair] ? +l.hair : LOOK.hair, style: Object.hasOwn(STYLES, l.style) ? l.style : LOOK.style, beard: !!l.beard, glasses: !!l.glasses, fem: !!l.fem, fit: Object.hasOwn(FITS, l.fit) ? l.fit : 'none', room: Object.hasOwn(ROOMS, l.room) ? l.room : 'none', ...(Object.hasOwn(HATS, l.top) && { top: l.top }), ...(Object.hasOwn(PETS, l.pet) && { pet: l.pet }) };
+  return { skin: SKINS[l.skin] ? +l.skin : LOOK.skin, hair: HAIRS[l.hair] ? +l.hair : LOOK.hair, style: Object.hasOwn(STYLES, l.style) ? l.style : LOOK.style, beard: !!l.beard, glasses: !!l.glasses, fem: !!l.fem, fit: Object.hasOwn(FITS, l.fit) ? l.fit : 'none', room: Object.hasOwn(ROOMS, l.room) ? l.room : 'none', ...(Object.hasOwn(HATS, l.top) && { top: l.top }), ...((l.pet === 'none' || Object.hasOwn(PETS, l.pet)) && { pet: l.pet }), ...(l.den && typeof l.den === 'object' && { den: Object.fromEntries(Object.entries(l.den).filter(([k, v]) => Object.hasOwn(DECOR, v) && DECOR[v][3] === k)) }) };
 }

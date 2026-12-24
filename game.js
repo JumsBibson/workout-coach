@@ -1,7 +1,7 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, SKINS, HAIRS } from './sprites.js';
-import { pix, pet, SHAKE, FOODS } from './loot.js';
-import { startTune, musicOn, setMusic } from './music.js';
+import { pix, SHAKE, FOODS } from './loot.js';
+import { TUNES, startTune, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
 const rand = (a, b) => a + Math.random() * (b - a), pick = l => l[Math.floor(Math.random() * l.length)];
@@ -11,14 +11,14 @@ const node = (html, cls) => { const d = document.createElement('div'); d.classNa
 const NOTE = pix(['....yyyyy.', '....yyyyy.', '....y...y.', '....y...y.', '....y...y.', '....y...y.', '..yyy.yyy.', '.yyyyyyyy.', '..yy...yy.'], 26);
 const buzz = n => navigator.vibrate?.(n);
 
-// o: { stage, look, partner: [look, name] or null, moves, boost, power, sound, audio }. Gives a score from 0 to 1, or null if it was skipped.
+// o: { stage, look, partner: [look, name], pet: size => picture, moves, boost, power, sound, audio }. Gives a score from 0 to 1, or null if it was skipped.
 export function play(o) {
   const root = document.querySelector('#game'), s = o.stage, boss = s.id === 'boss';
   root.hidden = false; root.className = 'g-' + s.id; document.body.classList.add('gaming');
   root.innerHTML = `<div class="g-top"><h2>${esc(s.title)}</h2><button id="gmusic" aria-label="Music">${NOTE}</button><button class="link" id="gskip" aria-label="${boss ? 'Skip to the chest' : 'Skip to the boss'}">Skip</button></div><div class="g-bar" id="gbar"><i></i></div><p class="g-say" aria-live="polite"></p><div class="stage"></div>
-    <div class="g-intro"><div class="panel">${boss ? pix(s.boss[2], 160, 'bob') : ''}<h1>${boss ? 'BOSS FIGHT!' : esc(s.title)}</h1>${boss ? `<h2>${esc(s.title)}</h2>` : ''}${boss ? `<p>"${esc(s.boss[1])}"</p><p>This week’s training gave you <b>${o.power} power</b>.</p>` : ''}<p>${esc(s.how.replace('your partner', o.partner[1]))}</p><button class="btn main" id="gstart">Start</button></div></div>`;
+    <div class="g-intro"><div class="panel">${boss ? pix(s.boss[2], 160, 'bob') : ''}<h1>${boss ? 'BOSS FIGHT!' : esc(s.title)}</h1>${boss ? `<h2>${esc(s.title)}</h2>` : ''}${boss ? `<p>"${esc(s.boss[1])}"</p><p>${s.team ? `You and ${esc(o.partner[1])} wore it down together. Land the final blow!` : `This week’s training gave you <b>${o.power} power</b>.`}</p>` : ''}<p>${esc(s.how.replace('your partner', o.partner[1]))}</p><button class="btn main" id="gstart">Start</button></div></div>`;
   $('#gstart').focus({ preventScroll: true });
-  const tune = startTune(o.audio, boss ? `boss${s.n % 8}` : s.id, 1 + Math.min(.2, s.round * .02)), mb = $('#gmusic'), show = () => mb.setAttribute('aria-pressed', musicOn()); show();
+  const tune = startTune(o.audio, boss ? s.tune || `boss${s.n % 8}` : s.id, 1 + Math.min(.2, s.round * .02)), mb = $('#gmusic'), show = () => mb.setAttribute('aria-pressed', musicOn()); show();
   mb.addEventListener('click', () => { setMusic(!musicOn()); tune.on(musicOn()); show(); });
   return new Promise(done => {
     const off = new AbortController(), on = (el, ev, f) => el.addEventListener(ev, f, { signal: off.signal, passive: false });
@@ -36,9 +36,24 @@ export function play(o) {
   });
 }
 
+// Lanes, left to right. Each exercise belongs to one of them.
+const LANES = [['Push', '#e0344c', 'ArrowLeft'], ['Pull', '#4f8be8', 'ArrowDown'], ['Legs', '#3f9a55', 'ArrowUp'], ['Move', '#c98a12', 'ArrowRight']];
+const ARROW = pix(['...w...', '..www..', '.wwwww.', 'wwwwwww', '..www..', '..www..', '..www..'], 24);
+const TURN = [-90, 180, 0, 90];
+// Which exercise comes when: they take turns, without the same lane twice in a row if that can be helped.
+export function chart(moves, len, bar, round) {
+  const unit = bar === 6 ? 3 : 2, gap = s => { let g = unit; while (g * len < s) g += unit; return g; }, slow = gap(Math.max(.62, .85 - round * .02)), fast = gap(Math.max(.42, .52 - round * .01)), out = [], few = new Set(moves.map(m => m.lane)).size < 3;
+  let at = Math.ceil(2.4 / len / bar) * bar, left = [], prev = -1; const total = Math.max(22, Math.min(30, moves.length + 6));
+  for (let k = 0; k < total; k++) {
+    if (!left.length) left = [...moves]; let i = left.findIndex(m => m.lane !== prev); const m = left.splice(Math.max(0, i), 1)[0], lane = few ? [0, 2, 1, 3, 1, 0, 3, 2][k % 8] : m.lane;
+    out.push({ ...m, lane, at }); prev = lane; at += k < total * .45 ? slow : fast;
+  }
+  return out;
+}
+
 const PLAY = {
-  catch({ st, W, H, on, look, say, bar, finish, stage, sound }) {
-    const size = 112, me = node(sprite('hooray', 'upperA', look, size) + pet(look.pet, 40), 'me'), time = 20, falls = [], speed = H / Math.max(1.5, 2.6 - stage.round * .15);
+  catch({ pet, st, W, H, on, look, say, bar, finish, stage, sound }) {
+    const size = 112, me = node(sprite('hooray', 'upperA', look, size) + pet(40), 'me'), time = 20, falls = [], speed = H / Math.max(1.5, 2.6 - stage.round * .15);
     let x = W / 2, to = x, t = 0, next = .2, got = 0, out = 0; const keys = {};
     const move = e => { e.preventDefault(); to = e.clientX - st.getBoundingClientRect().left; };
     on(st, 'pointerdown', move); on(st, 'pointermove', move); on(document, 'keydown', e => { keys[e.key] = 1; }); on(document, 'keyup', e => { keys[e.key] = 0; });
@@ -50,9 +65,9 @@ const PLAY = {
       bar(1 - t / time); if (t >= time) finish(got / Math.max(1, out * .85), `${got} shakes caught!`);
     };
   },
-  rope({ W, H, look, tap, say, bar, finish, stage, sound }) {
+  rope({ pet, W, H, look, tap, say, bar, finish, stage, sound }) {
     const size = Math.min(224, W * .6), rope = i => { const e = node('<svg width="100%" height="100%"><path fill="none" stroke="#ffcb3d" stroke-width="6"/></svg>', `rope ${i ? 'front' : ''}`); return e.querySelector('path'); };
-    const back = rope(0), me = node(sprite('jacks', 'upperA', look, size), 'me still'), front = rope(1), friend = look.pet ? node(pet(look.pet, 48), 'me') : null; let ph = -Math.PI * 1.7, air = 9, n = 0, hits = 0, passed = false; const all = 16;
+    const back = rope(0), me = node(sprite('jacks', 'upperA', look, size), 'me still'), front = rope(1), friend = pet(40) ? node(pet(48), 'me') : null; let ph = -Math.PI * 1.7, air = 9, n = 0, hits = 0, passed = false; const all = 16;
     if (friend) put(friend, 8, H - 60);
     tap(() => { if (air > .5) { air = 0; } }); say('Jump as the rope reaches your feet');
     return dt => {
@@ -65,10 +80,10 @@ const PLAY = {
       bar(1 - n / all); if (n >= all && ph < 0) finish(hits / (all * .9), `${hits} jumps!`);
     };
   },
-  smash({ W, H, look, tap, say, bar, finish, stage, sound }) {
+  smash({ pet, W, H, look, tap, say, bar, finish, stage, sound }) {
     const size = Math.min(150, W * .42), all = 10, each = 4 + Math.min(3, Math.floor(stage.round / 2)), ph = Math.min(26, (H - 40) / all), me = node(sprite('punch', 'upperA', look, size), 'me still punch'), cols = ['#e0344c', '#4f8be8', '#ffcb3d', '#5cc25a'];
     const pile = [...Array(all)].map((_, i) => { const e = node('', 'plate'); e.style.cssText = `width:${W * .4}px;height:${ph - 3}px;background:${cols[i % 4]}`; return e; }), time = 15; let left = all, hit = 0, t = 0, shake = 0, blow = 0;
-    if (look.pet) put(node(pet(look.pet, 40), 'me'), 4, H - 50);
+    if (pet(40)) put(node(pet(40), 'me'), 4, H - 50);
     tap(() => {
       hit++; blow = .1; shake = .12; buzz(12);
       if (hit % each === 0) { const e = pile[--left]; e.classList.add('gone'); setTimeout(() => e.remove(), 400); sound([392 + (all - left) * 50], .07); say(left ? `Smash! ${left} to go` : 'SMASH!'); if (!left) finish(1 - Math.max(0, t - 9) / 15, 'The whole stack!'); }
@@ -79,32 +94,42 @@ const PLAY = {
       bar(1 - t / time); if (t >= time) finish((all - left) / all, `${all - left} plates smashed!`);
     };
   },
-  boss({ W, H, look, tap, say, bar, finish, stage, sound, moves, boost, tune }) {
-    const big = Math.min(200, W * .52), size = Math.min(150, W * .42), foe = node(pix(stage.boss[2], big, 'bob'), 'foe'), me = node(sprite('punch', 'upperA', look, size), 'me still punch'), meter = node('<i></i><b></b><u></u>', 'meter'), mark = meter.querySelector('u'); document.querySelector('#gbar').classList.add('hp');
-    if (look.pet) put(node(pet(look.pet, 44), 'me'), 6, H - 118);
-    let hp = 100, t = 0, wait = .6, turns = 0, good = 0, fly = 0, blow = 0, p = 0; const speed = .75 + Math.min(.6, stage.round * .07);
-    const strike = (n, text, best) => {
-      hp = Math.max(0, hp - n); fly = .35; blow = .25; wait = .75; buzz(best ? 60 : 25); sound(best ? [784, 1175] : [494], .07); say(text);
-      const e = node(best ? `CRITICAL ${n}` : String(n), `dmg ${best ? 'best' : ''}`); put(e, best ? W * .3 : W * .62, H - big - 130); setTimeout(() => e.remove(), 800);
-      if (hp < 35) tune.speed(1.18); // nearly there
-      if (!hp) { foe.classList.add('gone'); finish(good / turns, `${stage.boss[0]} is beaten!`); }
+  boss({ st, W, H, on, look, partner, pet, say, bar, finish, over, stage, sound, moves, boost, tune }) {
+    const t = TUNES[stage.tune || `boss${stage.n % 8}`], len = 30 / t.bpm / (1 + Math.min(.2, stage.round * .02)), row = t.lead[0].length, notes = chart(moves, len, row, stage.round);
+    const top = Math.round(Math.max(120, Math.min(210, H * .37))), big = Math.min(top - 14, W * .46), size = Math.min(top - 20, 150), lw = W / 4, hit = H - 38, face = Math.min(56, lw - 14); document.querySelector('#gbar').classList.add('hp');
+    const lanes = node(LANES.map(([l, c], i) => `<button class="lane" style="--l:${c}" aria-label="${l}"><span class="pad"><span style="rotate:${TURN[i]}deg">${ARROW}</span>${l}</span></button>`).join(''), 'lanes'); lanes.style.cssText = `top:${top}px;height:${H - top}px`;
+    const foe = node(pix(stage.boss[2], big, 'bob'), 'foe'), me = node('', 'me'), ally = stage.team ? node('', 'me') : null, bolt = node('', 'bolt'), idle = sprite('punch', 'upperA', look, size), pal = ally && sprite('punch', 'upperB', partner[0], size, true);
+    if (!ally) { const p = pet(36); if (p) put(node(p, 'me'), 2, top - 46); }
+    const mx = ally ? W * .16 : W * .1, tap = lanes.querySelectorAll('.lane'); let hp = 100 - boost, pos = 0, base = null, done = 0, good = 0, run = 0, pose = 0, fly = 0, zap = 0, end = 0, shown = null;
+    const stand = m => { const k = m ? m.pose : ''; if (k === shown) return; shown = k; me.innerHTML = m ? sprite(m.pose, 'upperA', look, size) : idle; if (ally) ally.innerHTML = m ? sprite(m.pose, 'upperB', partner[0], size, true) : pal; };
+    const worth = (100 - boost) / notes.length; stand(null); bar(hp / 100); say(`You start with a ${boost} point hit!`); fly = .4;
+    const judge = (n, q) => { // q: 2 perfect, 1 good, 0 missed
+      n.over = true; done++; n.el?.classList.add(q ? 'hit' : 'miss'); setTimeout(() => n.el?.remove(), 260);
+      if (!q) { run = 0; say(pick(['Shake it off!', 'Next one!', 'Keep going!'])); return; }
+      run++; good += q === 2 ? 1 : .75; hp = Math.max(3, hp - worth * (q === 2 ? 1.2 : .9) * (n.gold ? 2 : 1)); bar(hp / 100); stand(n); pose = .55; fly = .28; zap = .22; bolt.style.background = LANES[n.lane][1]; buzz(n.gold ? 50 : 15); sound(n.gold ? [784, 1175] : [q === 2 ? 660 : 523], .06);
+      say(`${n.name}! ${n.gold ? 'CRITICAL!' : q === 2 ? 'Perfect!' : 'Good!'}${run > 3 ? ` x${run}` : ''}`);
     };
-    tap(() => {
-      if (wait > 0) return; const off = Math.abs(p - .5), best = off < .07, ok = off < .21, move = moves[turns % moves.length]; turns++; good += best ? 1 : ok ? .8 : .4;
-      if (turns >= 9) return strike(100, 'SUPER MOVE!', true); // always enough to win
-      strike(best ? 20 : ok ? 14 : 7, `${move}${best ? '! Critical!' : ok ? '!' : '. A light hit'}`, best);
-    });
-    bar(1); wait = 1.6; hp -= boost; say(`You strike first for ${boost}!`); fly = .35; blow = .3;
+    const press = i => { if (over()) return; const b = tap[i]; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 110); const n = notes.find(x => !x.over && x.lane === i && Math.abs(x.at - pos) * len < .24); if (n) judge(n, Math.abs(n.at - pos) * len < .11 ? 2 : 1); };
+    tap.forEach((b, i) => { on(b, 'pointerdown', e => { e.preventDefault(); press(i); }); on(b, 'click', e => { if (!e.detail) press(i); }); });
+    on(document, 'keydown', e => { const i = LANES.findIndex(l => l[2] === e.key); if (i >= 0 && !e.repeat) { e.preventDefault(); press(i); } });
     return dt => {
-      wait -= dt; fly -= dt; blow -= dt; if (wait <= 0) { t += dt * speed; } p = Math.abs((t % 2) - 1);
-      me.classList.toggle('hit', blow > 0); put(me, W * .02 + (blow > 0 ? W * .16 : 0), H - size - 64); put(foe, W - big - 4 + (fly > 0 ? rand(-6, 10) : 0), H - big - 70); mark.style.left = `${p * 100}%`; bar(hp / 100);
+      pos += dt / len; const heard = tune.pos();
+      if (heard !== null) { base ??= Math.ceil((heard - pos) / row) * row; const off = heard - base - pos; if (Math.abs(off) < 4 * row) pos += off * Math.min(1, dt * (pos < row ? 20 : 5)); }
+      for (const n of notes) {
+        if (n.over) continue; const away = (n.at - pos) * len; if (away > 2) break;
+        n.el ||= Object.assign(node(sprite(n.pose, 'upperA', look, face), `note ${n.gold ? 'gold' : ''}`), { }); n.el.style.setProperty('--l', LANES[n.lane][1]); n.el.dataset.lane = n.lane; n.el.dataset.away = away.toFixed(3); put(n.el, lw * n.lane + (lw - face) / 2 - 3, top - 30 + (hit - top + 30) * (1 - away / 2) - face / 2 - 3);
+        if (away < -.24) judge(n, 0);
+      }
+      pose -= dt; fly -= dt; zap -= dt; if (pose <= 0) stand(null);
+      put(me, mx - (ally ? W * .14 : 0), top - size - 6); if (ally) put(ally, mx + W * .06, top - size - 2); put(foe, W - big - 4 + (fly > 0 ? rand(-6, 8) : 0), top - big - 6); bolt.hidden = zap <= 0; put(bolt, mx + size * .7 + (W - big - mx - size * .7) * (1 - zap / .22), top - size * .55);
+      if (done === notes.length) { end += dt; if (end > .5 && !over()) { const m = notes.find(n => n.gold) || notes[0]; stand(m); pose = 9; hp = 0; bar(0); fly = 1; zap = .22; foe.classList.add('gone'); finish(good / (notes.length * .9), `FINAL BLOW! ${stage.boss[0]} is beaten!`); } }
     };
   },
-  rush({ st, W, H, look, partner, say, bar, finish, stage, sound, on }) {
+  rush({ pet, st, W, H, look, partner, say, bar, finish, stage, sound, on }) {
     const size = Math.min(104, W * .3), cook = Math.min(92, W * .26), cols = 3, rows = H > 430 ? 3 : 2, rowH = Math.min(size + 34, (H - cook - 16) / rows), spots = [], time = 22, poses = ['jacks', 'cheer', 'hooray']; let t = 0, next = .3, n = 0, out = 0;
     for (let i = 0; i < cols * rows; i++) { const b = document.createElement('button'); b.className = 'spot'; b.setAttribute('aria-label', 'Empty table'); b.style.cssText = `left:${W / cols * (i % cols)}px;top:${rowH * Math.floor(i / cols)}px;width:${W / cols}px;height:${rowH}px`; b.innerHTML = '<div class="guest"></div><i></i>'; st.append(b); const s = { b, g: b.firstChild, left: 0, busy: false }; spots.push(s);
       const serve = e => { e.preventDefault(); if (!s.busy || s.fed) return; s.fed = true; n++; s.left = .45; b.classList.add('fed'); b.querySelector('.want')?.remove(); sound([784 + (n % 5) * 80], .06); buzz(15); say(`${pick(['Yum!', 'Order up!', 'Thank you!', 'Delicious!'])} ${n} served`); }; on(b, 'pointerdown', serve); on(b, 'click', serve); }
-    const team = node(sprite('chef', 'chef', look, cook) + sprite('chef', 'chef', partner[0], cook, true) + pet(look.pet, 36), 'team'); put(team, 0, H - cook); say(`You and ${partner[1]} are open!`);
+    const team = node(sprite('chef', 'chef', look, cook) + sprite('chef', 'chef', partner[0], cook, true) + pet(36), 'team'); put(team, 0, H - cook); say(`You and ${partner[1]} are open!`);
     return dt => {
       t += dt; next -= dt;
       for (const s of spots) if (s.busy && (s.left -= dt) <= 0) { s.busy = false; s.b.classList.remove('up', 'fed'); s.b.setAttribute('aria-label', 'Empty table'); next = Math.min(next, .5); }

@@ -8,7 +8,7 @@ import * as F from './meals.js';
 import * as Cloud from './cloud.js';
 import { OWNER } from './config.js';
 import { TIPS } from './tips.js';
-import { HATS, PETS, LOOT, GAMES, RUSH, BOSSES, stageFor, bossOf, pix, pet, chest } from './loot.js';
+import { HATS, PETS, DECOR, LOOT, PRICE, GAMES, RUSH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest } from './loot.js';
 import { play } from './game.js';
 
 const KEY = 'workout-coach:v1';
@@ -23,7 +23,7 @@ useProgram(state.program);
 // Badges already earned when they first appear are simply there, with no celebration.
 // Food targets use age, so it follows the date of birth.
 const keepAge = () => { const a = state.me && ageOn(state.dob, C.iso(new Date())); if (a) state.me.age = a; };
-const seedBadges = () => { keepAge(); state.badges ??= C.badges(state, C.iso(new Date())).filter(b => b.got).map(b => b.id); };
+const seedBadges = () => { keepAge(); state.egg ??= Math.floor(Math.random() * EGGS); state.badges ??= C.badges(state, C.iso(new Date())).filter(b => b.got).map(b => b.id); };
 seedBadges();
 
 let ui = { tab: 'today', day: today(), seen: today(), edit: null, doneMsg: null, lift: 'bench', update: null, other: { kind: null, text: '' } };
@@ -100,6 +100,7 @@ function alerts() {
   if (broken) out.push(note('warn', 'Your saved data could not be read. ', 'Save the raw copy before doing anything else, then import your last backup.', '<button class="btn" data-act="raw">Save raw copy</button>'));
   const special = { birthday: ['Happy birthday! ', `Have a good one, ${myName()}. Today's training can wait if you're celebrating.`], santa: ['Merry Christmas! ', 'Rest, eat and enjoy it.'], witch: ['Happy Halloween! ', 'No tricks today, just training.'] }[C.hatFor(state, t)] || (t.endsWith('-01-01') && ['Happy New Year! ', 'Your levels, badges and bests all carry on.']) || (t.endsWith('-12-31') && ['Last day of the year. ', 'See you in the next one.']);
   const extra = C.stagesWaiting(state).length; if (extra) out.push(note('good', `${extra > 1 ? `${extra} boss fights are` : 'Your boss fight is'} ready. `, `Beat ${C.nextStage(state, t).foe} and open your chest.`, '<button class="btn" data-act="play">Play</button>'));
+  if (C.teamBoss(state, t)?.waiting) out.push(note('good', `You and ${esc(state.mate.name)} wore down ${C.teamBoss(state, t).boss[0]}! `, 'Land the final blow for a team chest.', '<button class="btn" data-act="playteam">Final blow</button>'));
   if (special && ui.day === t) out.push(note('good', ...special));
   if (ui.update) out.push(note('', 'An update is ready. ', 'Your log is not affected.', '<button class="btn" data-act="update">Update now</button>'));
   if (!broken && !state.sessions.length && !state.active && !Object.keys(state.known).length && state.program && Object.values(PROGRAM).some(w => w.ex.some(e => e.unit !== 'reps'))) out.push(note('', 'Know your weights?', 'Add recent lifts and every session starts with a target. Otherwise just pick a weight as you go.', '<button class="btn" data-act="lifts">Enter my lifts</button>'));
@@ -310,10 +311,17 @@ const lookEditor = () => `<div class="chips two-up">${[[0, false], [1, true]].ma
 const wardrobe = level => { const opt = (k, set) => Object.entries(set).map(([v, [name, at]]) => { const ok = level >= at || ui.unlock; return `<button class="chip" data-act="wear" data-k="${k}" data-v="${v}" aria-pressed="${state.look[k] === v}" ${ok ? '' : 'disabled'}>${sprite(k === 'room' ? 'hero' : 'cheer', 'upperA', { ...state.look, [k]: v }, 64)}<span>${name}${ok ? '' : `<small>Level ${at}</small>`}</span></button>`; }).join(''), nx = nextUnlock(level);
   return `<p class="dim">${nx ? `Next: ${nx[0]} at level ${nx[1]}.` : 'You have unlocked everything.'}</p><p>Outfit</p><div class="chips two-up">${opt('fit', FITS)}</div><p>Background</p><div class="chips two-up">${opt('room', ROOMS)}</div>`; };
 function lootBox() {
-  const mine = C.ownedLoot(state), have = (k, id) => ui.unlock || mine.includes(`${k}:${id}`);
-  const chips = (k, set, slot, art) => { const l = Object.keys(set).filter(id => have(k, id)); return l.length ? `<div class="chips two-up">${[['none', ['None']], ...l.map(id => [id, set[id]])].map(([id, [name, rare]]) => `<button class="chip" data-act="wear" data-k="${slot}" data-v="${id}" aria-pressed="${(state.look[slot] || 'none') === id}">${art(id)}<span>${name}${rare ? `<small>${rare}</small>` : ''}</span></button>`).join('')}</div>` : '<p class="dim">None yet.</p>'; };
-  return `<p class="dim">Found in the chest you win from each week’s boss.</p><p>Hats</p>${chips('hat', HATS, 'top', id => sprite('cheer', 'upperA', { ...state.look, top: id }, 48))}<p>Pets</p>${chips('pet', PETS, 'pet', id => pet(id, 44))}`;
+  const mine = C.ownedLoot(state), have = k => ui.unlock || mine.includes(k), l = state.look, chip = (item, on, art, name, rare) => `<button class="chip" data-act="use" data-v="${item}" aria-pressed="${on}">${art}<span>${name}${rare ? `<small>${rare}</small>` : ''}</span></button>`;
+  const set = (kind, all) => Object.keys(all).filter(id => have(`${kind}:${id}`)), none = t => `<p class="dim">${t}</p>`, weeks = C.fullWeeks(state).length, hats = set('hat', HATS), room = set('room', DECOR);
+  return `<p>Hats</p>${hats.length ? `<div class="chips two-up">${chip('hat:none', !l.top, sprite('cheer', 'upperA', { ...l, top: undefined }, 48), 'None')}${hats.map(id => chip(`hat:${id}`, l.top === id, sprite('cheer', 'upperA', { ...l, top: id }, 48), ...HATS[id])).join('')}</div>` : none('None yet.')}
+    <p>Pets</p><div class="chips two-up">${chip('pet:buddy', !l.pet, petArt(40, 'buddy'), stageOf(weeks)[1], 'Yours')}${set('pet', PETS).map(id => chip(`pet:${id}`, l.pet === id, pet(id, 44), ...PETS[id])).join('')}${chip('pet:none', l.pet === 'none', '', 'None')}</div>
+    <p>Room</p>${room.length ? `<div class="chips two-up">${room.map(id => chip(`room:${id}`, l.den?.[DECOR[id][3]] === id, pix(DECOR[id][2], 44), ...DECOR[id])).join('')}</div>` : none('None yet.')}`;
 }
+function shopBox() {
+  const mine = C.ownedLoot(state), purse = C.coins(state), l = Object.keys(LOOT).filter(k => !mine.includes(k)).sort((a, b) => PRICE[LOOT[a][1]] - PRICE[LOOT[b][1]]);
+  return `<p class="dim">Win coins in the games at the end of each week, then pick what you want.</p>${l.length ? `<div class="chips two-up">${l.map(k => { const [kind, id] = k.split(':'), p = PRICE[LOOT[k][1]]; return `<button class="chip" data-act="buy" data-v="${k}" ${purse >= p ? '' : 'disabled'}>${kind === 'hat' ? sprite('cheer', 'upperA', { ...state.look, top: id }, 48) : kind === 'pet' ? pet(id, 44) : pix(DECOR[id][2], 44)}<span>${LOOT[k][0]}<small>${p} coins</small></span></button>`; }).join('')}</div>` : '<p>You own everything.</p>'}`;
+}
+const growLine = () => { const w = C.fullWeeks(state).length, nx = nextGrow(w); return w === 0 ? 'Your egg hatches after your first full week.' : nx ? `Your ${stageOf(w)[1].toLowerCase()} grows up again in ${nx[0] - w} full week${nx[0] - w === 1 ? '' : 's'}.` : 'Your dragon is fully grown.'; };
 function badgeCard() {
   const s = C.streak(state, today()), l = C.badges(state, today()), weeks = n => `${n} week${n === 1 ? '' : 's'}`;
   return `<div class="card"><h2>Streak</h2><p><b>${s.now ? `${weeks(s.now)} in a row` : 'No streak yet'}</b></p><p class="dim">${s.now ? `Best: ${weeks(s.best)}. ` : ''}Finish every ${C.noLifts() ? 'activity' : 'exercise'} in a week to keep it going. Lighter weeks count too.</p></div>
@@ -327,16 +335,17 @@ function viewYou() {
   const p = state.plan, adv = C.weightAdvice(state, today()), wk = C.weeklyAverages(state), t = today(), cur = state.body.find(b => b.date === t);
   const rows = [...state.body].sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="stack"><h1>You</h1>
-    <div class="card me">${lookWithPet('skip', 192)}
-      <div class="who"><h2>${esc(myName())}</h2><p>Level ${pr.level}. ${pr.xp} EXP</p></div>
+    <div class="card me">${den()}
+      <div class="who"><h2>${esc(myName())}</h2><p>Level ${pr.level}. ${pr.xp} EXP</p><p>${C.coins(state)} coins</p><p class="dim">${growLine()}</p></div>
       <div data-s="upperA">${bar(wk7.done, Math.max(wk7.total, 1), 'exercises')}</div><p class="dim">${wk7.full ? 'Week complete!' : `${wk7.done} of ${wk7.total} ${C.noLifts() ? 'activities' : 'exercises'} this week. Finish them all to level up.`}</p>${tourLine()}
       <label>Character name<input data-act="name" maxlength="12" autocomplete="off" autocapitalize="words" value="${esc(state.name)}" placeholder="Player 1"></label>
       <details ${ui.look ? 'open' : ''}><summary data-look>Make it look like me</summary>
         ${lookEditor()}
       </details>
       <details data-keep="wear" ${ui.open?.wear ? 'open' : ''}><summary>Outfits and backgrounds</summary>${wardrobe(pr.level)}</details>
-      <details data-keep="loot" ${ui.open?.loot ? 'open' : ''}><summary>Hats and pets: ${new Set(C.ownedLoot(state)).size} of ${Object.keys(LOOT).length}</summary>${lootBox()}</details></div>
-    ${badgeCard()}
+      <details data-keep="loot" ${ui.open?.loot ? 'open' : ''}><summary>My things: ${C.ownedLoot(state).length} of ${Object.keys(LOOT).length}</summary>${lootBox()}</details>
+      <details data-keep="shop" ${ui.open?.shop ? 'open' : ''}><summary>Shop: ${C.coins(state)} coins</summary>${shopBox()}</details></div>
+    ${teamCard()}${badgeCard()}
     <div class="card"><h2>My info</h2>${state.dob ? '' : '<p class="dim">Add your date of birth, so you can get a little sweet treat</p>'}
       ${Q.dobBoxes(ui.dob || Q.splitDob(state.dob, state.birthday), 'data-dob')}
       <div class="two"><label>Height (cm)<input id="ph" inputmode="decimal" autocomplete="off" value="${p.heightCm ?? ''}"></label><label>Weight today (kg)<input id="pw" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}" placeholder="${C.latestWeight(state) ?? ''}"></label></div>
@@ -451,6 +460,7 @@ async function pair(look = true) {
         if (JSON.stringify(m) !== JSON.stringify(state.mate)) { state.mate = m; save(); if (['meals', 'mate'].includes(ui.tab) && !ui.acct && !$('#dlg').open && !document.activeElement?.matches('input, select, textarea')) render(); }
       }
     }
+    if (C.keepTeam(state, today())) save();
     if (state.pair) {
       const id = state.pair, text = F.mateShare(state, today()), key = id + text;
       if (localStorage.getItem(PAIR) !== key) { await Cloud.pairPut(id, text); try { localStorage.setItem(PAIR, key); } catch { /* sent again next time */ } }
@@ -524,33 +534,69 @@ function levelUp(test) {
   p.querySelector('button').focus({ preventScroll: true });
 }
 // Every exercise done: a bonus stage and a chest come before the level up. It can wait, and the level counts either way.
-const lookWithPet = (id, size, look = state.look) => `<div class="withpet">${sprite(id, 'upperA', look, size)}${pet(look.pet, Math.round(size * .34))}</div>`;
+const lookWithPet = (id, size, look = state.look) => `<div class="withpet">${sprite(id, 'upperA', look, size)}${petArt(Math.round(size * .34), look.pet)}</div>`;
+// The companion hatches and grows with full weeks. Pets from chests can take its place.
+const petArt = (size, id = state.look.pet) => id === 'none' ? '' : PETS[id] ? pet(id, size) : buddy(C.fullWeeks(state).length, state.egg ?? 0, size);
+// Their room, with whatever they have put in it
+function den() {
+  const d = state.look.den || {}, at = (k, size) => d[k] ? `<span class="d-${k}">${pix(DECOR[d[k]][2], Math.round(DECOR[d[k]][2][0].length * size))}</span>` : '';
+  return `<div class="den">${at('wall', 4)}${at('sky', 5)}${at('left', 5)}${at('right', 5)}${sprite('skip', 'upperA', state.look, 192)}<span class="d-pet">${petArt(60)}</span></div>`;
+}
 function weekWon() {
   if (!C.stagesWaiting(state).includes(C.monday(state.active?.date || ui.day))) return levelUp();
   const p = $('#party'), s = C.nextStage(state, today()); clearTimeout(partyT); p.className = 'level'; p.hidden = false; ui.levelNext = true;
-  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Week done"><h1>WEEK DONE!</h1><div class="lift-art">${lookWithPet('hooray', 176)}</div><h2>${esc(s.foe)} is waiting</h2><p>Warm up with ${esc(s.name)}, beat the boss, then open your chest.</p><button class="btn main" data-act="play">Play</button><button class="link center" data-act="later">Save it for later</button></div>`;
+  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Week done"><h1>WEEK DONE!</h1><div class="lift-art">${lookWithPet('hooray', 176)}</div><h2>${esc(s.foe)} is waiting</h2><p>Play ${esc(s.name)}, beat the boss with your own exercises, then open your chest.</p><button class="btn main" data-act="play">Play</button><button class="link center" data-act="later">Save it for later</button></div>`;
   jingle([523, 659, 784], .1); p.querySelector('button').focus({ preventScroll: true });
 }
 let test = null; // a game being tried out from the More page: nothing is saved
+async function playTeam(t) {
+  closeParty(); let b = C.bossPower(state, C.monday(today())); if (!b.real) b = C.bossPower(state, C.addDays(C.monday(today()), -7)); // nothing trained yet this week
+  const s = { ...stageFor(t.n), id: 'boss', team: true, boss: t.boss, title: t.boss[0], how: bossOf(stageFor(0)).how, tune: `boss${(t.n * 2 + 3) % 8}`, week: C.monday(today()) };
+  const score = await play({ stage: s, look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], pet: petArt, ...b, boost: 25, sound: jingle, audio });
+  showChest(s, score);
+}
 async function playStage(s) {
-  closeParty(); const b = C.bossPower(state, s.week), o = { look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], ...b, sound: jingle, audio };
+  closeParty(); const b = C.bossPower(state, s.week), o = { look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], pet: petArt, ...b, sound: jingle, audio };
   // A good warm-up makes the first hit on the boss harder.
   const warm = s.only === 'boss' ? 0 : await play({ ...o, stage: s }), fight = s.only === 'warm' ? 0 : await play({ ...o, stage: bossOf(s), boost: b.boost + Math.round(Math.min(1, warm ?? 0) * 10) });
   const score = s.only ? warm || fight : (Math.min(1, warm ?? 0) + Math.min(1, fight ?? 0)) / 2;
+  showChest(s, score);
+}
+function showChest(s, score) {
   const p = $('#party'); p.className = 'level'; p.hidden = false; ui.chest = { s, score: score ?? 0 };
-  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest"><h1>YOUR CHEST!</h1><button class="chestbox" data-act="openchest" aria-label="Open the chest">${chest(false)}</button><p>Tap it to open</p></div>`;
+  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest"><h1>${s.team ? 'TEAM CHEST!' : 'YOUR CHEST!'}</h1><button class="chestbox" data-act="openchest" aria-label="Open the chest">${chest(false)}</button><p>Tap it to open</p></div>`;
   p.querySelector('button').focus({ preventScroll: true });
 }
 function openIt() {
-  const { s, score } = ui.chest, got = C.rollChest(state, score), [kind, id] = (got.item || '').split(':'), p = $('#party'), next = test ? false : ui.levelNext; ui.chest = null;
-  if (!test) { state.games[s.week] = [got.xp, got.item]; save(); render(); }
-  const what = got.item && LOOT[got.item];
-  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest opened"><div class="chestbox">${chest(true, 120)}</div><h1>+${got.xp} EXP</h1>${what ? `<div class="lift-art">${kind === 'pet' ? pet(id, 112).replace('"pix pet"', '"pix pet bob"') : sprite('hooray', 'upperA', { ...state.look, top: id }, 160)}</div><p class="rare">${what[1]} ${kind === 'pet' ? 'pet' : 'hat'}!</p><h2>${what[0]}</h2>` : '<p>No hat or pet in this one. There is always one in your third chest at the latest.</p>'}${test ? '<p>Just a test. Nothing was saved.</p>' : ''}
-    ${what && !test ? `<button class="btn main" data-act="wearloot" data-k="${kind === 'pet' ? 'pet' : 'top'}" data-v="${id}">${kind === 'pet' ? 'Take it with me' : 'Put it on'}</button><button class="link center" data-act="chestdone">Not now</button>` : `<button class="btn main" data-act="chestdone">${next ? 'Level up' : 'Continue'}</button>`}</div>`;
+  const { s, score } = ui.chest, got = C.rollChest(state, score, undefined, s.team), [kind, id] = (got.item || '').split(':'), p = $('#party'), next = test ? false : ui.levelNext, what = got.item && LOOT[got.item]; ui.chest = null;
+  if (s.team) got.coins *= 2;
+  if (!test) { if (s.team) { state.prizes.push([got.coins, got.item]); state.team.won++; } else { state.games[s.week] = [got.coins, got.item]; ui.walk = true; } save(); render(); }
+  const art = !what ? '' : kind === 'pet' ? pet(id, 112).replace('"pix pet"', '"pix pet bob"') : kind === 'room' ? pix(DECOR[id][2], 120, 'bob') : sprite('hooray', 'upperA', { ...state.look, top: id }, 160), noun = { pet: 'pet', room: 'room item', hat: 'hat' }[kind];
+  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest opened"><div class="chestbox">${chest(true, 120)}</div><h1>+${got.coins} COINS</h1>${what ? `<div class="lift-art">${art}</div><p class="rare">${what[1]} ${noun}!</p><h2>${what[0]}</h2>` : '<p>Just coins in this one. Spend them in the shop on the You page.</p>'}${s.team && !test ? `<p>${esc(state.mate?.name || 'Your partner')} gets a chest too.</p>` : ''}${test ? '<p>Just a test. Nothing was saved.</p>' : ''}
+    ${what && !test ? `<button class="btn main" data-act="wearloot" data-v="${got.item}">${{ pet: 'Take it with me', room: 'Put it in my room', hat: 'Put it on' }[kind]}</button><button class="link center" data-act="chestdone">Not now</button>` : `<button class="btn main" data-act="chestdone">${next ? 'Level up' : 'Continue'}</button>`}</div>`;
   jingle(what ? [523, 659, 784, 1047, 1319] : [659, 784, 1047], .1); if (what) fireworks(); p.querySelector('button').focus({ preventScroll: true });
 }
+const useItem = (item, on = true) => { const [kind, id] = item.split(':'), l = state.look; if (kind === 'pet') l.pet = id; else if (kind === 'hat') l.top = id; else { const at = DECOR[id][3]; l.den = { ...l.den }; if (on) l.den[at] = id; else delete l.den[at]; } };
+
+/* ---------- world map: one stop for each boss beaten, a new area every four ---------- */
+function viewMap() {
+  const n = Object.keys(state.games).length, here = areaOf(n), from = ui.walk && n ? n - 1 : n, seen = [...Array(here.i + 1)].map((_, i) => i).reverse();
+  const area = (i, locked) => { const base = i * 4, me = i === here.i, start = from < base ? [-6, 60] : STOPS[from - base];
+    return `<div class="card area ${locked ? 'off' : ''}"><h2>${locked ? 'Next: ' : ''}${areaOf(base).name}</h2><div class="map" ${me && ui.walk ? 'data-walk' : ''}>${land(i)}${STOPS.map(([x, y], k) => { const w = base + k, done = w < n; return `<span class="stop ${done ? 'done' : ''} ${w === n ? 'now' : ''}" style="left:${x}%;top:${y}%" role="img" aria-label="Stop ${w + 1}${done ? ', beaten' : w === n ? `, ${esc(stageFor(w).foe)}` : ''}">${done ? `<svg viewBox="3 6 10 8" width="18" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : pix(stageFor(w).boss[2], 38)}</span>`; }).join('')}${me ? `<span class="walker" style="left:${start[0]}%;top:${start[1]}%">${sprite(ui.walk ? 'walk' : 'hooray', 'upperA', state.look, 64)}${petArt(26)}</span>` : ''}</div>${me ? `<p class="dim">Stop ${n % 4 + 1} of 4. ${esc(stageFor(n).foe)} is next.</p>` : locked ? `<p class="dim">Opens after ${base - n} more ${base - n === 1 ? 'boss' : 'bosses'}.</p>` : ''}</div>`; };
+  return `<div class="stack"><button class="link" data-act="tab" data-t="you">Back to You</button><h1>World map</h1>${C.stagesWaiting(state).length ? '<button class="btn main" data-act="play">Fight the boss</button>' : ''}${area(here.i)}${area(here.i + 1, true)}${seen.slice(1).map(i => area(i)).join('')}</div>`;
+}
+// Walk to the new stop once the map is on screen
+function walkOn() {
+  const el = document.querySelector('[data-walk] .walker'); if (!el) return; const n = Object.keys(state.games).length, [x, y] = STOPS[n % 4]; ui.walk = false;
+  setTimeout(() => { if (!el.isConnected) return; el.style.left = `${x}%`; el.style.top = `${y}%`; setTimeout(() => { if (el.isConnected) el.innerHTML = sprite('hooray', 'upperA', state.look, 64) + petArt(26); }, 1700); }, 500);
+}
+function teamCard() {
+  if (!state.mate) return ''; const t = C.teamBoss(state, today()), who = esc(state.mate.name);
+  if (!t) return `<div class="card"><h2>Team boss</h2><p class="dim">You and ${who} can wear down one big boss together. Swap partner links again from the Meals page to start.</p></div>`;
+  return `<div class="card"><h2>Team boss: ${t.boss[0]}</h2><div class="foeline">${pix(t.boss[2], 96)}<div class="grow"><p>${t.waiting ? 'Worn out! Land the final blow.' : `${t.left} of ${C.TEAM_HP} health left.`}</p><p class="dim">Hits so far: you ${t.mine}, ${who} ${t.synced ? t.theirs : 'not in yet'}.</p></div></div>${t.waiting ? '<button class="btn main" data-act="playteam">Final blow</button>' : `<p class="dim">Every bit of training you both do hits it. A full week is 100. There is no time limit, and you both get a chest.</p>`}</div>`;
+}
 const tourLine = () => { const s = C.nextStage(state, today()), wait = C.stagesWaiting(state).length;
-  return `<div class="foeline">${pix(s.boss[2], 56)}<p class="grow">${wait ? `${esc(s.foe)} is ready to fight.` : C.weekProgress(state, today()).full ? `Beaten! Next week's boss: ${esc(s.foe)}.` : `This week's boss: ${esc(s.foe)}. Finish the week to fight it.`}</p></div>${wait ? '<button class="btn main" data-act="play">Fight the boss</button>' : ''}`; };
+  return `<div class="foeline">${pix(s.boss[2], 56)}<p class="grow">${wait ? `${esc(s.foe)} is ready to fight.` : C.weekProgress(state, today()).full ? `Beaten! Next week's boss: ${esc(s.foe)}.` : `This week's boss: ${esc(s.foe)}. Finish the week to fight it.`}</p></div>${wait ? '<button class="btn main" data-act="play">Fight the boss</button>' : ''}<button class="btn" data-act="map">World map</button>`; };
 // Run a change, and celebrate if it is what finished the week.
 const weekFull = () => { const d = state.active?.date || ui.day; return C.weekProgress(state, d).full; };
 
@@ -584,7 +630,7 @@ const PRIVACY = () => [
   ['Why', 'Only to keep your log safe and move it between your phones. It is not sold, used for adverts or shared. It is saved because you agreed to it, and you can stop at any time.'],
   ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure.`],
   ['Who can see it', 'You, when you are signed in. Other people using the app can’t. The person who runs the app could open it in Firebase, and would only do that to fix a problem or if you ask.'],
-  ['Cooking for two', 'If you send your partner link while signed in, a small extra copy of what is in the link is kept up to date online so your meals stay matched. Only someone signed in with that link can read it. It is deleted when you stop cooking for two or delete your account.'],
+  ['Cooking for two', 'If you send your partner link while signed in, a small extra copy of what is in the link, and how much of each week’s training you have finished, is kept up to date online for matched meals and the team boss. Only someone signed in with that link can read it. It is deleted when you stop cooking for two or delete your account.'],
   ['How long', 'Until you delete your account under More. That removes the online copy straight away. Google may take longer to clear its own backups.'],
   ['Your choices', `You can save a full copy under More, correct anything in the app, or delete it all. For questions, or to ask for any of this, email ${esc(Cloud.project.contact)}. You can also complain to your data protection authority.`],
 ];
@@ -651,7 +697,7 @@ function viewMore() {
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>` : ''}
     ${alertCard()}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
-    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${[...GAMES, RUSH].map((g, i) => `<button class="btn" data-act="testgame" data-v="${i % 3}" data-b="${g[0]}">${g[1]}</button>`).join('')}${BOSSES.map((b, i) => `<button class="btn" data-act="testgame" data-v="${i}" data-b="boss">Boss: ${b[0]}</button>`).join('')}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : ''}
+    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${[...GAMES, RUSH].map((g, i) => `<button class="btn" data-act="testgame" data-v="${i % 3}" data-b="${g[0]}">${g[1]}</button>`).join('')}${BOSSES.map((b, i) => `<button class="btn" data-act="testgame" data-v="${i}" data-b="boss">Boss: ${b[0]}</button>`).join('')}<button class="btn" data-act="testteam">Team boss</button><button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
     <div class="card"><h2>Reset app</h2><p class="dim">Deletes everything on this phone and starts again from the welcome screen.</p><button class="btn" data-act="reset">Reset app</button></div>
@@ -667,7 +713,7 @@ const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once
   ${ui.update ? '<button class="btn" data-act="update">Update now</button>' : ''}${hasData() ? '<button class="link center" data-act="backup">Save a backup first</button>' : ''}</div>`;
 
 /* ---------- render ---------- */
-const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate };
+const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap };
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
 let sceneLook = '', goT;
 function scene() {
@@ -718,8 +764,8 @@ function render(top) {
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   $('#app').innerHTML = VIEWS[ui.tab]();
-  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ lifts: 'you', mate: 'meals' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
-  bindCharts(); tick(); wake();
+  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ lifts: 'you', map: 'you', mate: 'meals' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
+  bindCharts(); tick(); wake(); if (ui.walk && ui.tab === 'map') walkOn();
   if (top) scrollTo(0, 0);
 }
 
@@ -870,8 +916,13 @@ const ACT = {
   play: () => { unlockAudio(); test = null; if (C.stagesWaiting(state).length) playStage(C.nextStage(state, today())); },
   later: () => { ui.levelNext = false; levelUp(); },
   openchest: () => { if (ui.chest) openIt(); },
-  wearloot: d => { state.look[d.k] = d.v; save(); render(); ACT.chestdone(); },
-  chestdone: () => { const up = ui.levelNext && !test; test = null; ui.levelNext = false; fxRun++; $('#fx').hidden = true; closeParty(); if (up) levelUp(); else render(); },
+  wearloot: d => { useItem(d.v); save(); render(); ACT.chestdone(); },
+  use: d => { const id = d.v.slice(5), room = d.v.startsWith('room:') && id, l = state.look; if (d.v === 'hat:none') delete l.top; else if (d.v === 'pet:buddy') delete l.pet; else useItem(d.v.startsWith('room:') ? d.v : d.v, !(room && l.den?.[DECOR[room][3]] === room)); save(); render(); },
+  buy: async d => { const x = LOOT[d.v]; if (!x || !await ask(`Buy ${x[0]}?`, `It costs ${PRICE[x[1]]} of your ${C.coins(state)} coins.`, 'Buy it') || !C.buy(state, d.v)) return; useItem(d.v); save(); render(); jingle([784, 1047, 1319], .09); toast(`${x[0]} is yours`); },
+  map: () => { ui.tab = 'map'; render(true); },
+  playteam: () => { unlockAudio(); test = null; const t = C.teamBoss(state, today()); if (t?.waiting) playTeam(t); },
+  testteam: () => { unlockAudio(); test = true; ui.levelNext = false; playTeam({ n: 0, boss: TEAM[Math.floor(Math.random() * TEAM.length)] }); },
+  chestdone: () => { const up = ui.levelNext && !test; test = null; ui.levelNext = false; fxRun++; $('#fx').hidden = true; closeParty(); if (up) levelUp(); else if (ui.walk) ACT.map(); else render(); },
   testgame: d => { unlockAudio(); test = true; ui.levelNext = false; playStage({ ...stageFor(+d.v, d.b === 'rush'), only: d.b === 'boss' ? 'boss' : 'warm', week: C.monday(today()) }); },
   endrun: endRun,
   reset: () => {
@@ -930,7 +981,7 @@ const ACT = {
   },
   testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
-  closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; },
+  closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; if (ui.walk) ACT.map(); },
   finish: async () => {
     const a = state.active, got = a.entries.some(x => x.sets.length || x.done), missing = a.entries.filter((x, i) => !isDone(i)).length;
     if (!got) return toast('Log at least one set, or discard the session.');

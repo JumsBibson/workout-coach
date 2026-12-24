@@ -39,4 +39,4 @@ Run the logic tests with `npm test`.
 Fonts: Press Start 2P and VT323, both under the SIL Open Font License (see `fonts/`).
 
 ## Bonus stages
-Each full week ends with a quick warm-up game, a boss fight and a chest. None of them can be lost or missed, and the level counts either way. Chests give bonus EXP and sometimes a hat or a pet. The art, bosses and odds are in `loot.js`, the games are in `game.js` and their tunes are in `music.js`.
+Each full week ends with a quick game, a boss fight, a chest and a walk along the world map. The boss fight is a rhythm game: the exercises logged that week come down four lanes (push, pull, legs, move) in time with the music. None of it can be lost or missed, and the level counts either way. Chests give coins and sometimes a hat, pet or room item. An egg hatches after the first full week and grows. Matched partners also share a team boss. The art, bosses and odds are in `loot.js`, the games are in `game.js` and their tunes are in `music.js`.
