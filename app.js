@@ -563,18 +563,30 @@ async function playStage(s) {
   showChest(s, score);
 }
 function showChest(s, score) {
-  const p = $('#party'); p.className = 'level'; p.hidden = false; ui.chest = { s, score: score ?? 0 };
-  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest"><h1>${s.team ? 'TEAM CHEST!' : 'YOUR CHEST!'}</h1><button class="chestbox" data-act="openchest" aria-label="Open the chest">${chest(false)}</button><p>Tap it to open</p></div>`;
+  const p = $('#party'); p.className = 'level'; p.hidden = false; ui.chest = { s, score: score ?? 0, taps: 0, need: TAPS[Math.floor(Math.random() * TAPS.length)] };
+  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest"><h1>${s.team ? 'TEAM CHEST!' : 'YOUR CHEST!'}</h1><button class="chestbox" data-act="openchest" aria-label="Open the chest">${chest(false)}</button><p id="chestsay" aria-live="polite">Tap it to open</p></div>`;
   p.querySelector('button').focus({ preventScroll: true });
 }
+// It takes a surprise number of taps. Each one shakes it harder and makes it glow brighter, until it bursts.
+const TAPS = [10, 15, 20, 25];
+function hitChest() {
+  const c = ui.chest, el = $('.chestbox'); if (!c || !el) return; const k = ++c.taps / c.need; if (k >= 1) return openIt();
+  el.style.setProperty('--glow', k.toFixed(2)); el.classList.add('hit'); el.classList.remove('jolt'); void el.offsetWidth; el.classList.add('jolt');
+  const say = k < .3 ? 'Keep tapping!' : k < .6 ? 'It is starting to glow!' : k < .85 ? 'Harder!' : 'Nearly there!', p = $('#chestsay'); if (p.textContent !== say) p.textContent = say;
+  jingle([262 * 2 ** (k * 1.5)], .05); navigator.vibrate?.(10 + Math.round(k * 30));
+}
+const COIN = pix(['..yyyy..', '.yyyyyy.', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', '.yyyyyy.', '..YYYY..'], 24);
+const coinBurst = () => `<div class="coins" aria-hidden="true">${[...Array(26)].map((_, i) => `<i style="--x:${Math.round((Math.random() - .5) * 340)}px;--y:${-Math.round(120 + Math.random() * 240)}px;--d:${(i % 6) * .05}s">${COIN}</i>`).join('')}</div>`;
 function openIt() {
   const { s, score } = ui.chest, got = C.rollChest(state, score, undefined, s.team), [kind, id] = (got.item || '').split(':'), p = $('#party'), next = test ? false : ui.levelNext, what = got.item && LOOT[got.item]; ui.chest = null;
   if (s.team) got.coins *= 2;
   if (!test) { if (s.team) { state.prizes.push([got.coins, got.item]); state.team.won++; } else { state.games[s.week] = [got.coins, got.item]; ui.walk = true; } save(); render(); }
-  const art = !what ? '' : kind === 'pet' ? pet(id, 112).replace('"pix pet"', '"pix pet bob"') : kind === 'room' ? pix(DECOR[id][2], 120, 'bob') : sprite('hooray', 'upperA', { ...state.look, top: id }, 160), noun = { pet: 'pet', room: 'room item', hat: 'hat' }[kind];
-  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest opened"><div class="chestbox">${chest(true, 120)}</div><h1>+${got.coins} COINS</h1>${what ? `<div class="lift-art">${art}</div><p class="rare">${what[1]} ${noun}!</p><h2>${what[0]}</h2>` : '<p>Just coins in this one. Spend them in the shop on the You page.</p>'}${s.team && !test ? `<p>${esc(state.mate?.name || 'Your partner')} gets a chest too.</p>` : ''}${test ? '<p>Just a test. Nothing was saved.</p>' : ''}
-    ${what && !test ? `<button class="btn main" data-act="wearloot" data-v="${got.item}">${{ pet: 'Take it with me', room: 'Put it in my room', hat: 'Put it on' }[kind]}</button><button class="link center" data-act="chestdone">Not now</button>` : `<button class="btn main" data-act="chestdone">${next ? 'Level up' : 'Continue'}</button>`}</div>`;
-  jingle(what ? [523, 659, 784, 1047, 1319] : [659, 784, 1047], .1); if (what) fireworks(); p.querySelector('button').focus({ preventScroll: true });
+  const art = !what ? '' : kind === 'pet' ? pet(id, 84).replace('"pix pet"', '"pix pet bob"') : kind === 'room' ? pix(DECOR[id][2], 96, 'bob') : '', jumper = sprite('hooray', 'upperA', kind === 'hat' ? { ...state.look, top: id } : state.look, 130), noun = { pet: 'pet', room: 'room item', hat: 'hat' }[kind];
+  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest opened"><div class="chestbox">${chest(true, 120)}</div><h1>+${got.coins} COINS</h1><div class="jumper">${jumper}${art}</div>${what ? `<p class="rare">${what[1]} ${noun}!</p><h2>${what[0]}</h2>` : '<p>Just coins in this one. Spend them in the shop on the You page.</p>'}${s.team && !test ? `<p>${esc(state.mate?.name || 'Your partner')} gets a chest too.</p>` : ''}${test ? '<p>Just a test. Nothing was saved.</p>' : ''}
+    ${what && !test ? `<button class="btn main" data-act="wearloot" data-v="${got.item}">${{ pet: 'Take it with me', room: 'Put it in my room', hat: 'Put it on' }[kind]}</button><button class="link center" data-act="chestdone">Not now</button>` : `<button class="btn main" data-act="chestdone">${next ? 'Level up' : 'Continue'}</button>`}</div>${coinBurst()}`;
+  // Someone still tapping fast shouldn't press a button they haven't seen yet.
+  const bs = p.querySelectorAll('.btn, .link'); bs.forEach(b => { b.disabled = true; }); setTimeout(() => { bs.forEach(b => { b.disabled = false; }); bs[0].focus({ preventScroll: true }); }, 1100);
+  navigator.vibrate?.([60, 40, 120]); jingle(what ? [523, 659, 784, 1047, 1319] : [659, 784, 1047], .1); fireworks();
 }
 const useItem = (item, on = true) => { const [kind, id] = item.split(':'), l = state.look; if (kind === 'pet') l.pet = id; else if (kind === 'hat') l.top = id; else { const at = DECOR[id][3]; l.den = { ...l.den }; if (on) l.den[at] = id; else delete l.den[at]; } };
 
@@ -915,7 +927,7 @@ const ACT = {
   testlevel: () => { unlockAudio(); levelUp(true); },
   play: () => { unlockAudio(); test = null; if (C.stagesWaiting(state).length) playStage(C.nextStage(state, today())); },
   later: () => { ui.levelNext = false; levelUp(); },
-  openchest: () => { if (ui.chest) openIt(); },
+  openchest: () => { unlockAudio(); hitChest(); },
   wearloot: d => { useItem(d.v); save(); render(); ACT.chestdone(); },
   use: d => { const id = d.v.slice(5), room = d.v.startsWith('room:') && id, l = state.look; if (d.v === 'hat:none') delete l.top; else if (d.v === 'pet:buddy') delete l.pet; else useItem(d.v.startsWith('room:') ? d.v : d.v, !(room && l.den?.[DECOR[room][3]] === room)); save(); render(); },
   buy: async d => { const x = LOOT[d.v]; if (!x || !await ask(`Buy ${x[0]}?`, `It costs ${PRICE[x[1]]} of your ${C.coins(state)} coins.`, 'Buy it') || !C.buy(state, d.v)) return; useItem(d.v); save(); render(); jingle([784, 1047, 1319], .09); toast(`${x[0]} is yours`); },

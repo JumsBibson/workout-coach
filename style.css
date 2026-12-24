@@ -234,3 +234,12 @@ body.gaming { overflow: hidden; }
 .walker { position: absolute; display: flex; align-items: flex-end; margin: -46px 0 0 -44px; transition: left 1.7s steps(20), top 1.7s steps(20); z-index: 1; } .walker .sprite { background: none; --p-floor: transparent; --t: .5s; } .walker .pet { margin-left: -20px; } .map { overflow: hidden; }
 .chip .pix { flex: none; } .chip small { display: block; }
 .chip .pix { background: #23264a; box-shadow: 0 0 0 4px #23264a; margin: 4px; }
+
+/* Tapping a chest open */
+.chestbox { --glow: 0; touch-action: manipulation; position: relative; isolation: isolate; user-select: none; -webkit-user-select: none; } button.chestbox::before { content: ""; position: absolute; z-index: -1; inset: -12px 10%; background: radial-gradient(#fff6c8, #ffcb3d 35%, transparent 68%); opacity: var(--glow); scale: calc(.7 + var(--glow) * .5); }
+button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestbox.hit .shut { animation: none; } .chestbox.jolt .shut { animation: jolt .16s steps(4); }
+@keyframes jolt { 25% { translate: calc(-4px - 10px * var(--glow)) 0; rotate: calc(-3deg - 7deg * var(--glow)); } 50% { translate: calc(4px + 10px * var(--glow)) -4px; rotate: calc(3deg + 7deg * var(--glow)); } 75% { translate: calc(-2px - 6px * var(--glow)) 0; rotate: calc(-2deg - 4deg * var(--glow)); } }
+.coins { position: absolute; left: 50%; top: 42%; width: 0; height: 0; pointer-events: none; z-index: 1; } .coins i { position: absolute; margin: -12px; opacity: 0; animation: coin 1.5s var(--d) both; } @keyframes coin { 0% { opacity: 1; translate: 0 0; animation-timing-function: cubic-bezier(.1,.7,.4,1); } 40% { opacity: 1; translate: calc(var(--x) * .6) var(--y); animation-timing-function: cubic-bezier(.6,0,.9,.4); } 95% { opacity: 1; } 100% { opacity: 0; translate: var(--x) 460px; } }
+.jumper { display: flex; justify-content: center; align-items: flex-end; gap: 12px; padding-top: 34px; } .jumper .sprite { background: none; --p-floor: transparent; --t: .56s; animation: hop .28s cubic-bezier(.2,.7,.4,1) 12 alternate; } #party .btn:disabled, #party .link:disabled { opacity: .5; }
+@media (max-height: 660px) { .jumper { padding-top: 16px; } .jumper .sprite { width: 88px; height: auto; } .jumper .pix { width: 64px; height: auto; } }
+@media (prefers-reduced-motion: reduce) { .chestbox.jolt .shut, .jumper .sprite { animation: none; } .coins { display: none; } }
