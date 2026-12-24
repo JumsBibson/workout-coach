@@ -376,6 +376,9 @@ POSES.guard = POSES.box.slice(0, 2);
 const rise = { S: [14, 13], H: [14, 20], D: [15, 8], K: [13, 25], F: [12, 29], K2: [18, 22], F2: [16, 26], E: [18, 9], W: [18, 3], E2: [12, 17], W2: [16, 18], bare: true };
 POSES.spin = [{ ...rise, S: [14, 20], H: [11, 24], D: [16, 15], K: [17, 26], F: [18, 29], K2: [8, 26], F2: [5, 29], E: [10, 23], W: [8, 27], E2: [18, 23], W2: [21, 19] }, { ...rise, S: [14, 15], H: [12, 21], D: [16, 10], K: [16, 25], F: [18, 29], K2: [9, 24], F2: [6, 29], E: [17, 19], W: [21, 15], E2: [16, 20], W2: [19, 17] },
   rise, { ...rise, turned: 'us' }, { ...rise, flip: true }, { ...rise, flip: true, E2: [11, 16], W2: [13, 19] }, { ...rise, turned: 'away' }, { ...rise, E2: [11, 16], W2: [13, 19] }, { ...rise, K: [12, 24], F: [10, 28], F2: [18, 28], E: [12, 17], W: [15, 13], E2: [19, 16], W2: [22, 13] }];
+// Winning: stand tall, then throw one fist in the air and hold it there.
+const proud = { E2: [23, 16], W2: [20, 19], bare: true };
+POSES.win = [front({ ...proud, E: [8, 17], W: [8, 21] }), front({ ...proud, E: [7, 15], W: [9, 10] }), front({ ...proud, E: [9, 8], W: [10, 2] }), front({ ...proud, E: [9, 9], W: [10, 3] })];
 // Running with both hands up to catch.
 const reach = { E: [18, 8], W: [20, 4], E2: [21, 9], W2: [24, 5], bare: true };
 POSES.catch = [{ ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [18, 22], F: [19, 28], K2: [11, 23], F2: [6, 24] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [14, 24], F: [13, 29], K2: [16, 23], F2: [11, 25] },
@@ -386,7 +389,7 @@ POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ..
   front({ bare: true, ...turnRope(20), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] }), front({ bare: true, ...turnRope(18), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
+const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
   { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },

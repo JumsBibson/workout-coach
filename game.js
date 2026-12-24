@@ -13,6 +13,9 @@ const DISH = ['Burger', 'Eggs', 'Salad', 'Noodles', 'Pizza'];
 const food = () => { const i = Math.floor(Math.random() * FOODS.length); return prop(`food:${i}`, FOODS[i], 32); };
 // Shows one picture of a pose at a time, for games that decide when the character moves.
 const flick = el => { const l = [...el.querySelectorAll('.fr, .hf')]; let now = -1; return i => { if (i !== now) { now = i; l.forEach((f, j) => { f.style.visibility = i === j ? 'visible' : 'hidden'; }); } }; };
+// The victory pose: standing still, one fist thrown in the air and held there. Call it with the seconds since the win.
+const wide16 = (id, from, look, size) => hd16() ? Math.round(size * hd16().wide(id, look.fem) / hd16().wide(from, look.fem)) : size;
+const victor = (el, shirt, look, size, flip) => { el.classList.add('still'); el.innerHTML = sprite('win', shirt, look, size, flip); const show = flick(el); show(0); return t => show(t < .28 ? 0 : t < .4 ? 1 : 2 + Math.floor((t - .4) / .5) % 2); };
 const buzz = n => navigator.vibrate?.(n);
 
 // o: { stage, look, partner: [look, name], pet: size => picture, moves, boost, power, sound, audio }. Gives a score from 0 to 1, or null if it was skipped.
@@ -45,7 +48,7 @@ const LANES = [['Push', '#e0344c', 'ArrowLeft'], ['Pull', '#4f8be8', 'ArrowDown'
 const ARROW = pix(['...w...', '..www..', '.wwwww.', 'wwwwwww', '..www..', '..www..', '..www..'], 24);
 const TURN = [-90, 180, 0, 90];
 // How much quicker the music and the fight get as the weeks go by
-const pace = s => 1 + (s.id === 'boss' ? Math.min(.08, s.round * .01) : Math.min(.2, s.round * .02));
+const pace = s => 1 + (s.id === 'boss' || s.id === 'box' ? Math.min(.08, s.round * .01) : Math.min(.2, s.round * .02));
 // Which exercise comes when: they take turns, without the same lane twice in a row if that can be helped.
 export function chart(moves, len, bar, round) {
   const fast = len * 2 < .31 ? 3 : 2, late = Math.max(.2, .4 - round * .03), // a gallop to start with, then every beat
@@ -128,7 +131,7 @@ const PLAY = {
       swing.style.transform = `translateY(${Math.round(-Math.sin(hop * Math.PI) * 16)}px) rotate(${(Math.round(ang * 57.3 * 2) / 2).toFixed(1)}deg)`; const face = dent > 0 ? act === 'up' ? 2 : 1 : 0; bags.forEach((b, i) => { b.style.opacity = i === face ? 1 : 0; });
       st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : '';
       const f = act && MOVES[act][1]; if (act === 'duck') { show(at < .05 || (at > .42 && at < .5) ? f : at < .5 ? f + 1 : 0); if (at > .5) act = null; } else if (act) { show(at < .03 ? f : at < .19 ? f + 1 : f); if (at > .25) act = null; } else show(Math.floor(t / .32) % 2);
-      bar(1 - t / time); if (t >= time) { ids.forEach(off); st.style.translate = ''; finish(hits / Math.max(1, out * .88), `${hits} clean moves!`); }
+      bar(1 - t / time); if (t >= time) { ids.forEach(off); st.style.translate = ''; const w = wide16('win', 'box', look, size), pose = victor(me, 'upperA', look, w); put(me, 2 + (size - w) / 2, ring - w); let s = 0; const id = setInterval(() => { s += .1; pose(s); if (s > 2 || !me.isConnected) clearInterval(id); }, 100); finish(hits / Math.max(1, out * .88), `${hits} clean moves!`); }
     };
   },
   boss({ st, W, H, on, look, partner, pet, say, bar, finish, over, stage, sound, audio, moves, boost, tune }) {
@@ -152,23 +155,23 @@ const PLAY = {
       say(`${n.name}! ${n.gold ? 'CRITICAL!' : q === 2 ? 'Perfect!' : 'Good!'}${run > 3 ? ` x${run}` : ''}`);
     };
     // The final blow: coil, dash in, and a spinning uppercut. The boss is thrown up, turns over, and comes down flat on its back.
-    let ko = 0, spin = null, hitIt = false, down = 0, cheer = false; const wide = H16 ? Math.round(size * H16.wide('spin', look.fem) / H16.wide('guard', look.fem)) : size, flat = H16?.hasFoe(stage.boss[0]) ? big * .24 : 0, from = mx - (ally ? W * .14 : 0), to = W - big - 4 - wide * .3, AIR = 1.15;
+    let ko = 0, spin = null, hitIt = false, down = 0, real = 0, won = null, stood = 0; const wide = wide16('spin', 'guard', look, size), tall = wide16('win', 'guard', look, size), SLOW = .36, flat = H16?.hasFoe(stage.boss[0]) ? big * .24 : 0, from = mx - (ally ? W * .14 : 0), to = W - big - 4 - wide * .3, AIR = 1.15;
     const lift = Math.max(24, Math.min(top * .36, top - wide - 2)), toss = Math.min(top * .72, top - big * .7), blaze = H16 ? node([0, 1, 2, 3].map(i => prop(`blaze:${i}`, null, Math.round(wide * .44))).join(''), 'bolt fire') : null; if (blaze) { blaze.hidden = true; st.insertBefore(blaze, me); }
     const dust = () => { for (let i = 0; i < 8; i++) { const d = node('', 'dust'); d.style.cssText = `left:${W - big / 2 - 8}px;top:${top - 16}px;--x:${(i - 3.5) * big * .16}px;--y:${-10 - (i % 3) * 12}px`; setTimeout(() => d.remove(), 600); } };
     const finale = dt => {
-      const was = ko; ko += dt; const at = s => was < s && ko >= s, ground = top - wide - 6; let x = from, y = 0, shake = 0;
+      ko += dt * (hitIt && !down ? SLOW : 1); if (hitIt) real += dt; const ground = top - wide - 6; let x = from, y = 0, shake = 0;
       if (ko < .35) x += Math.floor(ko / .05) % 2 * 2; else if (ko < .52) x = from + (to - from) * (ko - .35) / .17; else x = to + (from - to) * .7 * Math.max(0, Math.min(1, (ko - 1) / .48));
-      if (ko >= .52 && !hitIt) { hitIt = true; hp = 0; bar(0); thump(audio, 'big'); buzz(90); flash(to + wide * .62, top - wide * .55); say('FINAL BLOW!'); }
+      if (ko >= .52 && !hitIt) { hitIt = true; hp = 0; bar(0); thump(audio, 'big'); buzz(90); flash(to + wide * .62, top - wide * .55); say('FINAL BLOW!'); st.classList.add('slow'); tune.speed(.5); }
       if (ko < .52) spin(0); else if (ko < .6) spin(1); else if (ko < 1.3) { spin(2 + Math.floor((ko - .6) / .065) % 6); } else if (ko < 1.48) spin(8); else if (ko < 1.75) spin(0);
       if (ko >= .6 && ko < 1.48) y = Math.sin((ko - .6) / .88 * Math.PI) * lift;
-      if (ko >= 1.75 && !cheer) { cheer = true; me.classList.remove('still'); me.innerHTML = sprite('hooray', 'upperA', look, size); if (ally) ally.innerHTML = sprite('hooray', 'upperB', partner[0], size, true); } put(me, x, cheer ? top - size - 6 : ground - y);
+      if (ko >= 1.75) { if (!won) { const a = victor(me, 'upperA', look, tall), p = ally && wide16('win', 'guard', partner[0], size), b = ally && victor(ally, 'upperB', partner[0], p, true); won = s => { a(s); b?.(s); }; if (ally) put(ally, Math.max(-p * .2, x + (wide - tall) / 2 - p * .52), top - p - 6); } won(stood += dt); } put(me, won ? x + (wide - tall) / 2 : x, won ? top - tall - 6 : ground - y);
       if (blaze) { blaze.hidden = ko < .52 || ko > 1.25; const back = Math.floor((ko - .6) / .065) % 6; const left = back === 2 || back === 3; put(blaze, x + wide * (left ? .16 : .44), Math.max(0, ground - y + wide * .02), left ? 'scaleX(-1)' : ''); }
       if (hitIt) { // up, over and down, then one small bounce
         const u = Math.min(1, (ko - .52) / AIR), v = Math.max(0, Math.min(1, (ko - .52 - AIR) / .3)), h = 4 * u * (1 - u) * toss + 4 * v * (1 - v) * 18, turn = Math.round(u * 450 / 15) * 15; foe.classList.toggle('ouch', true);
-        if (u >= 1 && !down) { down = 1; thump(audio, 'big'); buzz([60, 30, 60]); dust(); } put(foe, W - big - 4, top - big - 6 + flat * u - h, `rotate(${turn}deg)`); if (u >= 1 && v < 1) shake = 4;
+        if (u >= 1 && !down) { down = 1; st.classList.remove('slow'); tune.speed(1); thump(audio, 'big'); buzz([60, 30, 60]); dust(); } put(foe, W - big - 4, top - big - 6 + flat * u - h, `rotate(${turn}deg)`); if (u >= 1 && v < 1) shake = 4;
       }
-      if (ko < .75 && hitIt) shake = 3; st.style.translate = shake ? `${Math.round(rand(-shake, shake))}px ${Math.round(rand(-shake, shake))}px` : '';
-      if (ko > 2.5) { st.style.translate = ''; finish(good / (notes.length * .9), `FINAL BLOW! ${stage.boss[0]} is beaten!`); }
+      if (hitIt && real < .25) shake = 3; st.style.translate = shake ? `${Math.round(rand(-shake, shake))}px ${Math.round(rand(-shake, shake))}px` : '';
+      if (ko > 3.1) { st.style.translate = ''; finish(good / (notes.length * .9), `FINAL BLOW! ${stage.boss[0]} is beaten!`); }
     };
     const press = i => { if (over()) return; const b = tap[i]; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 110); const n = notes.find(x => !x.over && x.lane === i && Math.abs(x.at - pos) * len < .24); if (n) judge(n, Math.abs(n.at - pos) * len < .11 ? 2 : 1); };
     tap.forEach((b, i) => { on(b, 'pointerdown', e => { e.preventDefault(); press(i); }); on(b, 'click', e => { if (!e.detail) press(i); }); });

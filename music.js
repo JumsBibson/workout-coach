@@ -8,8 +8,8 @@ const B = (bpm, key, scale, wave, bass, drums, chords, riffs) => { const r = rif
 export const TUNES = {
   catch: T(132, 60, 'major', 'square', 'bounce', 'k.h.s.h.', '15641541', '3.5.8.5. 7.5.9.7. 8.6.a.8. 6.4.8-6. 5.3.8.a. 9.7.5.7. 6.8.6.4. 5.3.1--.'),
   rope: T(120, 55, 'major', 'square', 'half', 'k.hhs.hh', '11415415', '1.35.3.1 5.53.1.. 4.68.6.4 3.53.1.. 2.57.5.2 4.64.6.8 5.35.8.5 7.5.2.5.'),
-  // Club music for the boxing: a kick on every beat, claps, and a bass that jumps around between them.
-  box: B(130, 52, 'dorian', 'sawtooth', 'club', 'k.x.k.xk', '1111446611774677', '0.47.4.2 .2.4-.70 4.4.27-. .4.6.7.9 7.7b.9.7 9--.7.4. .7.79.b- b.9.7.6.'),
+  // Club music for the boxing, counted in quarter beats: 138 beats a minute with a kick on every one. club() below plays the band.
+  box: { ...B(276, 57, 'minor', 'sawtooth', 'club', 'k.h.x.h.k.h.x.hk', '1177116767136771', '7..7..4.7..9..b. 9..9..7.4..7..9. b..b..9.7..9..7. 4.7.9.7.b-.9.7.. b-b.9.7.b-b.9.7. 7.9.b.9.7.9.b-b. 9-9.7.4.9-9.b.b. 7.7.9.9.b.b.bbbb'), club: true },
   dash: T(138, 55, 'dorian', 'square', 'walk', 'k.hsk.hs', '14147414', '1.3.5.85 6.4.6.8. 5.3.1.35 6-6.4.2. 7.9.7.42 6.8.6.46 5.8.a.85 4.2.1-..'),
   boss0: B(152, 50, 'minor', 'square', 'gallop', 'k.s.kks.', '1167114567116755', '0.04.3.2 4-2.0.2. 4.5.6.7- 7-6.4.2. 7--6.4-- 7.8.9-7. 4.6.7--. 9.8.7.6.'),
   boss1: B(160, 52, 'dorian', 'square', 'octave', 'k.s.k.sk', '1414114747471155', '0.2.4.42 .4.2.0.- 5.4.2.4. 7.7-4.2. 4--4.5.7 7--5.4-- 9--7.5.4 7.6.5.4.'),
@@ -20,7 +20,7 @@ export const TUNES = {
   boss6: B(150, 47, 'harmonic', 'sawtooth', 'octave', 'k.skk.s.', '1161145567451655', '0-0.3-2. 0-2.4--. 7-6.4-2. 6-7.9--. 7--.9-7. 4--.7-4. b--.9-7. 9.7.6.7.'),
   boss7: B(166, 53, 'minor', 'square', 'drive', 'kxs.k.sk', '6711671167154475', '4.2.4.7. 7-.46-4. 9.7.6.4. 7-.9b-9. 7.9.b.9. 7.6.4.6. b-.97-9. 7.7.9.b.'),
 };
-const BASS = { club: [[0, null], [null, 0], [7, null], [0, null], [null, 0], [7, 0], [null, 4], [6, 7]], pump: [0, 0, 0, 0, 0, 0, 0, 0], octave: [0, 7, 0, 7, 0, 7, 0, 7], bounce: [0, , 4, , 0, , 4,], half: [0, , , 0, , , 4,], walk: [0, , 2, , 4, , 5,], gallop: [0, [0, 0], 0, [0, 0], 0, [0, 0], 7, [4, 2]], drive: [0, 0, 7, 0, 0, 7, 0, [7, 4]] };
+const BASS = { pump: [0, 0, 0, 0, 0, 0, 0, 0], octave: [0, 7, 0, 7, 0, 7, 0, 7], bounce: [0, , 4, , 0, , 4,], half: [0, , , 0, , , 4,], walk: [0, , 2, , 4, , 5,], gallop: [0, [0, 0], 0, [0, 0], 0, [0, 0], 7, [4, 2]], drive: [0, 0, 7, 0, 0, 7, 0, [7, 4]] };
 const hz = (t, step, octave = 0) => 440 * 2 ** ((t.key + octave * 12 + SCALE[t.scale][(step % 7 + 7) % 7] + 12 * Math.floor(step / 7) - 69) / 12);
 
 let hiss = null;
@@ -49,8 +49,24 @@ function drum(ctx, out, k, at, len, big) {
   if (k === 'f') for (const i of [0, .5]) noise(ctx, out, at + i * len, .08, big ? .34 : .12, big ? 'bandpass' : 'lowpass', big ? 1700 + i * 900 : 6000);
 }
 const FILL = 'k.s.ffff';
+// The club band: off-beat octave bass, piano stabs in threes, a pad that ducks out of the way of every kick, and a run of sixteenths in the second half.
+const PUMP = [null, null, 0, 0, null, 7, 0, null, null, 0, 0, 7, null, 7, 0, 4], STAB = { 0: 2, 3: 2, 6: 2, 10: 2, 13: 1 }, RUN = [0, 4, 7, 4, 9, 7, 4, 7];
+function club(ctx, out, t, n, at, len, big, echo) {
+  const i = n % 16, b = Math.floor(n / 16) % 16, row = t.lead[b], c = row[i], chord = t.chords[b] - 1, root = chord > 3 ? chord - 7 : chord, late = b >= 8, tri = [0, 2, 4, 7], roll = b % 8 === 7 && i >= 8;
+  if (c !== '.' && c !== '-') { let hold = 1; while (row[i + hold] === '-') hold++; const s = root + parseInt(c, 16), long = len * (hold + .7), f = hz(t, s);
+    if (big) { fm(ctx, echo, f, at, long, .15, 1, 3, .4, -6); fm(ctx, out, f, at, long, .1, 2, 1.8, .4, 7); if (late) fm(ctx, echo, hz(t, s, 1), at, long, .05, 1, 1.4, .3); } else { voice(ctx, out, 'square', f, at, long, .1); if (late) voice(ctx, out, 'square', hz(t, s - 2), at, long, .04); } }
+  if (PUMP[i] !== null) { const f = hz(t, root + PUMP[i], -1); if (big) { fm(ctx, out, f, at, len * .85, .34, 1, 4.2, .1); voice(ctx, out, 'sine', f, at, len * .9, .16); } else voice(ctx, out, 'triangle', f, at, len * .9, .3); }
+  if (STAB[i]) for (const [k, x] of tri.entries()) { const f = hz(t, root + x), l = len * STAB[i] * .6; if (big) fm(ctx, echo, f, at, l, .062, k % 2 ? 1 : 2, 2.2, .2, k * 5 - 7); else voice(ctx, out, 'square', f, at + k * len * .22, len * .3, .045); }
+  if (big && i % 4 === 0) for (const [k, x] of [0, 2, 4].entries()) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.detune.value = k * 8 - 8; o.frequency.value = hz(t, root + x); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.034, at + len * 3); g.gain.linearRampToValueAtTime(0, at + len * 3.95); o.connect(g).connect(out); o.start(at); o.stop(at + len * 4); }
+  if (late) { const f = hz(t, root + RUN[n % 8], 1); if (big) fm(ctx, echo, f, at, len * .5, .03, 3, 1.2, .2); else voice(ctx, out, 'square', f, at, len * .5, .022); }
+  const d = t.drums[i]; if (d === 'k' || d === 'x') { if (i !== 15 || b % 4 === 3) drum(ctx, out, 'k', at, len, big); } if (d === 'x') for (const [k, v] of [[0, .6], [.011, .8], [.024, 1]]) noise(ctx, out, at + k, k ? .13 : .02, v * (big ? .4 : .15), 'bandpass', 1500);
+  if (i % 4 === 2) noise(ctx, out, at, len * 1.6, big ? .24 : .1, 'highpass', 6500); else noise(ctx, out, at, .025, big ? .09 : .04, 'highpass', 8500);
+  if (roll) noise(ctx, out, at, .07, (big ? .3 : .11) * (i - 5) / 10, 'bandpass', 1500 + i * 120);
+  if (i === 0 && b % 8 === 0) noise(ctx, out, at, 1, big ? .28 : .11, 'highpass', 4500);
+}
 // One half beat of a tune. n counts up for ever and the tune loops. style is 8 or 16, and echo is where 16-bit voices go to be repeated.
 export function step(ctx, out, t, n, at, len, style = 8, echo = out) {
+  if (t.club) return club(ctx, out, t, n, at, len, style === 16, echo);
   const big = style === 16, bar = t.lead[0].length, b = Math.floor(n / bar) % t.lead.length, i = n % bar, row = t.lead[b], c = row[i], chord = t.chords[b] - 1, late = b >= t.lead.length / 2;
   const root = t.boss ? (chord > 3 ? chord - 7 : chord) : -1, up = t.key < 54 ? 1 : 0, low = [BASS[t.bass][i]].flat(), beat = len / low.length;
   if (c !== '.' && c !== '-') {
