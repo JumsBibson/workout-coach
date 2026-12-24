@@ -1,7 +1,7 @@
 // Weekly meal plan. Reads the training calendar, sets each day's calories, picks meals that suit it,
 // then sizes the portions. All weights are raw or dry unless the name says otherwise.
 import { PROGRAM, WEEK } from './program.js';
-import { parse, planFor, monday, addDays, activitiesOn } from './coach.js';
+import { parse, planFor, monday, addDays, activitiesOn, daysBetween } from './coach.js';
 import { SPORTS, cleanText } from './plan.js';
 
 // name, kcal and protein per 100 g, aisle, contains, [unit name, grams each]
@@ -179,6 +179,19 @@ const balance = state => state.program ? average(weekKinds(state)) : 1;
 
 /* ---------- cooking for two ---------- */
 // The partner is stored as { name, kcal, protein, diet, avoid, week: kinds by weekday, slots: meals eaten together }.
+// Two weeks of what their own phone worked out: [Monday, [[calories, kind of day, { slot: [recipe, grams, ...] }], ...]].
+// Their real numbers depend on things we don't have, like a ticked activity or when their deficit starts.
+const KINDS = ['lower', 'upper', 'full', 'sport', 'easy', 'rest'];
+function cleanDays(o) {
+  const num = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
+  if (!Array.isArray(o) || !/^\d{4}-\d\d-\d\d$/.test(o[0]) || !Array.isArray(o[1]) || !o[1].every(d => Array.isArray(d) && num(d[0], 500, 9000) && num(d[1], 0, 5))) return null;
+  return [o[0], o[1].slice(0, 14).map(([kcal, kind, eat]) => [kcal, Math.round(kind), ...(eat && typeof eat === 'object' ? [Object.fromEntries(Object.entries(eat).filter(([s, v]) => Object.hasOwn(SLOTS, s) && Array.isArray(v) && MEALS.some(m => m.id === v[0]) && v.length < 12 && v.slice(1).every(g => num(g, 0, 5000))))] : [])])];
+}
+const mateDay = (mate, date) => mate.days?.[1][daysBetween(mate.days[0], date)];
+const myDays = (state, today, eat) => [monday(today), [...Array(14)].map((_, i) => {
+  const d = addDays(monday(today), i), kind = KINDS.indexOf(dayKind(state, d)); if (!eat) return [dayTarget(state, d).kcal, kind];
+  const p = dayPlan(state, d); return [p.target.kcal, kind, Object.fromEntries(p.meals.filter(m => !state.mate || state.mate.slots.includes(m.slot)).map(m => [m.slot, [m.id, ...m.items.map(x => x.g)]]))];
+})];
 // `link` is where their phone keeps these details up to date online, when both people have accounts.
 export const okLink = id => typeof id === 'string' && /^[\w-]{22}$/.test(id);
 export function cleanMate(o) {
@@ -186,26 +199,26 @@ export function cleanMate(o) {
   if (!o || typeof o !== 'object' || !num(o.kcal, 1200, 6000) || !num(o.protein, 40, 400) || !Array.isArray(o.week) || o.week.length !== 7 || !o.week.every(k => Object.hasOwn(KIND, k))) return null;
   const { diet, avoid } = cleanFood(o), slots = Object.keys(SLOTS).filter(s => !Array.isArray(o.slots) || o.slots.includes(s));
   return { name: cleanText(o.name, 12) || 'Partner', kcal: Math.round(o.kcal), protein: Math.round(o.protein), diet, avoid, week: [...o.week], slots: slots.length ? slots : ['dinner'],
-    favs: cleanFavs(o.favs), swaps: cleanSwaps(o.swaps), slotsAt: num(o.slotsAt, 0, 1e14) ? o.slotsAt : 0, link: okLink(o.link) ? o.link : null };
+    favs: cleanFavs(o.favs), swaps: cleanSwaps(o.swaps), slotsAt: num(o.slotsAt, 0, 1e14) ? o.slotsAt : 0, link: okLink(o.link) ? o.link : null, days: cleanDays(o.days) };
 }
 // Everything the other phone needs, and nothing else. It goes after the # so it is never sent to the web server.
 const mateData = state => { const b = baseTargets(state); return [state.name, b.kcal, b.protein, state.food.diet, state.food.avoid, weekKinds(state), state.mate?.slots || Object.keys(SLOTS), state.food.favs]; };
 // The same details kept online for a linked partner, plus this week's swaps so both menus move together.
-export const mateShare = (state, today) => JSON.stringify([...mateData(state), Object.fromEntries(Object.entries(state.food.swaps).filter(([k]) => k.slice(0, 10) >= monday(today) && state.mate?.slots.includes(k.slice(11))).sort()), state.mate?.slotsAt || 0]);
+export const mateShare = (state, today) => JSON.stringify([...mateData(state), Object.fromEntries(Object.entries(state.food.swaps).filter(([k]) => k.slice(0, 10) >= monday(today) && state.mate?.slots.includes(k.slice(11))).sort()), state.mate?.slotsAt || 0, myDays(state, today, true)]);
 export function readShare(text, link) {
-  try { const [name, kcal, protein, diet, avoid, week, slots, favs, swaps, slotsAt] = JSON.parse(text); return cleanMate({ name, kcal, protein, diet, avoid, week, slots, favs, swaps, slotsAt, link }); } catch { return null; }
+  try { const [name, kcal, protein, diet, avoid, week, slots, favs, swaps, slotsAt, days] = JSON.parse(text); return cleanMate({ name, kcal, protein, diet, avoid, week, slots, favs, swaps, slotsAt, days, link }); } catch { return null; }
 }
-export function mateLink(state, base, link) {
-  const data = [...mateData(state), ...(link ? [link] : [])];
+export function mateLink(state, base, link, today) {
+  const data = [...mateData(state), link || null, ...(today ? [myDays(state, today)] : [])];
   return `${base}#mate=${btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(data)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}`;
 }
 export function readMate(text) {
   const m = /#mate=([\w-]+)/.exec(String(text ?? '')); if (!m || m[1].length > 6000) return null;
-  try { const [name, kcal, protein, diet, avoid, week, slots, favs, link] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); return cleanMate({ name, kcal, protein, diet, avoid, week, slots, favs, link }); } catch { return null; }
+  try { const [name, kcal, protein, diet, avoid, week, slots, favs, link, days] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); return cleanMate({ name, kcal, protein, diet, avoid, week, slots, favs, link, days }); } catch { return null; }
 }
 const STRICT = ['any', 'fish', 'veggie', 'vegan'], FIT = 'lmh';
 const together = (a, b) => ({ diet: STRICT[Math.max(STRICT.indexOf(a.diet), STRICT.indexOf(b.diet))], avoid: [...new Set([...a.avoid, ...b.avoid])] });
-export const mateTarget = (mate, date) => { const k = KIND[mate.week[parse(date).getDay()]]; return { title: k.title || 'Activity day', kcal: Math.round(mate.kcal * k.mult / average(mate.week) / 10) * 10, protein: mate.protein }; };
+export const mateTarget = (mate, date) => { const told = mateDay(mate, date); if (told) return { title: KIND[KINDS[told[1]]].title || 'Activity day', kcal: told[0], protein: mate.protein }; const k = KIND[mate.week[parse(date).getDay()]]; return { title: k.title || 'Activity day', kcal: Math.round(mate.kcal * k.mult / average(mate.week) / 10) * 10, protein: mate.protein }; };
 
 export function dayTarget(state, date) {
   const b = baseTargets(state), kind = dayKind(state, date), k = KIND[kind], early = !!state.plan.deficitStart && date < state.plan.deficitStart;
@@ -238,9 +251,13 @@ function pick(state, date) { // a week's choices: suit the day, then least used,
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function dayPlan(state, date) {
   const chosen = pick(state, date), plan = portions(chosen, dayTarget(state, date));
-  if (state.mate) { const p = portions(chosen, mateTarget(state.mate, date)); plan.mate = { target: p.target, meals: p.meals.filter(m => state.mate.slots.includes(m.slot)) }; }
+  if (state.mate) { const p = portions(chosen, mateTarget(state.mate, date)); const eat = mateDay(state.mate, date)?.[2]; let meals = p.meals.filter(m => state.mate.slots.includes(m.slot));
+    // Same recipes as their phone shows: use exactly what it says. Otherwise the estimate stands until it catches up.
+    if (eat && meals.every(m => eat[m.slot]?.[0] === m.id && eat[m.slot].length === m.items.length + 1)) meals = meals.map(m => dish(m.slot, m, m.items.map((x, i) => ({ k: x.k, g: eat[m.slot][i + 1] }))));
+    plan.mate = { target: p.target, meals }; }
   return plan;
 }
+const dish = (slot, m, items) => { const tot = f => items.reduce((n, x) => n + FOOD[x.k][f] * x.g / 100, 0); return { slot, id: m.id, name: m.name, mins: m.mins, how: m.how, items, kcal: tot('kcal'), prot: tot('prot') }; };
 function portions(menu, target) {
   const chosen = { ...menu };
   // Small and large appetites: resize the veg, oil and extras too, not just the protein and carbs.
@@ -268,8 +285,7 @@ function portions(menu, target) {
       const F = FOOD[k], want = g * (r === 'p' ? p : r === 'c' ? (F.unit ? cu : c) : 1), step = F.unit ? F.unit[1] : want < 20 ? 1 : 5;
       return { k, g: Math.max(step, Math.round(want / step) * step) };
     });
-    const tot = f => items.reduce((n, x) => n + FOOD[x.k][f] * x.g / 100, 0);
-    return { slot, id: m.id, name: m.name, mins: m.mins, how: m.how, items, kcal: tot('kcal'), prot: tot('prot') };
+    return dish(slot, m, items);
   });
   return { target, meals, kcal: meals.reduce((n, m) => n + m.kcal, 0), prot: meals.reduce((n, m) => n + m.prot, 0) };
 }

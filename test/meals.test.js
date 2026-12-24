@@ -79,3 +79,13 @@ test('two linked phones agree on shared meals through swaps, favourites and new 
   b.food.diet = 'veggie'; b.food.swaps = {}; sync(); same();
   assert.equal(F.readShare('{bad', ia), null); assert.ok(F.mateShare(a, t).length < 8000);
 });
+test('each phone shows the partner the same portions the partner sees', () => {
+  const a = base(), b = base(), t = '2026-12-25', ia = 'a'.repeat(22), ib = 'b'.repeat(22); a.name = 'Ann'; b.name = 'Bo'; b.plan = {}; b.body = [{ date: '2026-12-23', kg: 62, waist: null }]; b.food.kcal = 1900; b.food.protein = 125;
+  a.act.football = { '2026-12-24': true }; a.sports = ['football']; a.overrides = { '2026-12-26': 'rest' };
+  const grams = l => l.map(m => [m.slot, m.id, ...m.items.map(x => x.g), Math.round(m.kcal)]), same = what => { for (const d of days(C.monday(t), 14)) { const x = F.dayPlan(a, d), y = F.dayPlan(b, d), on = m => a.mate.slots.includes(m.slot);
+    assert.deepEqual(grams(x.mate.meals), grams(y.meals.filter(on)), `${what} ${d}`); assert.deepEqual(grams(y.mate.meals), grams(x.meals.filter(on)), `${what} ${d}`); assert.equal(y.mate.target.kcal, x.target.kcal); } };
+  a.mate = F.readMate(F.mateLink(b, 'https://x/', null, t)); b.mate = F.readMate(F.mateLink(a, 'https://x/', null, t)); same('link only');
+  a.mate.slots = b.mate.slots = ['lunch', 'dinner']; b.food.diet = 'fish';
+  for (let i = 0; i < 2; i++) { const s = [F.mateShare(a, t), F.mateShare(b, t)]; assert.ok(s[0].length < 7000, s[0].length); b.mate = F.readShare(s[0], ia); a.mate = F.readShare(s[1], ib); } same('live, two meals');
+  assert.equal(F.cleanMate({ ...a.mate, days: ['x', [[1]]] }).days, null); assert.ok(F.mateLink(a, 'https://x/', ia, t).length < 1500);
+});

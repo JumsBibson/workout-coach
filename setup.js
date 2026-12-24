@@ -13,6 +13,7 @@ const dayRow = (k, list) => `<div class="days">${[1, 2, 3, 4, 5, 6, 0].map(i => 
 const field = (d, k, label, ph = '') => `<label>${label}<input data-q="${k}" inputmode="decimal" autocomplete="off" value="${esc(d[k])}" placeholder="${ph}"></label>`;
 const num = v => { const n = Number(String(v ?? '').trim().replace(',', '.')); return String(v ?? '').trim() === '' || !isFinite(n) ? null : n; };
 export const answers = d => cleanAnswers({ ...d, age: num(d.age), cm: num(d.cm), kg: num(d.kg), target: num(d.target) });
+const h18 = 18; // accounts are for adults, and the app needs one
 export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, age: '', cm: '', kg: '', target: '', goal: null, mode: null, level: null, place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], ...from });
 
 // "Other": type anything, see straight away what the app makes of it.
@@ -32,8 +33,8 @@ const STEPS = [
       <p class="dim">Gender</p>${one(d, 'sex', { m: 'Male', f: 'Female', x: 'Rather not say' })}<p class="dim small">This sets your character's look and helps estimate your calories. You can change the look next.</p>`,
     check: d => !d.sex && 'Pick a gender, or Rather not say.' },
   { title: 'Make it look like you', body: (d, h) => h.look() },
-  { title: 'About your body', body: (d, h) => `${field(d, 'age', 'Age')}<div class="two">${field(d, 'cm', 'Height (cm)')}${field(d, 'kg', 'Weight (kg)')}</div><p class="dim small">${h.online ? 'Saved on this phone, and online only if you have an account.' : 'Stays on this phone.'} It is only used to work out your food and starting weights.</p>`,
-    check: d => !between(num(d.age), 13, 100) ? 'Enter your age. You need to be 13 or over.' : !between(num(d.cm), 120, 230) ? 'Enter your height in cm, 120 to 230.' : !between(num(d.kg), 30, 300) && 'Enter your weight in kg, 30 to 300.' },
+  { title: 'About your body', body: (d, h) => `${field(d, 'age', 'Age')}<div class="two">${field(d, 'cm', 'Height (cm)')}${field(d, 'kg', 'Weight (kg)')}</div><p class="dim small">${h.online ? 'Saved on this phone and in your account.' : 'Stays on this phone.'} It is only used to work out your food and starting weights.</p>`,
+    check: d => !between(num(d.age), h18, 100) ? `Enter your age. You need to be ${h18} or over.` : !between(num(d.cm), 120, 230) ? 'Enter your height in cm, 120 to 230.' : !between(num(d.kg), 30, 300) && 'Enter your weight in kg, 30 to 300.' },
   { title: "What's your main goal?", body: d => `${one(d, 'goal', GOALS)}${d.goal === 'lose' ? field(d, 'target', 'Target weight (kg), if you have one') : ''}`,
     check: d => { if (!d.goal) return 'Pick a goal.'; const t = num(d.target), min = 18.5 * (num(d.cm) / 100) ** 2; if (d.goal === 'lose' && String(d.target).trim()) { if (t === null) return 'Use a number for your target weight.'; if (t >= num(d.kg)) return 'Your target should be below your weight now.'; if (t < min) return `That is below a healthy weight for your height. Try ${Math.ceil(min)} kg or more.`; } return false; } },
   { title: 'What do you want from +EXP?', body: d => `${one(d, 'mode', MODES)}<p class="dim">${d.mode === 'moves' ? 'Pick things like Pilates or a sport, tick them off, and get meals to match. No gym questions.' : d.mode ? 'Workouts with sets, reps and weights, plus meals and any activities you do.' : 'You can change this later under More.'}</p>`,
@@ -64,7 +65,7 @@ export const problem = d => STEPS[d.step]?.check?.(d) || false;
 
 export function setupView(d, h) {
   if (d.step === 0) return `<div class="welcome"><div class="logo"><h1>+EXP</h1><p>Training Master</p></div>
-    <div class="stack"><button class="btn main" data-act="qnext">Press start</button>${h.redo ? '<button class="link center" data-act="qcancel">Back to my app</button>' : `${h.online ? h.email ? `<p class="center">Signed in as ${esc(h.email)}</p>` : '<button class="btn" data-act="acct" data-m="in">Sign in</button>' : ''}<button class="link center" data-act="import">I have a backup file</button>`}</div></div>`;
+    <div class="stack"><button class="btn main" data-act="qnext">Press start</button>${h.redo ? '<button class="link center" data-act="qcancel">Back to my app</button>' : `${h.online ? h.email ? `<p class="center">Signed in as ${esc(h.email)}</p>` : '<button class="btn" data-act="acct" data-m="in">Sign in</button><button class="link center" data-act="acct" data-m="up">New here? Sign up</button>' : ''}<button class="link center" data-act="import">I have a backup file</button>`}</div></div>`;
   const s = STEPS[d.step], shown = STEPS.map((x, i) => i).filter(i => i && !(STEPS[i].lift && d.mode === 'moves'));
   return `<div class="stack setup"><div data-s="upperB">${h.bar(shown.indexOf(d.step) + 1, shown.length, 'steps')}</div><h1>${typeof s.title === 'function' ? s.title(d) : s.title}</h1>${s.body(d, h)}
     <div class="row"><button class="btn" data-act="qback">Back</button><button class="btn main" data-act="${d.step === LAST ? 'qdone' : 'qnext'}">${d.step === LAST ? 'Use this plan' : 'Next'}</button></div>

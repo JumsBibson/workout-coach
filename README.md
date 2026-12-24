@@ -2,7 +2,7 @@
 
 An installable, offline training log. It picks today's session, shows target weights and reps, runs the rest timer, and works out next time's targets from what you log.
 
-No tracking or dependencies. Your log is kept in the browser on your phone. Accounts are optional: with one, a copy is also saved online.
+No tracking or dependencies. Your log is kept in the browser on your phone. You need an account to use the app, and a copy of the log is saved to it. The app works offline once signed in.
 
 **Do not commit your data file or backups here.** `.gitignore` blocks `*-data.json` and `plus-exp-*.json`.
 

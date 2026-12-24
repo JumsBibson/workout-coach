@@ -414,7 +414,7 @@ function takeLink() {
   try { localStorage.setItem(INBOX, JSON.stringify(m)); } catch { /* asked now or not at all */ }
 }
 async function offerMate(given) {
-  if (ui.setup || $('#dlg').open) return;
+  if (ui.setup || locked() || $('#dlg').open) return;
   let m = given; try { m ||= F.cleanMate(JSON.parse(localStorage.getItem(INBOX))); } catch { /* nothing usable */ }
   if (!m) return;
   const old = state.mate, yes = await ask(`Cook with ${m.name}?`, `${old ? `This replaces ${old.name === m.name ? 'their old details' : old.name}. ` : ''}Your meals will show portions for both of you.`, 'Add');
@@ -533,7 +533,7 @@ function viewAccount() {
   const email = `<label>Email<input id="am" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(q.email)}"></label>`, pass = (l, kind) => `<label>${l}<input id="ap" type="password" autocomplete="${kind}" maxlength="200"></label>`;
   const say = q.say ? `<p role="alert"><b>${esc(q.say)}</b></p>` : '', main = l => `<button class="btn main" ${off}>${q.busy ? 'One moment...' : l}</button>`;
   const body = {
-    up: () => `<h1>Sign up</h1><p class="dim">Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
+    up: () => `<h1>Sign up</h1><p class="dim">You need a free account to use the app. Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
       <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Sign up')}</form>${go('in', 'I already have an account')}`,
     in: () => `<h1>Sign in</h1><form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', 'Sign up instead')}`,
     forgot: () => `<h1>Reset password</h1><form class="stack"><p class="dim">We'll email you a link to choose a new one.</p>${email}${say}${main('Email me a link')}</form>${go('in', 'Back to sign in')}`,
@@ -543,7 +543,7 @@ function viewAccount() {
   return `<div class="stack"><button class="link" data-act="acct" data-m="${m === 'privacy' && q.from ? q.from : ''}">Back</button>${body}</div>`;
 }
 const PRIVACY = () => [
-  ['Without an account', 'Everything stays on your phone.'],
+  ['Why you need one', 'The app keeps your log in your account so you can’t lose it. It also works offline once you have signed in.'],
   ['What an account saves', 'Your email, and a copy of what is in the app: name, age, gender, height, weight, goals, injuries, workouts, activities, food choices, notes, your birthday if you add it, and your partner’s details if you add one. Your password is handled by Google and can’t be read by anyone.'],
   ['Why', 'Only to keep your log safe and move it between your phones. It is not sold, used for adverts or shared. It is saved because you agreed to it, and you can stop at any time.'],
   ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure.`],
@@ -559,8 +559,8 @@ async function accountForm() {
   if ($('#ap') && !pass) return bad('Enter your password.');
   if (q.m === 'up') {
     if (pass.length < 8) return bad('Use 8 or more characters for your password.');
-    if (state.me && state.me.age < 18) return bad('Accounts are for people aged 18 or over. The app works fully without one.');
-    if (!$('#ag').checked) return bad('Tick the box to agree, or carry on without an account.');
+    if (state.me && state.me.age < 18) return bad('The app is for people aged 18 or over. You can still save a backup of your log.');
+    if (!$('#ag').checked) return bad('Tick the box to agree.');
   }
   const agreed = q.m === 'up'; q.busy = true; bad(''); if ($('#ag')) $('#ag').checked = agreed;
   try {
@@ -568,7 +568,7 @@ async function accountForm() {
     if (q.m === 'delete') { await Cloud.remove(pass, state.pair); state.pair = null; localStorage.removeItem(PAIR); save(); ui.acct = null; render(true); return toast('Account deleted. Your log is still on this phone.'); }
     const ok = await Cloud.signIn(agreed, email, pass, chooseCopy, hasData);
     if (!ok) { q.busy = false; return bad(''); }
-    ui.acct = null; render(true); toast(agreed ? `Signed up. We've sent an email to ${email}. If you can't see it, check your junk folder.` : 'Signed in'); offerMate();
+    ui.acct = null; if (ui.setup?.step === 0 && agreed) ui.setup.step = 1; render(true); toast(agreed ? `Signed up. We've sent an email to ${email}. If you can't see it, check your junk folder.` : 'Signed in'); offerMate();
   } catch (e) { q.busy = false; if (ui.acct === q) bad(Cloud.explain(e)); }
 }
 const choice = (title, text, buttons) => { // like ask(), with more than one way forward
@@ -622,6 +622,14 @@ function viewMore() {
   </div>`;
 }
 
+/* ---------- an account is needed to use the app ---------- */
+// Someone who was already using it finishes the session they are in first. Their log is never touched.
+const needsAccount = () => Cloud.ready() && !Cloud.account();
+const locked = () => needsAccount() && !ui.setup && !state.active && !broken;
+const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once more' : 'Account needed'}</h1><p>${Cloud.moved() ? 'Accounts have moved to a new home.' : 'You now need a free account to use +EXP.'} ${hasData() ? 'Your log is safe on this phone, and is saved to your account when you sign up.' : ''}</p>
+  <button class="btn main" data-act="acct" data-m="up">Sign up</button><button class="btn" data-act="acct" data-m="in">Sign in</button><button class="link center" data-act="acct" data-m="privacy">What is saved and who can see it</button>
+  ${ui.update ? '<button class="btn" data-act="update">Update now</button>' : ''}${hasData() ? '<button class="link center" data-act="backup">Save a backup first</button>' : ''}</div>`;
+
 /* ---------- render ---------- */
 const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate };
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
@@ -663,6 +671,7 @@ function runToGym(then) {
 function render(top) {
   const day = C.hatFor(state, today()); season.hat = ui.hat || (day === 'birthday' ? 'party' : day);
   const root = document.documentElement.style; root.setProperty('--skin', SKINS[state.look.skin]); root.setProperty('--hair', HAIRS[state.look.hair]);
+  if (ui.setup && !ui.setup.redo && ui.setup.step && needsAccount()) ui.setup.step = 0; // answers are kept
   document.body.classList.toggle('setting-up', !!ui.setup && !ui.acct);
   scene();
   if (ui.acct) { $('#app').innerHTML = viewAccount(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
@@ -671,6 +680,7 @@ function render(top) {
     $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, redo: ui.setup.redo, online: Cloud.ready(), email: Cloud.account()?.email });
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
+  if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   $('#app').innerHTML = VIEWS[ui.tab]();
   $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ lifts: 'you', mate: 'meals' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake();
@@ -866,7 +876,7 @@ const ACT = {
   signout: async () => {
     if (!Cloud.account().out) await Cloud.sync();
     const a = Cloud.account(); if (!a) return;
-    const left = a.waiting || a.out, pick = await choice('Sign out?', left ? 'Some changes are only on this phone and have not been saved online. Keep them here unless you have a backup.' : 'Your log is saved in your account.', [['keep', 'Keep my log on this phone'], ['wipe', 'Remove it from this phone']]);
+    const left = a.waiting || a.out, pick = await choice('Sign out?', left ? 'Some changes are only on this phone and have not been saved online. Keep them here unless you have a backup.' : "Your log is saved in your account. You'll need to sign in again to use the app.", [['keep', 'Keep my log on this phone'], ['wipe', 'Remove it from this phone']]);
     if (!pick || (pick === 'wipe' && left && !await ask('Lose those changes?', 'The changes not saved online will be deleted.', 'Remove'))) return;
     Cloud.forget(); if (pick === 'keep') { render(); return toast('Signed out'); }
     localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); sessionStorage.removeItem(DRAFT); location.reload();
@@ -923,7 +933,7 @@ const ACT = {
   },
   other: d => { ui.other = { kind: ui.other.kind === d.k ? null : d.k, text: '' }; render(); const o = $('#other'); o?.focus({ preventScroll: true }); o?.closest('.card').scrollIntoView({ block: 'start' }); },
   addother: () => addOther(),
-  qnext: () => { if (ui.other.kind && ui.other.text.trim() && !addOther()) return; ui.other = { kind: null, text: '' }; const bad = Q.problem(ui.setup); if (bad) return toast(bad); Q.move(ui.setup, 1); $('#toast').classList.remove('on'); render(true); },
+  qnext: () => { if (ui.setup.step === 0 && needsAccount()) return ACT.acct({ m: 'up' }); if (ui.other.kind && ui.other.text.trim() && !addOther()) return; ui.other = { kind: null, text: '' }; const bad = Q.problem(ui.setup); if (bad) return toast(bad); Q.move(ui.setup, 1); $('#toast').classList.remove('on'); render(true); },
   qback: () => { ui.other = { kind: null, text: '' }; Q.move(ui.setup, -1); render(true); },
   qcancel: () => { ui.setup = null; ui.other = { kind: null, text: '' }; if (ui.oldLook) state.look = ui.oldLook; ui.oldLook = null; sessionStorage.removeItem(DRAFT); render(true); },
   redo: () => {
@@ -949,7 +959,7 @@ const ACT = {
     if (F.baseTargets(state).guessed) return toast('Add your weight on the You page first.');
     if (Cloud.usable() && !state.pair) { state.pair = newId(); save(); }
     if (Cloud.usable()) pair(false);
-    const url = F.mateLink(state, new URL('./', location.href).href, Cloud.usable() ? state.pair : null);
+    const url = F.mateLink(state, new URL('./', location.href).href, Cloud.usable() ? state.pair : null, today());
     try { if (navigator.share) return await navigator.share({ title: 'Cook with me on +EXP', text: `${myName()} wants to share meals with you on +EXP. Open this link:`, url }); await navigator.clipboard.writeText(url); toast('Link copied'); }
     catch (e) { if (e.name !== 'AbortError') toast('Could not share the link.'); }
   },
@@ -1068,7 +1078,7 @@ document.addEventListener('visibilitychange', () => {
 
 // The same app can be open in Chrome and from the home screen. Pick up the other one's changes rather than overwrite them.
 window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) location.reload(); });
-window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') { Cloud.load(); if (!ui.acct && ui.tab === 'more') render(); } });
+window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') { Cloud.load(); if (!ui.acct) render(); } });
 window.addEventListener('online', () => { Cloud.sync(); pair(); });
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
 takeLink(); render(); offerMate(); Cloud.sync().then(() => pair());
