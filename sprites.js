@@ -1,6 +1,6 @@
 // Pixel lifter. Each exercise is two or more poses of a jointed figure, rasterised onto a 32x32 grid.
 import { pictureOf } from './program.js';
-import { HATS, PETS, DECOR } from './loot.js';
+import { HATS, PETS, DECOR, pix } from './loot.js';
 // Joints: S shoulder, H hip, K knee, F foot, E elbow, W hand, D head centre. A "2" suffix is the other limb.
 // Colours are CSS variables, so the figure follows the person's chosen look and the session colour.
 const N = 32;
@@ -8,6 +8,52 @@ const N = 32;
 const HEADS = { over: (u, v) => [u, -v - 1], // u = forwards, v = down towards the neck
   up: (u, v) => [u, v], back: (u, v) => [v, -u], prone: (u, v) => [v, u], curl: (u, v) => [-v, u],
 };
+
+function drawFace(at, look, front) {
+  const st = look.style, h = 'hair';
+  for (let u = -3; u <= 2; u++) for (let v = -3; v <= 2; v++) at(u, v, 'skin');
+  at(front ? -1 : -1, 3, 'skin'); at(0, 3, 'skin');
+  if (st !== 'bald') {
+    for (let u = -3; u <= 2; u++) { at(u, -3, h); if (st !== 'buzz') at(u, -4, h); }
+    if (st !== 'buzz') {
+      if (front) { at(-3, -2, h); at(2, -2, h); at(-3, -1, h); at(2, -1, h); at(-2, -2, h); }
+      else { for (let v = -2; v <= 0; v++) { at(-3, v, h); at(-2, v, h); } at(-1, -2, h); at(0, -2, h); }
+    } else if (!front) { at(-3, -2, h); at(-3, -1, h); }
+    if (st === 'long') for (let v = -2; v <= 4; v++) { at(front ? -4 : -4, v, h); at(-3, v, h); if (front) { at(3, v, h); at(2, v, h); } }
+    if (st === 'tail') { if (front) { at(3, -3, h); at(4, -2, h); at(4, -1, h); at(4, 0, h); } else { at(-4, -2, h); at(-5, -1, h); at(-5, 0, h); at(-5, 1, h); } }
+    if (st === 'curly') { [[-4, -3], [-3, -5], [-1, -5], [1, -5], [3, -3], [-4, -1]].forEach(([u, v]) => at(u, v, h)); }
+  }
+  if (look.beard) { if (front) { for (let u = -3; u <= 2; u++) at(u, 2, h); at(-3, 1, h); at(2, 1, h); at(-1, 3, h); at(0, 3, h); } else { for (let u = -1; u <= 2; u++) at(u, 2, h); at(-1, 1, h); at(2, 1, h); at(0, 3, h); } }
+}
+// Hats and anything else worn on the head. The 16-bit look uses these too.
+export function drawGear(at, look, front) {
+  const top = look.hat ? '' : look.top, fit = look.hat || top ? '' : look.fit, row = (v, a, b, c) => { for (let u = a; u <= b; u++) at(u, v, c); };
+  if (look.fit === 'band') { for (let u = -3; u <= 2; u++) at(u, -2, 'extra'); if (!front) { at(-4, -1, 'extra'); at(-5, 0, 'extra'); } }
+  if (look.fit === 'ninja') { for (let u = -3; u <= 2; u++) { at(u, -3, 'extra'); at(u, -2, 'extra'); at(u, 1, 'extra'); at(u, 2, 'extra'); at(u, 3, 'extra'); at(u, -4, 'extra'); } at(-4, -2, 'plate'); at(-5, -1, 'plate'); }
+  if (look.fit === 'space') for (let v = -4; v <= 3; v++) for (let u = -4; u <= 3; u++) if (v === -4 || v === 3 || u === -4 || (u === 3 && (v < -1 || v > 1))) at(u, v, 'white');
+  if (fit === 'crown') { for (let u = -3; u <= 2; u++) { at(u, -4, 'plate'); at(u, -5, 'plate'); } at(-3, -6, 'plate'); at(-1, -6, 'plate'); at(0, -6, 'plate'); at(2, -6, 'plate'); at(-1, -5, 'santa'); at(0, -5, 'santa'); }
+  if (top === 'cap') { row(-3, -3, 2, 'santa'); row(-4, -3, 2, 'santa'); row(-5, -2, 1, 'santa'); if (front) row(-2, -3, 2, 'white'); else row(-3, 3, 5, 'santa'); }
+  if (top === 'beanie') { row(-3, -4, 3, 'white'); row(-4, -3, 2, 'water'); row(-5, -3, 2, 'water'); row(-6, -2, 1, 'water'); row(-7, -1, 0, 'white'); }
+  if (top === 'phones') { row(-5, -3, 2, 'ink'); if (front) for (const u of [-4, 3]) { at(u, -4, 'ink'); at(u, -3, 'ink'); for (let v = -2; v <= 1; v++) at(u, v, 'lime'); } else { for (let v = -4; v <= -2; v++) at(-1, v, 'ink'); for (let v = -1; v <= 1; v++) row(v, -2, -1, 'lime'); } }
+  if (top === 'cowboy') { row(-3, -6, 5, 'bat'); at(-6, -4, 'bat'); at(5, -4, 'bat'); row(-4, -3, 2, 'santa'); row(-5, -3, 2, 'bat'); row(-6, -3, 2, 'bat'); row(-7, -3, -2, 'bat'); row(-7, 1, 2, 'bat'); }
+  if (top === 'flower') { row(-3, -4, 3, 'leaf'); row(-4, -4, 3, 'leaf'); for (const [u, c] of [[-4, 'party'], [-1, 'white'], [2, 'plate']]) { at(u, -4, c); at(u + 1, -4, c); at(u, -5, c); at(u + 1, -5, c); } }
+  if (top === 'top') { row(-3, -5, 4, 'ink'); row(-4, -3, 2, 'santa'); for (let v = -8; v <= -5; v++) row(v, -3, 2, 'ink'); }
+  if (top === 'pirate') { row(-3, -5, 4, 'plate'); row(-4, -5, 4, 'ink'); row(-5, -4, 3, 'ink'); row(-6, -2, 1, 'ink'); row(-5, -1, 0, 'white'); row(-6, -1, 0, 'white'); }
+  if (top === 'viking') { row(-3, -4, 3, 'plate'); row(-4, -3, 2, 'metal'); row(-5, -3, 2, 'metal'); row(-6, -1, 0, 'metal'); for (const [a, b] of [[-4, -5], [3, 4]]) { at(a, -4, 'white'); at(b, -5, 'white'); at(b, -6, 'white'); at(b, -7, 'white'); at(b, -4, 'white'); } }
+  if (top === 'wizard') { row(-3, -5, 4, 'water'); row(-4, -3, 2, 'plate'); row(-5, -3, 2, 'water'); row(-6, -2, 1, 'water'); row(-7, -2, 0, 'water'); row(-8, -1, 0, 'water'); at(-2, -5, 'white'); at(0, -6, 'white'); }
+  if (top === 'halo') { row(-7, -2, 1, 'plate'); at(-3, -6, 'plate'); at(2, -6, 'plate'); row(-5, -2, 1, 'plate'); }
+  if (look.hat === 'witch') { for (let u = -5; u <= 4; u++) at(u, -3, 'witch'); for (let u = -3; u <= 2; u++) at(u, -4, 'bball'); for (let u = -3; u <= 1; u++) at(u, -5, 'witch'); for (let u = -3; u <= 0; u++) at(u, -6, 'witch'); at(-4, -7, 'witch'); at(-3, -7, 'witch'); }
+  if (look.hat === 'party') { for (let u = -3; u <= 2; u++) at(u, -4, u % 2 ? 'plate' : 'party'); for (let u = -2; u <= 1; u++) at(u, -5, u % 2 ? 'party' : 'plate'); at(-1, -6, 'plate'); at(0, -6, 'party'); at(-1, -7, 'white'); at(0, -7, 'white'); }
+  if (look.hat === 'santa') { // brim, cone, then the tip flopping behind with a bobble
+    for (let u = -3; u <= 2; u++) { at(u, -4, 'santa'); at(u, -3, 'white'); } at(-4, -3, 'white'); at(3, -3, 'white');
+    for (let u = -3; u <= 1; u++) at(u, -5, 'santa'); for (let u = -4; u <= 0; u++) at(u, -6, 'santa');
+    at(-5, -5, 'santa'); at(-4, -5, 'santa'); at(-5, -4, 'white'); at(-6, -4, 'white'); at(-5, -3, 'white'); at(-6, -3, 'white');
+  }
+}
+function drawEyes(at, look, front) {
+  if (look.glasses) for (let u = front ? -3 : -1; u <= 2; u++) at(u, 0, 'glass');
+  if (front) { at(-2, 0, look.glasses ? 'lens' : 'eye'); at(1, 0, look.glasses ? 'lens' : 'eye'); } else at(1, 0, look.glasses ? 'lens' : 'eye');
+}
 
 function raster(f, look, front) {
   const g = new Map();
@@ -44,52 +90,12 @@ function raster(f, look, front) {
   if (front) { const y0 = f.S[1] - 1, y1 = f.H[1]; for (let y = y0; y <= y1; y++) { const inset = (y > y0 + 4 ? 1 : 0) + (look.fem && y > y0 + 2 && y < y1 - 1 ? 1 : 0); rect(f.S[0] + inset, y, f.S2[0] - f.S[0] + 1 - inset * 2, 1, 'shirt'); } rect(f.H[0] - 1, y1, f.H2[0] - f.H[0] + 3, 2, 'shorts'); }
   else line(f.S, f.H, 'shirt', look.fem ? 3 : 4);
   if (look.fit === 'stripe') { if (front) for (let y = f.S[1] + 1; y < f.H[1]; y += 3) rect(f.S[0] + 2, y, f.S2[0] - f.S[0] - 3, 1, 'extra'); else line([f.S[0], f.S[1] + 1], f.H, 'extra', 1); }
-  head(f.D, HEADS[f.face || 'up']);
+  const turn = HEADS[f.face || 'up'], at = (u, v, c) => { const [x, y] = turn(u, v); px(f.D[0] + x, f.D[1] + y, c); };
+  drawFace(at, look, front); drawGear(at, look, front); drawEyes(at, look, front);
   arm(f.S, f.E, f.W);
   if (f.E2) arm(f.S2 || f.S, f.E2, f.W2);
   kit(f.kit);
 
-  function head([cx, cy], map) {
-    const at = (u, v, c) => { const [x, y] = map(u, v); px(cx + x, cy + y, c); };
-    const st = look.style, h = 'hair';
-    for (let u = -3; u <= 2; u++) for (let v = -3; v <= 2; v++) at(u, v, 'skin');
-    at(front ? -1 : -1, 3, 'skin'); at(0, 3, 'skin');
-    if (st !== 'bald') {
-      for (let u = -3; u <= 2; u++) { at(u, -3, h); if (st !== 'buzz') at(u, -4, h); }
-      if (st !== 'buzz') {
-        if (front) { at(-3, -2, h); at(2, -2, h); at(-3, -1, h); at(2, -1, h); at(-2, -2, h); }
-        else { for (let v = -2; v <= 0; v++) { at(-3, v, h); at(-2, v, h); } at(-1, -2, h); at(0, -2, h); }
-      } else if (!front) { at(-3, -2, h); at(-3, -1, h); }
-      if (st === 'long') for (let v = -2; v <= 4; v++) { at(front ? -4 : -4, v, h); at(-3, v, h); if (front) { at(3, v, h); at(2, v, h); } }
-      if (st === 'tail') { if (front) { at(3, -3, h); at(4, -2, h); at(4, -1, h); at(4, 0, h); } else { at(-4, -2, h); at(-5, -1, h); at(-5, 0, h); at(-5, 1, h); } }
-      if (st === 'curly') { [[-4, -3], [-3, -5], [-1, -5], [1, -5], [3, -3], [-4, -1]].forEach(([u, v]) => at(u, v, h)); }
-    }
-    if (look.beard) { if (front) { for (let u = -3; u <= 2; u++) at(u, 2, h); at(-3, 1, h); at(2, 1, h); at(-1, 3, h); at(0, 3, h); } else { for (let u = -1; u <= 2; u++) at(u, 2, h); at(-1, 1, h); at(2, 1, h); at(0, 3, h); } }
-    const top = look.hat ? '' : look.top, fit = look.hat || top ? '' : look.fit, row = (v, a, b, c) => { for (let u = a; u <= b; u++) at(u, v, c); };
-    if (look.fit === 'band') { for (let u = -3; u <= 2; u++) at(u, -2, 'extra'); if (!front) { at(-4, -1, 'extra'); at(-5, 0, 'extra'); } }
-    if (look.fit === 'ninja') { for (let u = -3; u <= 2; u++) { at(u, -3, 'extra'); at(u, -2, 'extra'); at(u, 1, 'extra'); at(u, 2, 'extra'); at(u, 3, 'extra'); at(u, -4, 'extra'); } at(-4, -2, 'plate'); at(-5, -1, 'plate'); }
-    if (look.fit === 'space') for (let v = -4; v <= 3; v++) for (let u = -4; u <= 3; u++) if (v === -4 || v === 3 || u === -4 || (u === 3 && (v < -1 || v > 1))) at(u, v, 'white');
-    if (fit === 'crown') { for (let u = -3; u <= 2; u++) { at(u, -4, 'plate'); at(u, -5, 'plate'); } at(-3, -6, 'plate'); at(-1, -6, 'plate'); at(0, -6, 'plate'); at(2, -6, 'plate'); at(-1, -5, 'santa'); at(0, -5, 'santa'); }
-    if (top === 'cap') { row(-3, -3, 2, 'santa'); row(-4, -3, 2, 'santa'); row(-5, -2, 1, 'santa'); if (front) row(-2, -3, 2, 'white'); else row(-3, 3, 5, 'santa'); }
-    if (top === 'beanie') { row(-3, -4, 3, 'white'); row(-4, -3, 2, 'water'); row(-5, -3, 2, 'water'); row(-6, -2, 1, 'water'); row(-7, -1, 0, 'white'); }
-    if (top === 'phones') { row(-5, -3, 2, 'ink'); if (front) for (const u of [-4, 3]) { at(u, -4, 'ink'); at(u, -3, 'ink'); for (let v = -2; v <= 1; v++) at(u, v, 'lime'); } else { for (let v = -4; v <= -2; v++) at(-1, v, 'ink'); for (let v = -1; v <= 1; v++) row(v, -2, -1, 'lime'); } }
-    if (top === 'cowboy') { row(-3, -6, 5, 'bat'); at(-6, -4, 'bat'); at(5, -4, 'bat'); row(-4, -3, 2, 'santa'); row(-5, -3, 2, 'bat'); row(-6, -3, 2, 'bat'); row(-7, -3, -2, 'bat'); row(-7, 1, 2, 'bat'); }
-    if (top === 'flower') { row(-3, -4, 3, 'leaf'); row(-4, -4, 3, 'leaf'); for (const [u, c] of [[-4, 'party'], [-1, 'white'], [2, 'plate']]) { at(u, -4, c); at(u + 1, -4, c); at(u, -5, c); at(u + 1, -5, c); } }
-    if (top === 'top') { row(-3, -5, 4, 'ink'); row(-4, -3, 2, 'santa'); for (let v = -8; v <= -5; v++) row(v, -3, 2, 'ink'); }
-    if (top === 'pirate') { row(-3, -5, 4, 'plate'); row(-4, -5, 4, 'ink'); row(-5, -4, 3, 'ink'); row(-6, -2, 1, 'ink'); row(-5, -1, 0, 'white'); row(-6, -1, 0, 'white'); }
-    if (top === 'viking') { row(-3, -4, 3, 'plate'); row(-4, -3, 2, 'metal'); row(-5, -3, 2, 'metal'); row(-6, -1, 0, 'metal'); for (const [a, b] of [[-4, -5], [3, 4]]) { at(a, -4, 'white'); at(b, -5, 'white'); at(b, -6, 'white'); at(b, -7, 'white'); at(b, -4, 'white'); } }
-    if (top === 'wizard') { row(-3, -5, 4, 'water'); row(-4, -3, 2, 'plate'); row(-5, -3, 2, 'water'); row(-6, -2, 1, 'water'); row(-7, -2, 0, 'water'); row(-8, -1, 0, 'water'); at(-2, -5, 'white'); at(0, -6, 'white'); }
-    if (top === 'halo') { row(-7, -2, 1, 'plate'); at(-3, -6, 'plate'); at(2, -6, 'plate'); row(-5, -2, 1, 'plate'); }
-    if (look.hat === 'witch') { for (let u = -5; u <= 4; u++) at(u, -3, 'witch'); for (let u = -3; u <= 2; u++) at(u, -4, 'bball'); for (let u = -3; u <= 1; u++) at(u, -5, 'witch'); for (let u = -3; u <= 0; u++) at(u, -6, 'witch'); at(-4, -7, 'witch'); at(-3, -7, 'witch'); }
-    if (look.hat === 'party') { for (let u = -3; u <= 2; u++) at(u, -4, u % 2 ? 'plate' : 'party'); for (let u = -2; u <= 1; u++) at(u, -5, u % 2 ? 'party' : 'plate'); at(-1, -6, 'plate'); at(0, -6, 'party'); at(-1, -7, 'white'); at(0, -7, 'white'); }
-    if (look.hat === 'santa') { // brim, cone, then the tip flopping behind with a bobble
-      for (let u = -3; u <= 2; u++) { at(u, -4, 'santa'); at(u, -3, 'white'); } at(-4, -3, 'white'); at(3, -3, 'white');
-      for (let u = -3; u <= 1; u++) at(u, -5, 'santa'); for (let u = -4; u <= 0; u++) at(u, -6, 'santa');
-      at(-5, -5, 'santa'); at(-4, -5, 'santa'); at(-5, -4, 'white'); at(-6, -4, 'white'); at(-5, -3, 'white'); at(-6, -3, 'white');
-    }
-    if (look.glasses) for (let u = front ? -3 : -1; u <= 2; u++) at(u, 0, 'glass');
-    if (front) { at(-2, 0, look.glasses ? 'lens' : 'eye'); at(1, 0, look.glasses ? 'lens' : 'eye'); } else at(1, 0, look.glasses ? 'lens' : 'eye');
-  }
   return g;
 }
 
@@ -363,7 +369,7 @@ export const ROOMS = { none: ['Plain', 1], city: ['City at night', 4], beach: ['
 export const unlockedAt = level => [...Object.values(FITS), ...Object.values(ROOMS)].filter(x => x[1] === level && level > 1).map(x => x[0]);
 export const nextUnlock = level => [...Object.values(FITS), ...Object.values(ROOMS)].filter(x => x[1] > level).sort((a, b) => a[1] - b[1])[0];
 const R = (c, ...l) => `<path fill="${c}" d="${l.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h-${w}z`).join('')}"/>`;
-const SCENERY = {
+export const SCENERY = {
   city: R('#1a1c3c', [0, 0, 32, 32]) + R('#f4f4e8', [4, 3, 1, 1], [11, 5, 1, 1], [27, 8, 1, 1]) + R('#ffe9a0', [24, 2, 4, 4]) + R('#343a73', [0, 14, 6, 17], [7, 18, 5, 13], [20, 16, 5, 15], [26, 11, 6, 20]) + R('#ffcb3d', [1, 16, 1, 1], [3, 19, 1, 1], [8, 21, 1, 1], [10, 24, 1, 1], [21, 19, 1, 1], [23, 23, 1, 1], [28, 14, 1, 1], [30, 18, 1, 1], [28, 22, 1, 1]),
   beach: R('#4f8fc9', [0, 0, 32, 18]) + R('#ffe27a', [3, 3, 5, 5]) + R('#2b69a8', [0, 18, 32, 6]) + R('#8fc4ea', [2, 20, 5, 1], [24, 19, 5, 1], [21, 22, 4, 1]) + R('#c9a262', [0, 24, 32, 8]) + R('#8a5a34', [28, 11, 2, 14]) + R('#3f9a55', [23, 9, 9, 2], [25, 7, 7, 2], [23, 11, 2, 2]),
   dojo: R('#5a3a2e', [0, 0, 32, 32]) + R('#d9cdb4', [1, 3, 8, 20], [23, 3, 8, 20]) + R('#5a3a2e', [1, 9, 8, 1], [1, 16, 8, 1], [5, 3, 1, 20], [23, 9, 8, 1], [23, 16, 8, 1], [27, 3, 1, 20]) + R('#8c6a45', [0, 25, 32, 7]),
@@ -372,8 +378,14 @@ const SCENERY = {
 };
 const STAGE = new Set(['skip', 'hero', 'herolift']);
 const cache = new Map();
+// The 16-bit look, while it is being tried out. app.js sets it, for the owner only.
+let hd = null;
+export const setHd = f => { hd = f; }, hd16 = () => hd;
+// A boss in whichever art style is on
+export const foeArt = (boss, size, cls = '') => hd16()?.hasFoe(boss[0]) ? hd16().foe(boss[0], size) : pix(boss[2], size, cls);
 export function sprite(id, session, look, size = 64, own = false) {
   id = pictureOf(id); if (!POSES[id]) return '';
+  const alt = hd?.sprite(id, session, look, size); if (alt) return alt;
   look = { ...look, hat: season.hat, fit: session === 'chef' || look.fit === 'none' ? undefined : look.fit, top: session === 'chef' || look.top === 'none' ? undefined : look.top };
   const room = STAGE.has(id) && SCENERY[look.room] || ''; delete look.room; delete look.pet; delete look.den;
   const key = id + JSON.stringify(look);

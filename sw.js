@@ -1,5 +1,5 @@
 // Bump VERSION on every release so installed copies pick up the change.
-const VERSION = '27';
+const VERSION = '28';
 const PREFIX = 'workout-coach-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'cloud.js', 'config.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'tips.js', 'loot.js', 'game.js', 'music.js', 'manifest.webmanifest', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
@@ -35,5 +35,7 @@ self.addEventListener('notificationclick', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then(async c =>
-    (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('./')) || fetch(e.request)));
+    (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' && await c.match('./')) ||
+    // The 16-bit art isn't part of the install, so most phones never download it. It is kept the first time it is used.
+    fetch(e.request).then(r => { if (r.ok && /\/hd(\.js|\/)/.test(e.request.url)) c.put(e.request, r.clone()); return r; })));
 });

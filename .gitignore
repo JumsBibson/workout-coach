@@ -2,3 +2,6 @@
 workout-coach-*.json
 node_modules/
 plus-exp-*.json
+tools/hd/hb/
+tools/hd/rm.so
+__pycache__/
