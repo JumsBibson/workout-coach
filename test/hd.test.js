@@ -26,3 +26,8 @@ test('every exercise is drawn in 16-bit for every look', async () => {
 test('phones that never turn it on never download it', () => {
   assert.doesNotMatch(file('sw.js').match(/const FILES = .*/)[0], /hd/); assert.doesNotMatch(file('app.js').split('\n').filter(l => /^import/.test(l)).join(), /hd\.js/);
 });
+test('the boss is hit with your exercises in both styles, one whole rep at a time', () => {
+  const g = file('game.js'), stand = g.split('\n').filter(l => /me\.innerHTML = m \?/.test(l)).join();
+  assert.match(stand, /sprite\(m\.pose/); assert.doesNotMatch(g, /'jab'|'upper'/);
+  assert.equal(+g.match(/REP = ([\d.]+)/)[1], +file('style.css').match(/g-boss \.me \.sprite \{ --t: ([\d.]+)s/)[1]);
+});

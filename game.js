@@ -104,12 +104,14 @@ const PLAY = {
     const foe = node(foeArt(stage.boss, big, 'bob') + reel, `foe ${reel ? 'reels' : ''}`), me = node('', 'me'), ally = stage.team ? node('', 'me') : null, bolt = node('', 'bolt'), idle = fighter('guard', look, 'upperA'), pal = ally && fighter('guard', partner[0], 'upperB');
     if (!ally) { const p = pet(36); if (p) put(node(p, 'me'), 2, top - 46); }
     const mx = ally ? W * .16 : W * .1, tap = lanes.querySelectorAll('.lane'); let hp = 100 - boost, pos = 0, base = null, done = 0, good = 0, run = 0, pose = 0, fly = 0, zap = 0, end = 0, shown = null;
-    const stand = m => { const k = m ? (H16 ? m.at : m.pose) : ''; if (k === shown) return; shown = k; const move = H16 && m && (m.gold ? 'upper' : 'jab'); me.innerHTML = !m ? idle : move ? fighter(move, look, 'upperA') : sprite(m.pose, 'upperA', look, size); if (ally) ally.innerHTML = !m ? pal : move ? fighter(move, partner[0], 'upperB') : sprite(m.pose, 'upperB', partner[0], size, true); };
+    const REP = .8; // long enough for one whole rep, the same as --t on .me in style.css
+    const stand = m => { const k = m ? m.at : ''; // every hit starts a fresh rep
+      if (k === shown) return; shown = k; me.innerHTML = m ? sprite(m.pose, 'upperA', look, size) : idle; if (ally) ally.innerHTML = m ? sprite(m.pose, 'upperB', partner[0], size, true) : pal; };
     const worth = (100 - boost) / notes.length; stand(null); bar(hp / 100); say(`You start with a ${boost} point hit!`); fly = .4;
     const judge = (n, q) => { // q: 2 perfect, 1 good, 0 missed
       n.over = true; done++; n.el?.classList.add(q ? 'hit' : 'miss'); setTimeout(() => n.el?.remove(), 260);
       if (!q) { run = 0; say(pick(['Shake it off!', 'Next one!', 'Keep going!'])); return; }
-      run++; good += q === 2 ? 1 : .75; hp = Math.max(3, hp - worth * (q === 2 ? 1.2 : .9) * (n.gold ? 2 : 1)); bar(hp / 100); stand(n); pose = .55; fly = .28; zap = .22; bolt.style.background = LANES[n.lane][1]; buzz(n.gold ? 50 : 15); sound(n.gold ? [784, 1175] : [q === 2 ? 660 : 523], .06);
+      run++; good += q === 2 ? 1 : .75; hp = Math.max(3, hp - worth * (q === 2 ? 1.2 : .9) * (n.gold ? 2 : 1)); bar(hp / 100); stand(n); pose = REP; fly = .28; zap = .22; bolt.style.background = LANES[n.lane][1]; buzz(n.gold ? 50 : 15); sound(n.gold ? [784, 1175] : [q === 2 ? 660 : 523], .06);
       say(`${n.name}! ${n.gold ? 'CRITICAL!' : q === 2 ? 'Perfect!' : 'Good!'}${run > 3 ? ` x${run}` : ''}`);
     };
     const press = i => { if (over()) return; const b = tap[i]; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 110); const n = notes.find(x => !x.over && x.lane === i && Math.abs(x.at - pos) * len < .24); if (n) judge(n, Math.abs(n.at - pos) * len < .11 ? 2 : 1); };
