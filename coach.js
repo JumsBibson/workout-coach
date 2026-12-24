@@ -1,6 +1,7 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
 import { SPORTS, addOwn, calories, cleanAnswers } from './plan.js';
+import { LOOT, stageFor, isRush, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
 import { baseTargets, cleanFood, cleanMate, okLink } from './meals.js';
 
@@ -167,10 +168,30 @@ export function progress(state) {
   // Weeks finished under an earlier plan are banked, so changing plan never costs a level.
   const full = fullWeeks(state).length;
   const sets = all.reduce((n, s) => n + sessionEx(s).reduce((k, b) => k + setsDone(state, s, b), 0), 0);
-  return { level: 1 + full, xp: sets * XP.set + Object.values(state.act || {}).reduce((n, d) => n + Object.keys(d).length, 0) * XP.activity + full * XP.week };
+  return { level: 1 + full, xp: sets * XP.set + Object.values(state.act || {}).reduce((n, d) => n + Object.keys(d).length, 0) * XP.activity + full * XP.week + Object.values(state.games || {}).reduce((n, g) => n + g[0], 0) };
 }
 
 export const fullWeeks = state => [...new Set([...(state.banked || []), ...[...new Set([...everySession(state).map(s => s.date), ...(noLifts() ? Object.values(state.act || {}).flatMap(Object.keys) : [])].map(monday))].filter(w => weekProgress(state, w).full)])];
+
+/* ---------- bonus stages: one for each full week, played whenever you like ---------- */
+// state.games is { Monday: [bonus EXP, thing found or null] }. A chest that has been opened is never taken back.
+export const ownedLoot = state => Object.values(state.games || {}).map(g => g[1]).filter(Boolean);
+export const stagesWaiting = state => fullWeeks(state).filter(w => !state.games?.[w]).sort();
+export function nextStage(state, today) {
+  const week = stagesWaiting(state)[0] || monday(today); return { ...stageFor(Object.keys(state.games || {}).length, !!state.mate && isRush(week)), week };
+}
+export function rollChest(state, score, rnd) {
+  let empties = 0; for (const w of Object.keys(state.games).sort().reverse()) { if (state.games[w][1]) break; empties++; }
+  return openChest(score, ownedLoot(state), empties, rnd);
+}
+// A boss is fought with what you actually trained: the names become attacks, and new bests are a head start.
+export function bossPower(state, week) {
+  const from = week, to = addDays(week, 6), on = d => d >= from && d <= to, recent = finished(state).filter(s => on(s.date)), acts = Object.entries(state.act).flatMap(([id, d]) => Object.keys(d).filter(on).map(() => id));
+  if (state.active && on(state.active.date)) recent.push(state.active);
+  const names = [...new Set([...recent.flatMap(s => s.entries.filter(e => e.sets.length || e.done).map(e => LIB[e.sub || e.id]?.name)), ...acts.map(a => SPORTS[a]?.name)].filter(Boolean))];
+  const bests = countBests(state) - countBests({ ...state, active: null, sessions: state.sessions.filter(s => s.date < from) });
+  return { moves: names.length ? names : ['Star jump', 'High kick', 'Uppercut'], power: recent.reduce((n, s) => n + s.entries.reduce((k, e) => k + (e.sets.length || (e.done ? 3 : 0)), 0), 0) * 10 + acts.length * 50, boost: 10 + Math.min(20, Math.max(0, bests) * 5) };
+}
 
 /* ---------- streaks and badges: also worked out from the log ---------- */
 // Full weeks in a row. This week counts once it is full, and doesn't break the run before then.
@@ -375,13 +396,13 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
   const sets = s => s.entries.reduce((n, e) => n + e.sets.length + (e.done ? 1 : 0), 0), all = x => [...x.sessions, ...(x.active ? [x.active] : [])];
   return all(old).some(s => sets(s) && !all(next).some(t => (t.id === s.id || t.date === s.date) && sets(t) >= sets(s))) || old.body.some(b => !next.body.some(c => c.date === b.date))
-    || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.notes || {}).some(k => !next.notes?.[k]) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
+    || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.notes || {}).some(k => !next.notes?.[k]) || Object.keys(old.games || {}).some(w => !next.games?.[w]) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
 }
 
 // Two phones changed the same log while apart. Keep this phone's settings and everything either one logged.
@@ -390,7 +411,7 @@ export function merge(mine, theirs) {
   out.sessions.push(...theirs.sessions.filter(t => !mine.sessions.some(s => s.id === t.id || s.date === t.date) && !(busy && (busy.id === t.id || busy.date === t.date))));
   out.body.push(...theirs.body.filter(t => !mine.body.some(b => b.date === t.date)));
   for (const [id, d] of Object.entries(theirs.act)) out.act[id] = { ...d, ...out.act[id] };
-  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides']) out[k] = { ...theirs[k], ...out[k] };
+  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games']) out[k] = { ...theirs[k], ...out[k] };
   if (theirs.badges) out.badges = [...new Set([...(out.badges || []), ...theirs.badges])];
   out.pair ??= theirs.pair; if (!out.dob && theirs.dob) { out.dob = theirs.dob; out.birthday = theirs.birthday; } out.birthday ??= theirs.birthday;
   for (const k of ['banked', 'own']) out[k] = [...new Set([...out[k], ...theirs[k]])];
@@ -427,6 +448,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.birthday = typeof raw.birthday === 'string' && isDate(`2024-${raw.birthday}`) ? raw.birthday : null;
   s.dob = isDate(raw.dob) && raw.dob > '1900' ? raw.dob : null; if (s.dob) s.birthday = s.dob.slice(5);
   s.badges = Array.isArray(raw.badges) ? raw.badges.filter(b => typeof b === 'string').slice(0, 60) : null;
+  s.games = Object.fromEntries(Object.entries(obj(raw.games)).filter(([w, g]) => isDate(w) && Array.isArray(g) && n(g[0], 0, 1000)).map(([w, g]) => [w, [g[0], Object.hasOwn(LOOT, g[1]) ? g[1] : null]]));
   s.name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 12) : '';
   s.lightWeeks = obj(raw.lightWeeks);
   const p = obj(raw.plan); s.plan = {};

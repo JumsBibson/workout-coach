@@ -37,3 +37,6 @@ Sign-up uses Firebase Authentication and Firestore, and stays hidden until `conf
 Run the logic tests with `npm test`.
 
 Fonts: Press Start 2P and VT323, both under the SIL Open Font License (see `fonts/`).
+
+## Bonus stages
+Each full week ends with a quick warm-up game, a boss fight and a chest. None of them can be lost or missed, and the level counts either way. Chests give bonus EXP and sometimes a hat or a pet. The art, bosses and odds are in `loot.js`, the games are in `game.js`.
