@@ -70,6 +70,18 @@ async function push(uid, id, state, rev) {
   return r.writeResults[0].updateTime || r.commitTime;
 }
 
+/* ---------- meals shared with a partner: one small document each, found only by the long random id in the link ---------- */
+const spot = id => `${DOCS}${FIREBASE.projectId}/databases/(default)/documents/pairs/${id}`;
+export const usable = () => !!me && !me.out;
+export async function pairGet(id) {
+  try { return (await call(spot(id), { headers: { authorization: `Bearer ${await bearer()}` } })).fields.d.stringValue; }
+  catch (e) { if (e.status === 404) return null; throw e; }
+}
+export async function pairPut(id, text) {
+  const t = await bearer(); await call(spot(id), { method: 'PATCH', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { o: { stringValue: me.uid }, d: { stringValue: text }, at: { timestampValue: new Date().toISOString() } } }) });
+}
+export async function pairDrop(id) { await call(spot(id), { method: 'DELETE', headers: { authorization: `Bearer ${await bearer()}` } }); }
+
 let timer, busy = null, again = false;
 export function changed() { if (!me) return; if (!me.dirty) { me.dirty = true; keep(); } clearTimeout(timer); timer = setTimeout(() => sync(false), 3000); }
 export function sync(look = true) {
@@ -116,9 +128,10 @@ export async function signIn(make, email, password, choose, hasData) {
   problem = null; await sync(false); return true;
 }
 export const forgot = email => post('sendOobCode', { requestType: 'PASSWORD_RESET', email }).catch(e => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
-export async function remove(password) {
+export async function remove(password, pair) {
   const s = signedIn(await post('signInWithPassword', { email: me.email, password, returnSecureToken: true }));
   clearTimeout(timer); await busy;
+  if (pair) await call(spot(pair), { method: 'DELETE', headers: { authorization: `Bearer ${s.id}` } }).catch(e => { if (e.status !== 403 && e.status !== 404) throw e; });
   await call(doc(s.uid), { method: 'DELETE', headers: { authorization: `Bearer ${s.id}` } });
   await post('delete', { idToken: s.id }); forget();
 }

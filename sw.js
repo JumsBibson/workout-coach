@@ -1,14 +1,37 @@
 // Bump VERSION on every release so installed copies pick up the change.
-const VERSION = '19';
+const VERSION = '20';
 const PREFIX = 'workout-coach-';
 const CACHE = PREFIX + VERSION;
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'cloud.js', 'config.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'manifest.webmanifest', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'cloud.js', 'config.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'tips.js', 'manifest.webmanifest', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
 self.addEventListener('activate', e => e.waitUntil(
   caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith(PREFIX) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
-self.addEventListener('message', e => { if (e.data === 'update') self.skipWaiting(); });
+// Rest alerts: the page hands over the end time, so the alert still comes when the page is closed or asleep.
+// Browsers stop a worker after about five minutes, which covers any normal rest.
+let rest = null;
+function setRest({ end, title, body }) {
+  clearTimeout(rest?.t); rest?.done(); rest = null;
+  if (!end || end <= Date.now()) return null;
+  return new Promise(done => {
+    const t = setTimeout(async () => {
+      rest = null;
+      const open = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (!open.some(c => c.visibilityState === 'visible') && Date.now() - end < 120000) await self.registration.showNotification(title, { body, tag: 'rest', renotify: true, vibrate: [250, 120, 250], icon: 'icons/icon-192.png' }).catch(() => {});
+      done();
+    }, end - Date.now());
+    rest = { t, done };
+  });
+}
+self.addEventListener('message', e => {
+  if (e.data === 'update') self.skipWaiting();
+  else if (e.data?.rest) { const p = setRest(e.data.rest); if (p) e.waitUntil(p); }
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l[0] ? l[0].focus() : self.clients.openWindow('./')));
+});
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(caches.open(CACHE).then(async c =>

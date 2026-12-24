@@ -1,3 +1,4 @@
+import * as C from '../coach.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PROGRAM } from '../program.js';
@@ -140,4 +141,44 @@ test('knows when swapping logs would lose something', async () => {
   assert.equal(M.loses(a, b), false); a.sessions = [s('1', '2027-01-04', 3)]; assert.equal(M.loses(a, b), true);
   b.sessions = [s('1', '2027-01-04', 4), s('2', '2027-01-05', 1)]; assert.equal(M.loses(a, b), false); assert.equal(M.loses(b, a), true);
   a.act = { pilates: { '2027-01-05': true } }; assert.equal(M.loses(a, b), true); b.act = a.act; a.body = [{ date: '2027-01-05', kg: 70 }]; assert.equal(M.loses(a, b), true);
+});
+test('warm-up sets climb to the working weight and can be loaded', async () => {
+  const { LIB } = await import('../program.js'), w = (id, kg, first) => C.warmups(LIB[id], kg, first).map(s => s.w);
+  assert.deepEqual(w('bench', 80), [20, 30, 47.5, 62.5]); assert.deepEqual(w('bench', 20), []); assert.deepEqual(w('db-bench', 30), [12, 18, 24]); assert.deepEqual(w('squat', 60, false), [35, 47.5]);
+  for (const e of Object.values(LIB)) for (let kg = 5; kg <= 200; kg += 2.5) { const l = C.warmups(e, kg); for (const [i, s] of l.entries()) { assert.ok(s.w < kg && (!i || s.w > l[i - 1].w), `${e.id} ${kg}`); if (e.bar) assert.ok(C.plates(s.w, e.bar)); } }
+});
+test('personal bests need something to beat, and count once per lift per session', () => {
+  const s = C.emptyState(), e = C.allExercises(s).find(x => x.id === 'bench'), ses = (id, date, sets) => ({ id, date, workout: 'upperA', done: true, entries: [{ id: 'bench', sets }] });
+  assert.equal(C.isBest(s, e, { w: 80, r: 8 }), false);
+  s.sessions = [ses('1', '2026-12-01', [{ w: 80, r: 6 }, { w: 80, r: 5 }])];
+  assert.equal(C.isBest(s, e, { w: 80, r: 7 }), true); assert.equal(C.isBest(s, e, { w: 80, r: 6 }), false); assert.equal(C.isBest(s, e, { w: 80, r: 7 }, '1'), false);
+  assert.equal(C.countBests(s), 0);
+  s.sessions.push(ses('2', '2026-12-04', [{ w: 80, r: 7 }, { w: 82.5, r: 7 }]), ses('3', '2026-12-08', [{ w: 70, r: 5 }]));
+  assert.equal(C.countBests(s), 1); assert.equal(C.bestSet(s, e).w, 82.5);
+  s.known.bench = { date: '2026-12-09', w: 100, r: 5 }; assert.equal(C.isBest(s, e, { w: 90, r: 5 }), false);
+});
+test('every exercise has two or three form tips', async () => {
+  const { TIPS } = await import('../tips.js'), { LIB } = await import('../program.js');
+  assert.deepEqual(Object.keys(TIPS).sort(), Object.keys(LIB).sort()); assert.ok(Object.values(TIPS).every(t => t.length > 1 && t.length < 4));
+});
+test('streaks, badges and special days', () => {
+  const s = C.emptyState(); s.banked = ['2026-11-30', '2026-12-07', '2026-12-14', '2026-11-09'];
+  assert.deepEqual(C.streak(s, '2026-12-23'), { now: 3, best: 3 }); assert.deepEqual(C.streak(s, '2026-12-30'), { now: 0, best: 3 });
+  const got = C.badges(s, '2026-12-23').filter(b => b.got).map(b => b.id); assert.deepEqual(got, ['run2']);
+  assert.equal(C.hatFor(s, '2026-12-25'), 'santa'); assert.equal(C.hatFor(s, '2026-10-31'), 'witch'); assert.equal(C.hatFor(s, '2027-01-01'), 'party'); assert.equal(C.hatFor(s, '2027-03-03'), null);
+  s.birthday = '02-29'; assert.equal(C.hatFor(s, '2027-02-28'), 'birthday'); assert.equal(C.hatFor(s, '2028-02-28'), null); assert.equal(C.hatFor(s, '2028-02-29'), 'birthday');
+});
+test('one-tap calories: offered once, then left alone for two weeks, and never too low', () => {
+  const s = C.emptyState(); s.food.kcal = 2000; for (let i = 0; i < 28; i++) s.body.push({ date: C.addDays('2026-11-23', i), kg: 80, waist: null });
+  const a = C.weightAdvice(s, '2026-12-22'); assert.equal(a.kcal, 1850);
+  s.food.tuned = { date: '2026-12-22', from: 2000 }; s.food.kcal = 1850; assert.equal(C.weightAdvice(s, '2026-12-28').kcal, undefined); assert.equal(C.weightAdvice(s, '2026-12-28').wait, true);
+  delete s.food.tuned; s.food.kcal = 1500; assert.equal(C.weightAdvice(s, '2026-12-22').kcal, undefined);
+});
+test('new details survive a backup, and rubbish in them is dropped', () => {
+  const s = C.emptyState(); Object.assign(s, { notes: { bench: 'Pins at 4' }, birthday: '02-29', badges: ['first'], pair: 'A'.repeat(22) }); s.look.fit = 'cape'; s.look.room = 'moon'; s.food.favs = { oats: '2026-12-01' }; s.food.tuned = { date: '2026-12-01', from: null };
+  const v = C.validate(JSON.parse(JSON.stringify(s))); for (const k of ['notes', 'birthday', 'badges', 'pair', 'look', 'food']) assert.deepEqual(v[k], s[k], k);
+  const b = C.validate({ ...s, notes: { nope: 'x', bench: 5 }, birthday: '13-40', badges: 'x', pair: '../users/x', look: { fit: '<b>', room: 'constructor' }, food: { favs: { oats: '<i>', zzz: '2026-12-01' }, tuned: 4 } });
+  assert.deepEqual([b.notes, b.birthday, b.badges, b.pair, b.look.fit, b.look.room, b.food.favs, b.food.tuned], [{}, null, null, null, 'none', 'none', {}, undefined]);
+  const old = JSON.parse(JSON.stringify(C.emptyState())); for (const k of ['notes', 'birthday', 'badges', 'pair']) delete old[k]; delete old.food.favs; delete old.look.fit; assert.equal(C.validate(old).look.fit, 'none');
+  assert.equal(C.loses(s, C.emptyState()), true);
 });

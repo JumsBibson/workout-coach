@@ -9,5 +9,16 @@ service cloud.firestore {
         && request.resource.data.z is bytes && request.resource.data.z.size() < 900000
         && request.resource.data.at is timestamp;
     }
+    // Meal details one person shares with their partner. Anyone signed in who has the long random id can read it;
+    // only the person who made it can change or delete it, and nobody can list them.
+    match /pairs/{id} {
+      allow get: if request.auth != null;
+      allow create, update: if request.auth != null && id.size() == 22
+        && (resource == null || resource.data.o == request.auth.uid)
+        && request.resource.data.keys().hasOnly(['o', 'd', 'at']) && request.resource.data.o == request.auth.uid
+        && request.resource.data.d is string && request.resource.data.d.size() < 8000
+        && request.resource.data.at is timestamp;
+      allow delete: if request.auth != null && resource != null && resource.data.o == request.auth.uid;
+    }
   }
 }

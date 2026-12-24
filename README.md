@@ -26,12 +26,13 @@ Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit
 | `coach.js` | Progression, lighter weeks, weight advice, export |
 | `app.js`, `style.css` | Interface |
 | `meals.js` | Ingredients, recipes, day targets, portion sizes, shopping list |
-| `sprites.js` | Pixel figure: poses for each exercise, look options |
-| `sw.js` | Offline cache and updates |
+| `tips.js` | Short form cues for each exercise |
+| `sprites.js` | Pixel figure: poses for each exercise, look options, outfits and backgrounds with the level that unlocks each |
+| `sw.js` | Offline cache, updates, and the rest alert when the app is closed |
 
 ## Accounts
 
-Sign-up uses Firebase Authentication and Firestore, and stays hidden until `config.js` holds a project and a contact email. `cloud.js` does the signing in and saving. When a log is replaced and something would be lost, the phone keeps the old one (last five) under More. Paste `firestore.rules` into Firestore's Rules tab: it is what stops people opening each other's data.
+Sign-up uses Firebase Authentication and Firestore, and stays hidden until `config.js` holds a project and a contact email. `cloud.js` does the signing in and saving. When a log is replaced and something would be lost, the phone keeps the old one (last five) under More. Paste `firestore.rules` into Firestore's Rules tab: it is what stops people opening each other's data. Paste it again whenever it changes. The `pairs` part lets two people who swap links keep shared meals matched.
 
 Run the logic tests with `npm test`.
 

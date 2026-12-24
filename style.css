@@ -179,3 +179,22 @@ body { --u: 96px; } body.at-welcome, #scene.go { --u: min(45vw, 230px); }
 .sprite { --p-santa: #d92038; }
 .picks { margin: 20px 4px 0; max-height: 52dvh; overflow-y: auto; overscroll-behavior: contain; } .picks .item { width: 100%; }
 .agree { display: flex; flex-direction: row; gap: 12px; align-items: flex-start; } .agree input { width: 28px; height: 28px; flex: none; margin: 0; }
+
+.cues { margin: 8px 0 0; padding-left: 20px; } .cues li + li { margin-top: 6px; }
+#party.pb .panel { padding: 16px; } #party.pb h1 { font-size: 20px; } #party.pb .panel > * + * { margin-top: 10px; }
+
+/* outfits: later than the session colours so they win */
+.sprite { --p-extra: #ff5268; --p-witch: #4b2e78; --p-party: #e07be0; }
+.sprite[data-fit=band] { --p-extra: #ffcb3d; }
+.sprite[data-fit=neon] { --p-shirt: #39ff9c; --p-shorts: #ff3ea5; --p-shorts2: #b52a76; --p-shoe: #fff04a; }
+.sprite[data-fit=stripe] { --p-shirt: #f4f4e8; --p-extra: #d92038; --p-shorts: #d92038; --p-shorts2: #971627; }
+.sprite[data-fit=gold] { --p-shirt: #14141f; --p-shirt2: #3a3a4c; --p-shorts: #ffcb3d; --p-shorts2: #c98a12; --p-shoe: #ffcb3d; }
+.sprite[data-fit=cape] { --p-shirt: #2f6fe0; --p-shorts: #2f6fe0; --p-shorts2: #1f4c9e; --p-shoe: #ffcb3d; }
+.sprite[data-fit=ninja] { --p-shirt: #30344f; --p-shorts: #30344f; --p-shorts2: #232639; --p-extra: #30344f; --p-shoe: #6f7599; background: #6a4a86; }
+.sprite[data-fit=space] { --p-shirt: #f4f4e8; --p-shirt2: #b9bccf; --p-shorts: #d5d9ec; --p-shorts2: #9a9fbd; --p-shoe: #e8803a; }
+.sprite[data-fit=crown] { --p-shirt: #7a2fb5; --p-shorts: #f4f4e8; --p-shorts2: #b9bccf; --p-shoe: #ffcb3d; }
+.chip:disabled { opacity: .55; } .chip small { display: block; }
+.badges { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; } .badge { display: flex; gap: 10px; align-items: flex-start; } .badge svg { flex: none; } .badge.off svg { filter: grayscale(1); opacity: .45; } .badge b { display: block; }
+#party .medal { margin: 0 auto; display: block; }
+.star { min-width: 44px; } .star[aria-pressed=true] { color: var(--yellow); }
+.recipes { list-style: none; padding: 0; margin: 0; } .recipes li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

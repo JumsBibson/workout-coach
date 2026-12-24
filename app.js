@@ -1,12 +1,13 @@
 import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx, similar } from './program.js';
 import * as C from './coach.js';
-import { sprite, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M } from './sprites.js';
+import { sprite, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M, FITS, ROOMS, unlockedAt, nextUnlock } from './sprites.js';
 import { SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Cloud from './cloud.js';
 import { OWNER } from './config.js';
+import { TIPS } from './tips.js';
 
 const KEY = 'workout-coach:v1';
 const $ = s => document.querySelector(s);
@@ -17,6 +18,9 @@ let state = C.emptyState(), broken = null;
 try { const raw = localStorage.getItem(KEY); if (raw) state = C.validate(JSON.parse(raw)); }
 catch (e) { broken = localStorage.getItem(KEY); }
 useProgram(state.program);
+// Badges already earned when they first appear are simply there, with no celebration.
+const seedBadges = () => { state.badges ??= C.badges(state, C.iso(new Date())).filter(b => b.got).map(b => b.id); };
+seedBadges();
 
 let ui = { tab: 'today', day: today(), seen: today(), edit: null, doneMsg: null, lift: 'bench', update: null, other: { kind: null, text: '' } };
 
@@ -29,7 +33,7 @@ function save() {
   state.own = Object.entries(SPORTS).filter(([k, s]) => s.own && (state.sports.includes(k) || Object.keys(state.act[k] || {}).length)).map(([, s]) => s.name);
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { toast('Could not save. Export a backup now.'); }
-  Cloud.changed();
+  Cloud.changed(); pairSoon();
 }
 // When a log is about to be replaced, the old one is set aside on this phone so it can be brought back.
 const OLD = 'workout-coach:earlier';
@@ -90,13 +94,15 @@ function weekStrip() {
 function alerts() {
   const t = today(), out = [];
   if (broken) out.push(note('warn', 'Your saved data could not be read. ', 'Save the raw copy before doing anything else, then import your last backup.', '<button class="btn" data-act="raw">Save raw copy</button>'));
+  const special = { birthday: ['Happy birthday! ', `Have a good one, ${myName()}. Today's training can wait if you're celebrating.`], santa: ['Merry Christmas! ', 'Rest, eat and enjoy it.'], witch: ['Happy Halloween! ', 'No tricks today, just training.'] }[C.hatFor(state, t)] || (t.endsWith('-01-01') && ['Happy New Year! ', 'Your levels, badges and bests all carry on.']) || (t.endsWith('-12-31') && ['Last day of the year. ', 'See you in the next one.']);
+  if (special && ui.day === t) out.push(note('good', ...special));
   if (ui.update) out.push(note('', 'An update is ready. ', 'Your log is not affected.', '<button class="btn" data-act="update">Update now</button>'));
   if (!broken && !state.sessions.length && !state.active && !Object.keys(state.known).length && state.program && Object.values(PROGRAM).some(w => w.ex.some(e => e.unit !== 'reps'))) out.push(note('', 'Know your weights?', 'Add recent lifts and every session starts with a target. Otherwise just pick a weight as you go.', '<button class="btn" data-act="lifts">Enter my lifts</button>'));
   const fall = C.fallingLifts(state, t), weeks = C.trainedWeeksSinceLight(state, t), light = C.isLight(state, t);
   if (light) out.push(note('good', 'Lighter week. ', 'Half the sets at about the same weights. Targets stay where they are.', '<button class="link" data-act="light">Go back to a normal week</button>'));
   else {
     const btn = '<button class="btn" data-act="light">Make this a lighter week</button>';
-    if (fall.length >= 2) out.push(note('warn', `${fall.map(e => e.name).join(' and ')} have dropped twice in a row. `, 'Add 150-200 calories a day or take a lighter week.', btn));
+    if (fall.length >= 2) out.push(note('warn', `${fall.map(e => e.name).join(' and ')} have dropped twice in a row. `, 'Add 150-200 calories a day or take a lighter week.', (state.food.tuned && C.daysBetween(state.food.tuned.date, t) < 14 ? '' : `<button class="btn" data-act="tune" data-n="${C.TUNE}">Add ${C.TUNE} calories a day</button>`) + btn));
     else if (weeks >= 5) out.push(note('warn', 'Lighter week due. ', `You have trained ${weeks} weeks since the last one.`, btn));
   }
   const n = state.sessions.filter(s => s.done && (!state.lastBackup || s.date > state.lastBackup)).length;
@@ -150,6 +156,15 @@ function viewToday() {
 }
 
 /* ---------- session ---------- */
+const howTo = (e, open) => TIPS[e.id] ? `<details data-keep="tips" ${ui.open?.tips ?? open ? 'open' : ''}><summary>How to do it</summary><ul class="cues">${TIPS[e.id].map(t => `<li>${t}</li>`).join('')}</ul></details>` : '';
+const noteBox = e => `<label>Your note for this exercise<input data-note="${e.id}" maxlength="200" autocomplete="off" value="${esc(state.notes[e.id] || '')}" placeholder="Seat height, grip, anything to remember"></label>`;
+// Only for the first two lifts, and only until the first set is logged.
+function warmHtml(e, w) {
+  const a = state.active, list = C.warmups(e, w, a.cur === 0);
+  if (!list.length) return '';
+  return `<p><b>Warm up first</b></p><ul class="cues">${list.map(s => { const p = e.bar && s.w > e.bar ? C.plates(s.w, e.bar) : null; return `<li>${e.unit === 'body' && !s.w ? 'Bodyweight' : e.bar === s.w ? `Empty bar (${s.w} kg)` : C.weightText(e, s.w)} x ${s.r}${p ? ` <span class="dim">(${p.join(' + ')} each side)</span>` : ''}</li>`; }).join('')}</ul><p class="dim small">Easy reps with a short rest between. Don't log these.</p>`;
+}
+const wantsWarm = (e, i) => i < 2 && (e.main || e.compound) && !state.active.entries[i].sets.length && !state.active.entries[i].done;
 function draft(i, k) {
   const a = state.active, en = a.entries[i], e = activeEx(i);
   if (en.sets[k]) return en.sets[k];
@@ -165,9 +180,11 @@ function viewSession() {
     const lastIso = !e.compound && k === n - 1;
     card = `<section class="card lift">
       <div class="row">${sprite(e.id, a.workout, state.look, 64)}<div class="grow"><h2>${esc(e.name)}</h2><p class="dim">${n} sets of ${range(e)}</p></div></div>
+      ${state.notes[e.id] ? noteBox(e) : ''}
       <p>${t ? `Target: ${C.setsText(e, t.sets.slice(0, n), t.hi)}` : `First time logging this. Pick a weight you could do ${e.lo}-${e.hi} times with 1-2 reps left.`}</p>
       ${t?.why || t?.note ? `<p class="dim small">${esc(t.why || t.note)}</p>` : ''}
       ${prev ? `<p class="dim small">Last time: ${C.setsText(e, prev.sets)}</p>` : ''}
+      ${wantsWarm(e, i) ? `<div id="warm">${warmHtml(e, v?.w)}</div>` : ''}
       <div class="sets">${[...Array(n)].map((_, j) => { const s = en.sets[j], tg = t?.sets[j]; return `<button class="set ${j === k ? 'now' : s ? 'done' : ''}" ${s ? '' : 'disabled'} data-act="edit" data-j="${j}" aria-label="Set ${j + 1}${s ? ', edit' : ''}">${e.unit === 'reps' && (s || tg) ? `${(s || tg).r}<small>reps</small>` : s ? `${C.num(s.w)}<small>x ${s.r}</small>` : tg ? `${C.num(tg.w)}<small>x ${tg.r}${t.hi > tg.r ? '-' + t.hi : ''}</small>` : j + 1}</button>`; }).join('')}</div>
       ${full ? `<p>${en.sets.length ? 'All sets done. Tap a set to correct it.' : 'Marked complete with no weight logged.'}</p>` : `
       ${e.unit === 'reps' ? '<input id="w" type="hidden" value="0">' : `<label>${e.unit === 'hand' ? 'Weight per hand (kg)' : e.unit === 'stack' ? 'Stack number' : e.unit === 'body' ? 'Added weight (kg). Go below zero for assistance' : 'Weight (kg)'}
@@ -180,6 +197,7 @@ function viewSession() {
       ${ui.edit != null ? '<div class="row"><button class="link grow" data-act="unedit">Cancel edit</button><button class="link grow" data-act="delset">Remove set</button></div>' : ''}`}
       ${ui.edit == null ? `<button class="btn" data-act="mark" data-i="${i}">${isDone(i) ? 'Untick, not complete' : 'Mark complete'}</button>` : ''}
       ${ui.edit == null ? '<button class="btn" data-act="change">Change exercise</button>' : ''}${ui.edit == null ? everyTime(e, base) : ''}
+      ${state.notes[e.id] ? '' : noteBox(e)}${howTo(e, state.me?.level === 'fresh')}
     </section>`;
   } else card = `<section class="card lift"><h2>That's every set</h2><p>Finish to save the session and set your next targets.</p></section>`;
   return `<div class="stack" data-s="${a.workout}">
@@ -255,12 +273,13 @@ function viewProgress() {
   }
   const plan = C.allExercises(state), list = [...C.loggedExercises(state).values()], extra = list.filter(x => !plan.some(p => p.id === x.id)), e = list.find(x => x.id === ui.lift) || list[0], h = C.historyFor(state, e.id), bw = e.unit === 'body' ? C.latestWeight(state) : 0;
   const pts = bw == null ? [] : h.filter(x => !x.light).map(x => ({ d: x.date, v: C.strength(e, x.sets, bw) }));
-  const past = state.sessions.filter(s => s.done).sort((a, b) => b.date.localeCompare(a.date));
+  const best = C.bestSet(state, e), past = state.sessions.filter(s => s.done).sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="stack"><h1>Progress</h1>
     <label>Lift<select data-act="lift">${Object.values(PROGRAM).map(w => `<optgroup label="${w.name}">${w.ex.flatMap(b => [b, ...(b.swaps || [])]).map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}${extra.length ? `<optgroup label="Others you have done">${extra.map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : ''}</select></label>
     <div class="row">${sprite(e.id, Object.keys(PROGRAM).find(k => PROGRAM[k].ex.some(b => b.id === e.baseId)), state.look, 96)}<h2 class="grow">${esc(e.name)}</h2></div>
     <div class="card"><h2>${e.unit === 'reps' ? 'Best set' : 'Estimated one-rep max'}</h2>${bw == null ? '<p class="dim">Log your body weight first so this can include it.</p>' : chart(pts, e.unit === 'reps' ? 'reps' : e.unit === 'stack' ? '(stack)' : 'kg')}${e.unit === 'reps' ? '' : `<p class="dim small">Worked out from your best set each session${e.unit === 'body' ? ', using your latest body weight' : ''}. Good for spotting a trend, not a number to attempt.</p>`}</div>
-    <div class="card"><h2>History</h2><p>Next: ${targetLine(e)}</p>${h.length ? `<table><tr><th>Date</th><th>Sets</th></tr>${[...h].reverse().map(x => `<tr><td>${C.longDate(x.date).slice(4, -5)}</td><td>${C.setsText(e, x.sets)}${x.light ? ' <span class="dim">(lighter week)</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="dim">Nothing logged yet.</p>'}</div>
+    <div class="card"><h2>History</h2><p>Next: ${targetLine(e)}</p>${best ? `<p><b>Personal best:</b> ${C.setsText(e, [best])} on ${C.longDate(best.date).slice(4)}</p>` : ''}${h.length ? `<table><tr><th>Date</th><th>Sets</th></tr>${[...h].reverse().map(x => `<tr><td>${C.longDate(x.date).slice(4, -5)}</td><td>${C.setsText(e, x.sets)}${x.light ? ' <span class="dim">(lighter week)</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="dim">Nothing logged yet.</p>'}</div>
+    <div class="card stack">${noteBox(e)}${howTo(e, true)}</div>
     <h2>Sessions</h2>${past.length ? `<ul class="list">${past.map(s => `<li><button class="item" data-act="open" data-d="${s.date}"><span><b>${sName(s.workout)}</b><span class="dim small">${dayName(s.date)}</span></span><span class="count">${s.entries.reduce((n, x) => n + x.sets.length, 0)} sets</span></button></li>`).join('')}</ul>` : '<p class="dim">Finished sessions show up here.</p>'}
   </div>`;
 }
@@ -283,6 +302,18 @@ const lookEditor = () => `<div class="chips two-up">${[[0, false], [1, true]].ma
         <p class="dim">Hair colour</p><div class="sw">${HAIRS.map((c, i) => `<button data-act="look" data-k="hair" data-v="${i}" aria-label="Hair colour ${i + 1}" aria-pressed="${i === state.look.hair}" style="background:${c}"></button>`).join('')}</div>
         <label>Hair style<select data-act="hairstyle">${Object.entries(STYLES).map(([k, l]) => `<option value="${k}" ${k === state.look.style ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="two">${[['beard', 'Beard'], ['glasses', 'Glasses']].map(([k, l]) => `<button class="check" role="checkbox" aria-checked="${state.look[k]}" data-act="look" data-k="${k}"><span class="box">${state.look[k] ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><b>${l}</b></button>`).join('')}</div>`;
+const wardrobe = level => { const opt = (k, set) => Object.entries(set).map(([v, [name, at]]) => { const ok = level >= at || ui.unlock; return `<button class="chip" data-act="wear" data-k="${k}" data-v="${v}" aria-pressed="${state.look[k] === v}" ${ok ? '' : 'disabled'}>${sprite(k === 'room' ? 'hero' : 'cheer', 'upperA', { ...state.look, [k]: v }, 64)}<span>${name}${ok ? '' : `<small>Level ${at}</small>`}</span></button>`; }).join(''), nx = nextUnlock(level);
+  return `<p class="dim">${nx ? `Next: ${nx[0]} at level ${nx[1]}.` : 'You have unlocked everything.'}</p><p>Outfit</p><div class="chips two-up">${opt('fit', FITS)}</div><p>Background</p><div class="chips two-up">${opt('room', ROOMS)}</div>`; };
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const birthdayBox = () => { const [m, d] = (state.birthday || '-').split('-'), p = n => String(n).padStart(2, '0'), pick = (id, first, l, v) => `<select data-act="birthday" id="${id}" aria-label="Birthday ${first.toLowerCase()}"><option value="">${first}</option>${l.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  return `<p class="dim">Birthday (optional, for a party hat on the day)</p><div class="two">${pick('bdd', 'Day', [...Array(31)].map((_, i) => [p(i + 1), i + 1]), ui.bd?.[0] ?? d)}${pick('bdm', 'Month', MONTHS.map((x, i) => [p(i + 1), x]), ui.bd?.[1] ?? m)}</div>`; };
+function badgeCard() {
+  const s = C.streak(state, today()), l = C.badges(state, today()), weeks = n => `${n} week${n === 1 ? '' : 's'}`;
+  return `<div class="card"><h2>Streak</h2><p><b>${s.now ? `${weeks(s.now)} in a row` : 'No streak yet'}</b></p><p class="dim">${s.now ? `Best: ${weeks(s.best)}. ` : ''}Finish every ${C.noLifts() ? 'activity' : 'exercise'} in a week to keep it going. Lighter weeks count too.</p></div>
+    <div class="card"><details data-keep="badges" ${ui.open?.badges ? 'open' : ''}><summary>Badges: ${l.filter(b => b.got).length} of ${l.length}</summary><div class="badges">${l.map(b => `<div class="badge ${b.got ? '' : 'off'}">${medal()}<span><b>${b.name}</b><span class="dim small">${b.what}${b.got ? '' : `. ${b.n}/${b.of}`}</span></span></div>`).join('')}</div></details></div>`;
+}
+/* ---------- one-tap calorie change ---------- */
+const tuneBtn = a => a.kcal ? `<button class="btn" data-act="tune" data-n="${a.change}">Change to ${a.kcal} calories a day</button>` : a.wait ? '<button class="link" data-act="untune">Undo that change</button>' : '';
 /* ---------- you ---------- */
 function viewYou() {
   const pr = C.progress(state), wk7 = C.weekProgress(state, today());
@@ -295,7 +326,10 @@ function viewYou() {
       <label>Character name<input data-act="name" maxlength="12" autocomplete="off" autocapitalize="words" value="${esc(state.name)}" placeholder="Player 1"></label>
       <details ${ui.look ? 'open' : ''}><summary data-look>Make it look like me</summary>
         ${lookEditor()}
-      </details></div>
+        ${birthdayBox()}
+      </details>
+      <details data-keep="wear" ${ui.open?.wear ? 'open' : ''}><summary>Outfits and backgrounds</summary>${wardrobe(pr.level)}</details></div>
+    ${badgeCard()}
     <div class="card"><h2>My info</h2>
       <div class="two"><label>Height (cm)<input id="ph" inputmode="decimal" autocomplete="off" value="${p.heightCm ?? ''}"></label><label>Weight today (kg)<input id="pw" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}" placeholder="${C.latestWeight(state) ?? ''}"></label></div>
       <div class="two"><label>Target weight: lowest (kg)<input id="pl" inputmode="decimal" autocomplete="off" value="${p.goalLow ?? ''}"></label><label>Target weight: highest (kg)<input id="pg" inputmode="decimal" autocomplete="off" value="${p.goalHigh ?? ''}"></label></div>
@@ -304,7 +338,7 @@ function viewYou() {
     ${C.noLifts() ? '' : `<div class="card"><h2>My lifts</h2><p class="dim">Tell the app what you can lift now and it works out your next session.</p><button class="btn" data-act="lifts">Enter my lifts</button></div>`}
     <div class="card"><h2>My activities</h2><p class="dim">Each one gets a tick box on Today, and EXP.</p><div class="chips two-up">${Object.entries(SPORTS).filter(([, x]) => !x.own || state.own.includes(x.name)).map(([k, x]) => `<button class="chip" data-act="sport" data-v="${k}" aria-pressed="${state.sports.includes(k)}">${sprite(poseOf(k), 'upperA', state.look, 48)}<span>${x.name}</span></button>`).join('')}${Q.otherChip('sports', ui.other)}</div>${Q.otherBox('sports', ui.other, state.look)}
       ${state.sports.length ? `<h2>Usual days</h2><p class="dim">Meals are matched to these.${C.noLifts() ? ' Do them all in a week to level up.' : ''}</p>${state.sports.map(s => `<p>${SPORTS[s].name}</p><div class="days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip" data-act="sportday" data-s="" data-k="${s}" data-v="${i}" aria-pressed="${!!state.sportDays[s]?.includes(i)}" aria-label="${SPORTS[s].name} on ${DAYS[i]}">${DAYS[i][0]}</button>`).join('')}</div>`).join('')}` : ''}</div>
-    ${note(adv.tone, 'Weight check', adv.text)}
+    ${note(adv.tone, 'Weight check', adv.text, tuneBtn(adv))}
     <div class="card"><h2>Weigh-in</h2><label>Date<input id="bd" type="date" max="${t}" value="${t}"></label>
       <div class="two"><label>Weight (kg)<input id="bk" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}"></label><label>Waist at navel (cm)<input id="bw" inputmode="decimal" autocomplete="off" value="${cur?.waist ?? ''}"></label></div>
       <button class="btn main" data-act="weigh">Save weigh-in</button></div>
@@ -316,6 +350,7 @@ function viewYou() {
 
 /* ---------- meals ---------- */
 const checkBox = (on, act, data, label) => `<button class="check" role="checkbox" aria-checked="${on}" data-act="${act}" ${data}><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><b>${esc(label)}</b></button>`;
+const star = x => { const on = F.isFav(state.food, x.id); return `<button class="link star" data-act="fav" data-id="${x.id}" aria-pressed="${on}" aria-label="Favourite ${esc(x.name)}"><svg width="22" height="22" viewBox="0 0 11 11" shape-rendering="crispEdges" aria-hidden="true"><path fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" d="M5 .5h1v3h4.5v1h-1v1h-1v1h1v3h-1v1h-1v-1h-1v-1h-2v1h-1v1h-1v-1h-1v-3h1v-1h-1v-1h-1v-1h4.5z"/></svg></button>`; };
 const shopFrom = () => C.monday(ui.day) === C.monday(today()) ? today() : C.monday(ui.day);
 function viewMeals() {
   const d = ui.day, t = today(), pl = F.dayPlan(state, d), g = pl.target, b = F.baseTargets(state), food = state.food, m = C.monday(d), mate = state.mate;
@@ -333,10 +368,12 @@ function viewMeals() {
     ${g.early ? `<p class="dim">Your calorie deficit starts ${C.longDate(state.plan.deficitStart).slice(4)}, so this day has about 500 kcal extra.</p>` : ''}
     ${d.endsWith('-12-25') ? note('good', 'Christmas Day', 'Eat what you like. The plan will be here tomorrow.') : ''}
     ${short > 10 ? note('warn', `${Math.round(short)} g short on protein`, 'Swap a meal below, or add a protein shake.') : ''}
-    <ul class="list">${pl.meals.map(x => { const y = pl.mate?.meals.find(z => z.slot === x.slot); return `<li class="meal"><div class="row between"><span class="dim">${F.SLOTS[x.slot]}, ${x.mins} min${mate ? (y ? ', for two' : ', just you') : ''}</span><button class="link" data-act="swapmeal" data-slot="${x.slot}" aria-label="Swap ${esc(x.name)}">Swap</button></div><h2>${esc(x.name)}</h2><ul>${x.items.map((i, n) => y ? `<li>${F.amount(i.k, i.g + y.items[n].g)}<span class="split">You ${F.serve(i.k, i.g)}, ${esc(mate.name)} ${F.serve(i.k, y.items[n].g)}</span></li>` : `<li>${F.amount(i.k, i.g)}</li>`).join('')}</ul><p>${esc(x.how)}</p><p class="dim">${y ? 'You: ' : ''}${Math.round(x.kcal / 5) * 5} kcal, ${Math.round(x.prot)} g protein${y ? `<br>${esc(mate.name)}: ${Math.round(y.kcal / 5) * 5} kcal, ${Math.round(y.prot)} g protein` : ''}</p></li>`; }).join('')}</ul>
+    <ul class="list">${pl.meals.map(x => { const y = pl.mate?.meals.find(z => z.slot === x.slot); return `<li class="meal"><div class="row between"><span class="dim">${F.SLOTS[x.slot]}, ${x.mins} min${mate ? (y ? ', for two' : ', just you') : ''}</span><span>${star(x)}<button class="link" data-act="swapmeal" data-slot="${x.slot}" aria-label="Swap ${esc(x.name)}">Swap</button></span></div><h2>${esc(x.name)}</h2><ul>${x.items.map((i, n) => y ? `<li>${F.amount(i.k, i.g + y.items[n].g)}<span class="split">You ${F.serve(i.k, i.g)}, ${esc(mate.name)} ${F.serve(i.k, y.items[n].g)}</span></li>` : `<li>${F.amount(i.k, i.g)}</li>`).join('')}</ul><p>${esc(x.how)}</p><p class="dim">${y ? 'You: ' : ''}${Math.round(x.kcal / 5) * 5} kcal, ${Math.round(x.prot)} g protein${y ? `<br>${esc(mate.name)}: ${Math.round(y.kcal / 5) * 5} kcal, ${Math.round(y.prot)} g protein` : ''}</p></li>`; }).join('')}</ul>
     <div class="card"><details data-keep="shop" ${ui.open?.shop ? 'open' : ''}><summary>Shopping list</summary><p class="dim">${from === t ? 'Today' : C.longDate(from).slice(0, -5)} to Sunday, ${mate ? `including ${esc(mate.name)}’s share` : 'for one person'}.</p>
       ${list.map(([a, xs]) => `<h2>${a}</h2>${xs.map(x => { const on = !!food.shop[`${m}:${x.k}`]; return `<button class="buy" role="checkbox" aria-checked="${on}" data-act="shop" data-k="${m}:${x.k}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span>${x.text}</span></button>`; }).join('')}`).join('')}
       <button class="btn" data-act="copyshop">Copy list</button></details></div>
+    <div class="card"><details data-keep="recipes" ${ui.open?.recipes ? 'open' : ''}><summary>All recipes</summary><p class="dim">Star the ones you like and they come up more often, starting tomorrow.${mate ? ` For shared meals, ${esc(mate.name)}'s favourites count too.` : ''}</p>
+      ${Object.entries(F.SLOTS).map(([k, l]) => `<h2>${l}</h2><ul class="recipes">${F.allowed(food).filter(x => x.slot === k).map(x => `<li><span>${esc(x.name)} <span class="dim small">${x.mins} min</span></span>${star(x)}</li>`).join('')}</ul>`).join('')}</details></div>
     <div class="card"><details data-keep="food" ${ui.open?.food ? 'open' : ''}><summary>Food settings</summary>
       <label>Diet<select data-act="diet">${Object.entries(F.DIETS).map(([k, l]) => `<option value="${k}" ${k === food.diet ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <p class="dim">Leave out</p><div class="two">${Object.entries(F.AVOID).map(([k, l]) => checkBox(food.avoid.includes(k), 'avoid', `data-k="${k}"`, l)).join('')}</div>
@@ -352,11 +389,11 @@ const options = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}
 function viewMate() {
   const m = state.mate, q = ui.mf ||= newMate(), box = (k, l, mode = 'decimal') => `<label>${l}<input data-mf="${k}" inputmode="${mode}" autocomplete="off" value="${esc(q[k])}"></label>`;
   const link = `<label>Paste their link<input id="ml" autocomplete="off" autocapitalize="off" placeholder="https://..."></label><button class="btn" data-act="matepaste">Use this link</button>`;
-  const send = `<button class="btn main" data-act="matesend">Send my link</button><p class="dim small">The link holds your name, daily calories and protein, diet, foods you leave out, and which days you're active. It doesn't hold your weight or your log. Anyone who has the link can read it.</p>`;
+  const send = `<button class="btn main" data-act="matesend">Send my link</button><p class="dim small">The link holds your name, daily calories and protein, diet, foods you leave out, favourite meals, and which days you're active. It doesn't hold your weight or your log. Anyone who has the link can read it.${Cloud.account() ? ' Because you have an account, it also lets them see changes to those details until you stop cooking for two.' : ''}</p>`;
   return `<div class="stack"><button class="link" data-act="tab" data-t="meals">Back</button><h1>Cook for two</h1>${m ? `
     <div class="card stack"><h2>${esc(m.name)}</h2><p>About ${m.kcal} kcal and ${m.protein} g protein a day. ${m.diet === 'any' ? 'Eats everything' : F.DIETS[m.diet]}${m.avoid.length ? `, no ${m.avoid.map(a => F.AVOID[a].toLowerCase()).join(', ')}` : ''}.</p><p class="dim">Meals you share leave out anything either of you can't have.</p>
       <h2>Meals you eat together</h2><div class="chips two-up">${Object.entries(F.SLOTS).map(([k, l]) => `<button class="chip" data-act="mateslot" data-k="${k}" aria-pressed="${m.slots.includes(k)}"><span>${l}</span></button>`).join('')}</div></div>
-    <div class="card stack"><h2>If ${esc(m.name)} uses +EXP</h2><p class="dim">Once you've each opened the other's link, both apps show the same shared meals. Send it again if either of you changes your plan, diet or shared meals. Swapping a meal only changes your own phone.</p>${send}${link}</div>
+    <div class="card stack"><h2>If ${esc(m.name)} uses +EXP</h2><p class="dim">Once you've each opened the other's link, both apps show the same shared meals.</p><p id="pair" aria-live="polite">${esc(pairLine())}</p><p class="dim small">${m.link && state.pair ? 'Swaps, favourites, diet and plan changes reach the other phone the next time it opens the app.' : 'Without matching, send the link again if either of you changes your plan, diet, favourites or shared meals. Swaps only change your own phone.'}</p>${send}${link}</div>
     <button class="btn" data-act="matedrop">Stop cooking for two</button>` : `
     <div class="card stack"><h2>They use +EXP</h2><ol class="how"><li>Send them your link.</li><li>They open it and choose Add.</li><li>They send theirs back from Meals &gt; Cook for two, and you open it.</li></ol>${send}${link}<p class="dim small">On an iPhone, copy the link they send and paste it here instead of tapping it.</p></div>
     <div class="card stack"><h2>They don't use the app</h2><p class="dim">Fill this in to work out their portions. For ages 13 and over.</p>
@@ -382,8 +419,38 @@ async function offerMate(given) {
   if (!m) return;
   const old = state.mate, yes = await ask(`Cook with ${m.name}?`, `${old ? `This replaces ${old.name === m.name ? 'their old details' : old.name}. ` : ''}Your meals will show portions for both of you.`, 'Add');
   localStorage.removeItem(INBOX); if (!yes) return;
-  state.mate = m; state.food.swaps = {}; save(); ui.tab = 'meals'; render(true); toast(`${m.name} added. Send them your link too.`);
+  state.mate = m; state.food.swaps = {}; pairSay = ''; pairLook = 0; save(); pair(); ui.tab = 'meals'; render(true); toast(`${m.name} added. Send them your link too.`);
 }
+
+/* ---------- keeping two phones' meals matched, when both people have accounts ---------- */
+const PAIR = 'workout-coach:pair'; // what was last sent, so nothing is sent twice
+let pairT, pairing = false, pairSay = '', pairLook = 0;
+const newId = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function pairSoon() { if (Cloud.usable() && state.pair) { clearTimeout(pairT); pairT = setTimeout(() => pair(false), 3000); } }
+async function pair(look = true) {
+  if (!Cloud.usable() || ui.setup || !(state.pair || state.mate?.link)) return;
+  if (pairing) return pairSoon();
+  if (look && Date.now() - pairLook < 10000) look = false;
+  pairing = true;
+  try {
+    if (look && state.mate?.link) {
+      const link = state.mate.link, text = await Cloud.pairGet(link), m = text && F.readShare(text, link); pairLook = Date.now();
+      if (state.mate?.link !== link) return;
+      if (!m) pairSay = `${state.mate.name} has stopped matching. The last details you had are still here.`;
+      else {
+        if (state.mate.slotsAt >= m.slotsAt) { m.slots = state.mate.slots; m.slotsAt = state.mate.slotsAt; } // whoever changed the shared meals last decides
+        pairSay = 'Matching by itself.';
+        if (JSON.stringify(m) !== JSON.stringify(state.mate)) { state.mate = m; save(); if (['meals', 'mate'].includes(ui.tab) && !ui.acct && !$('#dlg').open && !document.activeElement?.matches('input, select, textarea')) render(); }
+      }
+    }
+    if (state.pair) {
+      const id = state.pair, text = F.mateShare(state, today()), key = id + text;
+      if (localStorage.getItem(PAIR) !== key) { await Cloud.pairPut(id, text); try { localStorage.setItem(PAIR, key); } catch { /* sent again next time */ } }
+    }
+  } catch (e) { if (e.code !== 'GONE') pairSay = e.status === 403 ? 'Matching is not available yet. Meals still use the last link you opened.' : 'Could not check just now. It will try again.'; }
+  finally { pairing = false; const el = $('#pair'); if (el) el.textContent = pairLine(); }
+}
+const pairLine = () => !Cloud.account() ? 'Sign up on both phones, then swap links again, and your meals stay matched by themselves.' : !state.mate?.link || !state.pair ? 'To keep your meals matched by themselves, both sign in, then send each other your links once more.' : pairSay || 'Matching by itself.';
 
 /* ---------- fireworks: low-resolution canvas scaled up for chunky pixels ---------- */
 let fxRun = 0;
@@ -411,6 +478,30 @@ function xpPop(n) {
   el.innerHTML = `${sprite('cheer', state.active?.workout || 'upperA', state.look, 80)}<b>+${n} EXP</b>`;
   void el.offsetWidth; el.className = 'on'; xpT = setTimeout(() => { el.className = ''; el.innerHTML = ''; }, 1900);
 }
+const medal = (size = 44) => `<svg class="medal" width="${size}" height="${size}" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ff5268" d="M3 0h3v5h-3z"/><path fill="#5b9dff" d="M8 0h3v5h-3z"/><path fill="#c98a12" d="M5 4h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z"/><path fill="#ffcb3d" d="M5 5h4v1h1v4h-1v1h-4v-1h-1v-4h1z"/><path fill="#fff" d="M5 6h2v1h-1v1h-1z"/></svg>`;
+function checkBadges() {
+  const got = C.badges(state, today()).filter(b => b.got && !state.badges.includes(b.id)); if (!got.length) return;
+  state.badges.push(...got.map(b => b.id)); save();
+  const say = `Badge earned: ${got.map(b => b.name).join(' and ')}`, p = $('#party');
+  if (!p.hidden) return toast(say); // something bigger is already on screen
+  p.className = 'soft'; p.hidden = false; p.innerHTML = `<div class="panel" role="status">${medal(98)}<h2>${say}</h2><p>${got.map(b => b.what).join('. ')}</p></div>`;
+  jingle([659, 784, 1047], .11); clearTimeout(partyT); partyT = setTimeout(closeParty, 4500);
+}
+// A lift beat everything logged before it. Shown over the page, but never blocks the next set.
+function bestParty(e, set, was, more = 0) {
+  const p = $('#party'); clearTimeout(partyT); p.className = 'soft pb'; p.hidden = false;
+  p.innerHTML = `<div class="panel" role="status"><h1>NEW BEST!</h1><div class="lift-art">${sprite('herolift', 'upperA', state.look, 160)}</div><h2>${esc(e.name)}</h2><p>${C.setsText(e, [set])}</p>${was ? `<p>Your old best was ${C.setsText(e, [was])}</p>` : ''}${more ? `<p>And ${more} more new best${more > 1 ? 's' : ''}</p>` : ''}</div>`;
+  jingle([784, 988, 1175, 1568], .1); partyT = setTimeout(closeParty, 4500);
+}
+// Bests in entries of the session in progress: [exercise, set, old best]
+function newBests(from = 0, to = state.active.entries.length) {
+  const a = state.active, out = [];
+  for (let i = from; i < to; i++) {
+    const e = activeEx(i), sets = a.entries[i].sets.filter(s => C.isBest(state, e, s, a.id)), bw = C.latestWeight(state) ?? 75;
+    if (sets.length) out.push([e, sets.reduce((x, y) => C.strength(e, [y], bw) > C.strength(e, [x], bw) ? y : x), C.bestSet(state, e, a.id)]);
+  }
+  return out;
+}
 function closeParty() { clearTimeout(partyT); const p = $('#party'); p.hidden = true; p.innerHTML = ''; }
 function activityDone(id, n, test) {
   const p = $('#party'), [pal, side] = partner(); clearTimeout(partyT); p.className = 'soft'; p.hidden = false;
@@ -420,7 +511,7 @@ function activityDone(id, n, test) {
 }
 function levelUp(test) {
   const p = $('#party'), pr = C.progress(state); clearTimeout(partyT); p.className = 'level'; p.hidden = false;
-  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Level up"><h1>LEVEL UP!</h1><div class="lift-art">${sprite('herolift', 'upperA', state.look, 224)}</div><h2>${esc(myName())}</h2><p>${test ? `Just a test. You are still level ${pr.level}.` : `${C.noLifts() ? 'Everything you planned is done' : 'Every exercise done'} this week. You are now level ${pr.level}. +${C.XP.week} EXP`}</p><button class="btn main" data-act="closeparty">Continue</button></div>`;
+  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Level up"><h1>LEVEL UP!</h1><div class="lift-art">${sprite('herolift', 'upperA', state.look, 224)}</div><h2>${esc(myName())}</h2><p>${test ? `Just a test. You are still level ${pr.level}.` : `${C.noLifts() ? 'Everything you planned is done' : 'Every exercise done'} this week. You are now level ${pr.level}. +${C.XP.week} EXP`}</p>${!test && unlockedAt(pr.level).length ? `<p><b>Unlocked: ${unlockedAt(pr.level).join(' and ')}</b><br>Put it on from the You page.</p>` : ''}<button class="btn main" data-act="closeparty">Continue</button></div>`;
   partyT = setTimeout(() => { const a = $('.lift-art'); if (a) { a.innerHTML = sprite('hero', 'upperA', state.look, 224); fireworks(); jingle([523, 659, 784, 1047, 784, 1047, 1319], .13); } }, 1250);
   p.querySelector('button').focus({ preventScroll: true });
 }
@@ -453,10 +544,11 @@ function viewAccount() {
 }
 const PRIVACY = () => [
   ['Without an account', 'Everything stays on your phone.'],
-  ['What an account saves', 'Your email, and a copy of what is in the app: name, age, gender, height, weight, goals, injuries, workouts, activities, food choices, and your partner’s details if you add one. Your password is handled by Google and can’t be read by anyone.'],
+  ['What an account saves', 'Your email, and a copy of what is in the app: name, age, gender, height, weight, goals, injuries, workouts, activities, food choices, notes, your birthday if you add it, and your partner’s details if you add one. Your password is handled by Google and can’t be read by anyone.'],
   ['Why', 'Only to keep your log safe and move it between your phones. It is not sold, used for adverts or shared. It is saved because you agreed to it, and you can stop at any time.'],
   ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure.`],
   ['Who can see it', 'You, when you are signed in. Other people using the app can’t. The person who runs the app could open it in Firebase, and would only do that to fix a problem or if you ask.'],
+  ['Cooking for two', 'If you send your partner link while signed in, a small extra copy of what is in the link is kept up to date online so your meals stay matched. Only someone signed in with that link can read it. It is deleted when you stop cooking for two or delete your account.'],
   ['How long', 'Until you delete your account under More. That removes the online copy straight away. Google may take longer to clear its own backups.'],
   ['Your choices', `You can save a full copy under More, correct anything in the app, or delete it all. For questions, or to ask for any of this, email ${esc(Cloud.project.contact)}. You can also complain to your data protection authority.`],
 ];
@@ -473,7 +565,7 @@ async function accountForm() {
   const agreed = q.m === 'up'; q.busy = true; bad(''); if ($('#ag')) $('#ag').checked = agreed;
   try {
     if (q.m === 'forgot') { await Cloud.forgot(email); q.busy = false; ui.acct = { m: 'in', email, say: '' }; render(true); return toast('If that email has an account, a link is on its way. Check your junk folder too.'); }
-    if (q.m === 'delete') { await Cloud.remove(pass); ui.acct = null; render(true); return toast('Account deleted. Your log is still on this phone.'); }
+    if (q.m === 'delete') { await Cloud.remove(pass, state.pair); state.pair = null; localStorage.removeItem(PAIR); save(); ui.acct = null; render(true); return toast('Account deleted. Your log is still on this phone.'); }
     const ok = await Cloud.signIn(agreed, email, pass, chooseCopy, hasData);
     if (!ok) { q.busy = false; return bad(''); }
     ui.acct = null; render(true); toast(agreed ? `Signed up. We've sent an email to ${email}. If you can't see it, check your junk folder.` : 'Signed in'); offerMate();
@@ -489,7 +581,7 @@ const sessions = n => `${n} session${n === 1 ? '' : 's'}`;
 const chooseCopy = theirs => choice('Which log do you want?', `Your account has ${sessions(theirs.sessions.length)}. This phone has ${sessions(state.sessions.length)}. The one you don't pick is replaced, but this phone keeps a copy you can bring back under More.`, [['online', 'Use the one in my account'], ['phone', 'Use the one on this phone']]).then(p => { if (p === 'phone') setAside(theirs, state); return p; });
 function takeState(next) { // from the account, or another phone
   setAside(state, next);
-  state = next; useProgram(state.program); for (const n of state.own) addOwn(n);
+  state = next; useProgram(state.program); seedBadges(); for (const n of state.own) addOwn(n);
   if (!isNew()) { ui.setup = null; ui.oldLook = null; sessionStorage.removeItem(DRAFT); }
   if (state.active && state.active.cur >= state.active.entries.length) state.active.cur = 0;
   broken = null; ui.edit = ui.doneMsg = null; ui.lift = Object.values(PROGRAM)[0]?.ex[0].id ?? ui.lift;
@@ -521,8 +613,9 @@ function viewMore() {
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>` : ''}
+    ${alertCard()}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
-    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testsanta">${ui.santa ? 'Take off the Santa hat' : 'Test Santa hat'}</button></div>` : ''}
+    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
     <div class="card"><h2>Reset app</h2><p class="dim">Deletes everything on this phone and starts again from the welcome screen.</p><button class="btn" data-act="reset">Reset app</button></div>
@@ -534,7 +627,7 @@ const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you:
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
 let sceneLook = '', goT;
 function scene() {
-  const s = $('#scene'), key = JSON.stringify(state.look) + season.santa, going = s.classList.contains('go');
+  const s = $('#scene'), key = JSON.stringify(state.look) + season.hat, going = s.classList.contains('go');
   document.body.classList.toggle('at-welcome', ui.setup?.step === 0 && !ui.acct);
   if (going) return;
   s.hidden = !ui.setup || !!ui.acct;
@@ -563,12 +656,12 @@ function endRun() { clearTimeout(goT); const s = $('#scene'), then = s.onend; s.
 function runToGym(then) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return then?.();
   const s = $('#scene'); clearTimeout(goT);
-  s.innerHTML = Q.sceneArt(state.look); sceneLook = JSON.stringify(state.look) + season.santa;
+  s.innerHTML = Q.sceneArt(state.look); sceneLook = JSON.stringify(state.look) + season.hat;
   s.onend = then; s.dataset.act = 'endrun'; s.hidden = false; s.classList.add('go'); goT = setTimeout(endRun, 3000);
 }
 
 function render(top) {
-  season.santa = today().endsWith('-12-25') || !!ui.santa;
+  const day = C.hatFor(state, today()); season.hat = ui.hat || (day === 'birthday' ? 'party' : day);
   const root = document.documentElement.style; root.setProperty('--skin', SKINS[state.look.skin]); root.setProperty('--hair', HAIRS[state.look.hair]);
   document.body.classList.toggle('setting-up', !!ui.setup && !ui.acct);
   scene();
@@ -594,8 +687,20 @@ function beep() {
 function jingle(notes, len) {
   if (audio) notes.forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * len, end = t + len * (i === notes.length - 1 ? 4 : .9); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(.09, t); g.gain.linearRampToValueAtTime(0, end); o.connect(g).connect(audio.destination); o.start(t); o.stop(end); });
 }
+// Hand the end time to the service worker, which can still alert when the app is closed or the screen is off.
+const ALERTS = 'workout-coach:alerts';
+const canAlert = 'Notification' in window && 'serviceWorker' in navigator, alertsOn = () => canAlert && Notification.permission === 'granted' && localStorage.getItem(ALERTS) === '1';
+let restTold = null;
+function tellRest(end) {
+  end = end && end > Date.now() && alertsOn() ? end : 0; if (end === restTold) return;
+  const w = navigator.serviceWorker?.controller; if (!w) return;
+  const a = state.active, i = a?.cur ?? -1, e = end && i >= 0 ? activeEx(i) : null;
+  if (end || restTold) w.postMessage({ rest: { end, title: 'Rest over', body: e ? `Next: ${e.name}, set ${a.entries[i].sets.length + 1} of ${need(i)}` : 'Time for your next set' } });
+  restTold = end;
+}
+const alertCard = () => !canAlert || C.noLifts() ? '' : `<div class="card"><h2>Rest alerts</h2><p class="dim">${alertsOn() ? 'On. You get a notification when your rest is over, even if you have left the app.' : Notification.permission === 'denied' ? 'Notifications are blocked for this app. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : 'Get a notification when your rest is over, even if you have left the app or locked the phone.'}</p>${Notification.permission === 'denied' ? '' : `<button class="btn" data-act="alerts">${alertsOn() ? 'Turn off' : 'Turn on rest alerts'}</button>`}<p class="dim small">Your phone can still stop them to save battery. If they come late, set the app's battery use to Unrestricted.</p></div>`;
 function tick() {
-  const el = $('#timer'), end = state.active?.restEnd;
+  const el = $('#timer'), end = state.active?.restEnd; tellRest(end);
   if (!end) { el.hidden = true; return; }
   const left = Math.ceil((end - Date.now()) / 1000);
   if (left < -300) { state.active.restEnd = null; save(); el.hidden = true; return; }
@@ -628,7 +733,7 @@ $('#file').addEventListener('change', async ev => {
       for (const [k, v] of Object.entries(state.act)) next.act[k] = { ...v, ...next.act[k] };
       if (!JSON.parse(raw).look) next.look = state.look;
     }
-    setAside(state, next); state = next; useProgram(state.program); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = null; save(); render(true); toast('Data imported');
+    setAside(state, next); state = next; useProgram(state.program); seedBadges(); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = null; save(); render(true); toast('Data imported');
   } catch (e) { toast(e instanceof SyntaxError ? 'That file is not valid JSON.' : e.message); }
 });
 
@@ -652,7 +757,7 @@ function unfill(en) { if (en.mark !== undefined) en.sets.length = Math.min(en.se
 /* ---------- actions ---------- */
 const readNum = sel => { const v = $(sel).value.trim().replace(',', '.').replace('\u2212', '-'); return v === '' ? NaN : Number(v); };
 const ACT = {
-  tab: d => { ui.tab = d.t; if (d.t === 'today' || d.t === 'meals') ui.day = today(); ui.edit = null; render(true); },
+  tab: d => { ui.tab = d.t; if (d.t === 'meals' || d.t === 'mate') pair(); if (d.t === 'today' || d.t === 'meals') ui.day = today(); ui.edit = null; render(true); },
   day: d => { ui.day = d.d; render(); },
   open: d => { if (state.active) return toast('Finish the current session first.'); ui.tab = 'today'; ui.day = d.d; render(true); },
   light: () => { const k = C.monday(today()); state.lightWeeks[k] ? delete state.lightWeeks[k] : state.lightWeeks[k] = true; save(); render(); toast(state.lightWeeks[k] ? 'This week is now a lighter week' : 'Back to a normal week'); },
@@ -674,11 +779,12 @@ const ACT = {
     if (isNaN(w) || w > 2000 || w < -500 || (e.unit !== 'body' && w < 0)) return toast('Enter the weight you used.');
     if (!Number.isInteger(r) || r < 0 || r > 200) return toast('Enter the reps as a whole number.');
     if (ui.edit != null) { en.sets[ui.edit] = { w, r }; ui.edit = null; save(); return render(); }
-    en.sets.push({ w, r }); ui.doneMsg = null;
+    const had = newBests(i, i + 1).length; en.sets.push({ w, r }); ui.doneMsg = null;
+    const won = had ? [] : newBests(i, i + 1);
     const moved = en.sets.length >= need(i);
     if (moved) completed(i);
     a.restEnd = a.cur < 0 || a.prior ? null : Date.now() + (i < 2 ? REST_LONG : REST_SHORT) * 1000; beeped = false;
-    save(); render(moved); if (moved) xpPop(need(i) * C.XP.set); if (!was && weekFull()) levelUp();
+    save(); render(moved); if (moved) xpPop(need(i) * C.XP.set); if (!was && weekFull()) levelUp(); else if (won.length) bestParty(...won[0]); checkBadges();
   },
   edit: d => { ui.edit = +d.j; render(); },
   unedit: () => { ui.edit = null; render(); },
@@ -694,16 +800,18 @@ const ACT = {
       if (en.mark === undefined && en.sets.length && !await ask('Not complete?', `This removes the ${en.sets.length} sets you logged for ${activeEx(i).name}.`, 'Remove sets')) return;
       unfill(en); a.cur = i; ui.doneMsg = null; save(); render(); return toast('Unticked');
     }
-    const add = need(i) * C.XP.set;
-    fillSets(i); completed(i); a.restEnd = null; save(); render(); xpPop(add);
-    if (!was && weekFull()) levelUp();
+    const add = need(i) * C.XP.set, had = newBests(i, i + 1).length;
+    fillSets(i); const won = had ? [] : newBests(i, i + 1); completed(i); a.restEnd = null; save(); render(); xpPop(add);
+    if (!was && weekFull()) levelUp(); else if (won.length) bestParty(...won[0]); checkBadges();
   },
   markall: async d => {
     unlockAudio();
     if (!state.active) { ACT.start(d); if (!state.active) return; }
     const a = state.active, was = weekFull(), n = a.entries.reduce((k, x, i) => k + (isDone(i) ? 0 : need(i)), 0);
+    const had = new Set(newBests().map(x => x[0].id));
     a.entries.forEach((x, i) => { if (!isDone(i)) fillSets(i); });
-    await ACT.finish(); xpPop(n * C.XP.set); if (!was && weekFull()) levelUp();
+    const won = newBests().filter(x => !had.has(x[0].id));
+    await ACT.finish(); xpPop(n * C.XP.set); if (!was && weekFull()) levelUp(); else if (won.length) bestParty(...won[0], won.length - 1); checkBadges();
   },
   unmarkall: d => {
     ACT.reopen(d); const a = state.active; if (!a) return;
@@ -714,7 +822,6 @@ const ACT = {
   },
   testlevel: () => { unlockAudio(); levelUp(true); },
   endrun: endRun,
-  testsanta: () => { ui.santa = !ui.santa; if (ui.santa) ui.tab = 'you'; render(ui.santa); toast(ui.santa ? 'Santa hat on until you close the app' : 'Santa hat off'); },
   reset: () => {
     const d = $('#dlg'), last = state.lastBackup;
     d.innerHTML = `<h2>Delete everything?</h2><p class="dim" style="margin-top:8px">Your log, level, plan, meals and character will be deleted from this phone. ${Cloud.account() ? 'You will be signed out, and the copy in your account stays.' : "This can't be undone."}</p><p style="margin-top:8px">${last ? `Last backup: ${C.longDate(last)}. Anything logged since then will be lost.` : 'You have no backup.'}</p>
@@ -723,7 +830,7 @@ const ACT = {
     d.addEventListener('close', () => {
       if (d.returnValue === 'backup') return ACT.backup();
       if (d.returnValue !== 'reset') return;
-      Cloud.forget(); localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT);
+      Cloud.forget(); localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); sessionStorage.removeItem(DRAFT);
       location.reload();
     }, { once: true });
   },
@@ -762,7 +869,12 @@ const ACT = {
     const left = a.waiting || a.out, pick = await choice('Sign out?', left ? 'Some changes are only on this phone and have not been saved online. Keep them here unless you have a backup.' : 'Your log is saved in your account.', [['keep', 'Keep my log on this phone'], ['wipe', 'Remove it from this phone']]);
     if (!pick || (pick === 'wipe' && left && !await ask('Lose those changes?', 'The changes not saved online will be deleted.', 'Remove'))) return;
     Cloud.forget(); if (pick === 'keep') { render(); return toast('Signed out'); }
-    localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT); location.reload();
+    localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); sessionStorage.removeItem(DRAFT); location.reload();
+  },
+  alerts: async () => {
+    if (alertsOn()) { localStorage.removeItem(ALERTS); tick(); render(); return toast('Rest alerts off'); }
+    const ok = await Notification.requestPermission() === 'granted'; if (ok) localStorage.setItem(ALERTS, '1');
+    render(); toast(ok ? 'Rest alerts on' : 'Notifications were not allowed');
   },
   testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
@@ -773,7 +885,7 @@ const ACT = {
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
     state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.plan && { plan: a.plan }), light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done).map(({ id, sub, sets, done, mark }) => ({ id, ...(sub && { sub }), sets, ...(done && { done }), ...(mark !== undefined && { mark }) })) });
     a.entries.forEach(x => { if (x.sets.length && !a.light && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
-    state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true); toast('Session saved. Next targets are set.');
+    state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true); toast('Session saved. Next targets are set.'); checkBadges();
   },
   discard: async () => {
     const a = state.active;
@@ -792,6 +904,7 @@ const ACT = {
     const was = weekFull(), days = state.act[d.id] ||= {}, on = !days[d.d];
     if (on) days[d.d] = true; else delete days[d.d];
     save(); render(); if (on && C.noLifts() && !was && weekFull()) levelUp(); else if (on) { fireworks(); activityDone(d.id, C.activityInWeek(state, d.id, d.d)); } else { fxRun++; $('#fx').hidden = true; closeParty(); }
+    if (on) checkBadges();
   },
   sportday: d => {
     if (C.noLifts()) state.banked = C.fullWeeks(state).filter(w => w !== C.monday(today())); // earned levels stay earned
@@ -825,7 +938,7 @@ const ACT = {
     state.banked = C.fullWeeks(state);
     Object.assign(state, { me: a, program: Q.buildPlan(a), always: {}, planFrom: t, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
     state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
-    state.food = { ...state.food, kcal: food.kcal, protein: food.protein, diet: q.diet, avoid: q.avoid, swaps: {} };
+    state.food = { ...state.food, kcal: food.kcal, protein: food.protein, diet: q.diet, avoid: q.avoid, swaps: {} }; delete state.food.tuned;
     state.plan = { heightCm: a.cm, ...(food.cut && a.target && { goalLow: a.target, goalHigh: a.target }) }; delete state.mdHead;
     state.body = [...state.body.filter(b => b.date !== t), { waist: null, ...state.body.find(b => b.date === t), date: t, kg: a.kg }];
     useProgram(state.program); ui.setup = null; ui.oldLook = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0]?.ex[0].id;
@@ -834,12 +947,14 @@ const ACT = {
   matesend: async () => {
     if (!state.name) return toast('Name your character on the You page first, so they know who it is.');
     if (F.baseTargets(state).guessed) return toast('Add your weight on the You page first.');
-    const url = F.mateLink(state, new URL('./', location.href).href);
+    if (Cloud.usable() && !state.pair) { state.pair = newId(); save(); }
+    if (Cloud.usable()) pair(false);
+    const url = F.mateLink(state, new URL('./', location.href).href, Cloud.usable() ? state.pair : null);
     try { if (navigator.share) return await navigator.share({ title: 'Cook with me on +EXP', text: `${myName()} wants to share meals with you on +EXP. Open this link:`, url }); await navigator.clipboard.writeText(url); toast('Link copied'); }
     catch (e) { if (e.name !== 'AbortError') toast('Could not share the link.'); }
   },
   matepaste: () => { const m = F.readMate($('#ml').value); m ? offerMate(m) : toast('That is not a partner link. Copy the whole link and try again.'); },
-  mateslot: d => { const m = state.mate, s = m.slots.includes(d.k) ? m.slots.filter(x => x !== d.k) : [...m.slots, d.k]; if (!s.length) return toast('Share at least one meal.'); m.slots = Object.keys(F.SLOTS).filter(k => s.includes(k)); save(); render(); },
+  mateslot: d => { const m = state.mate, s = m.slots.includes(d.k) ? m.slots.filter(x => x !== d.k) : [...m.slots, d.k]; if (!s.length) return toast('Share at least one meal.'); m.slots = Object.keys(F.SLOTS).filter(k => s.includes(k)); m.slotsAt = Date.now(); save(); render(); },
   mateday: d => { const q = ui.mf, v = +d.v; q.days = q.days.includes(v) ? q.days.filter(x => x !== v) : [...q.days, v]; render(); },
   mateavoid: d => { const q = ui.mf; q.avoid = q.avoid.includes(d.k) ? q.avoid.filter(x => x !== d.k) : [...q.avoid, d.k]; render(); },
   mateadd: () => {
@@ -851,12 +966,23 @@ const ACT = {
     state.mate = F.cleanMate({ name: q.name, kcal: Math.max(1200, c.kcal), protein: Math.max(40, c.protein), diet: q.diet, avoid: q.avoid, week: [...Array(7)].map((_, i) => q.days.includes(i) ? 'sport' : 'rest') });
     state.food.swaps = {}; ui.mf = null; save(); render(true); toast(`${state.mate.name} added`);
   },
-  matedrop: async () => { if (await ask('Stop cooking for two?', 'Meals go back to portions for one. You can add them again later.', 'Stop')) { state.mate = null; save(); render(true); } },
+  matedrop: async () => { if (await ask('Stop cooking for two?', `Meals go back to portions for one. You can add them again later.${state.pair ? ' Their phone stops getting your changes.' : ''}`, 'Stop')) { const id = state.pair; if (id && !Cloud.usable()) return toast('Sign in first, so your shared details can be removed.'); if (id) { try { await Cloud.pairDrop(id); } catch (e) { if (e.status !== 403 && e.status !== 404) return toast('No connection. Try again when you have a signal.'); } } state.mate = state.pair = null; localStorage.removeItem(PAIR); save(); render(true); } },
   share: async () => {
     const url = new URL('./', location.href).href;
     try { if (navigator.share) return await navigator.share({ title: '+EXP Training Master', text: 'Train, earn EXP and level up.', url }); await navigator.clipboard.writeText(url); toast('Link copied'); }
     catch (e) { if (e.name !== 'AbortError') toast(url); }
   },
+  wear: d => { state.look[d.k] = d.v; save(); render(); },
+  testhat: d => { ui.hat = ui.hat === d.v ? null : d.v; if (ui.hat) ui.tab = 'you'; render(!!ui.hat); toast(ui.hat ? 'Hat on until you close the app' : 'Hat off'); },
+  testbest: () => { unlockAudio(); const e = C.resolve(state, { ...LIB.bench, sets: 3, lo: 6, hi: 8 }); bestParty(e, { w: 100, r: 5 }, null); },
+  testunlock: () => { ui.unlock = !ui.unlock; if (ui.unlock) { ui.tab = 'you'; ui.open = { ...ui.open, wear: true }; } render(ui.unlock); toast(ui.unlock ? 'Every outfit is open until you close the app' : 'Outfits are locked by level again'); },
+  tune: async d => {
+    const now = F.baseTargets(state).kcal, to = now + +d.n; if (to < 1200 || to > 6000) return;
+    if (!await ask(`${to} calories a day?`, `That is ${Math.abs(+d.n)} ${+d.n > 0 ? 'more' : 'less'} than now. Every meal is resized to match, and you can undo it.`, 'Change')) return;
+    state.food.tuned = { date: today(), from: state.food.kcal }; state.food.kcal = to; save(); render(); toast(`Meals now aim for ${to} a day`);
+  },
+  untune: () => { state.food.kcal = state.food.tuned?.from ?? null; delete state.food.tuned; save(); render(); toast(`Back to ${F.baseTargets(state).kcal} calories a day`); },
+  fav: d => { const on = !F.isFav(state.food, d.id); F.setFav(state.food, d.id, on, today()); save(); render(); toast(on ? 'Favourite. You will see it more often' : 'No longer a favourite'); },
   swapmeal: d => { const k = `${ui.day}:${d.slot}`; state.food.swaps[k] = (state.food.swaps[k] || 0) + 1; save(); render(); },
   shop: d => { state.food.shop[d.k] ? delete state.food.shop[d.k] : state.food.shop[d.k] = true; save(); render(); },
   copyshop: async () => { try { await navigator.clipboard.writeText(F.shopping(state, shopFrom()).map(([a, xs]) => `${a}\n${xs.map(x => `- ${x.text}`).join('\n')}`).join('\n\n')); toast('Shopping list copied'); } catch { toast('Could not copy the list.'); } },
@@ -883,7 +1009,7 @@ const ACT = {
     if (!isNaN(kg) && (kg < 20 || kg > 400) || !isNaN(waist) && (waist < 30 || waist > 300)) return toast('That number looks wrong. Check it.');
     const old = state.body.find(b => b.date === date) || {};
     state.body = [...state.body.filter(b => b.date !== date), { date, kg: isNaN(kg) ? old.kg ?? null : kg, waist: isNaN(waist) ? old.waist ?? null : waist }];
-    save(); render(); toast('Weigh-in saved');
+    save(); render(); toast('Weigh-in saved'); checkBadges();
   },
   delbody: async d => { if (await ask('Delete this entry?', C.longDate(d.d), 'Delete')) { state.body = state.body.filter(b => b.date !== d.d); save(); render(); } },
   backup: () => { state.lastBackup = today(); save(); download(`plus-exp-${today()}.json`, JSON.stringify(state, null, 1), 'application/json'); render(); toast('Backup saved to Downloads'); },
@@ -901,9 +1027,17 @@ const CHANGE = {
     if (v.trim() === '') state.food[d.k] = null;
     else if (!(n >= a && n <= b)) return toast(`Use a number from ${a} to ${b}.`);
     else state.food[d.k] = n;
+    if (d.k === 'kcal') delete state.food.tuned;
     save(); render();
   },
   name: (d, v) => { state.name = v.trim().slice(0, 12); save(); render(); toast(`Hello, ${myName()}`); },
+  birthday: () => {
+    ui.look = true; ui.bd = [$('#bdd').value, $('#bdm').value]; const [d, m] = ui.bd;
+    if (!d && !m) { state.birthday = null; ui.bd = null; save(); return toast('Birthday removed'); }
+    if (!d || !m) return;
+    if (+d > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) return toast(`${MONTHS[m - 1]} doesn't have that many days.`);
+    state.birthday = `${m}-${d}`; ui.bd = null; save(); render(); toast('Birthday saved');
+  },
   hairstyle: (d, v) => { ui.look = true; state.look.style = v; if (!ui.setup) save(); render(); },
   lift: (d, v) => { ui.lift = v; render(); },
   known: (d, v, el) => {
@@ -918,26 +1052,26 @@ const CHANGE = {
   },
   step: (d, v) => { const n = Number(v.replace(',', '.')); if (!(n >= .1 && n <= 100)) { toast('Use a number from 0.1 to 100.'); return; } state.steps[d.id] = n; save(); toast('Saved'); },
 };
-const showPlates = () => { const p = $('#plates'); if (p) p.innerHTML = plateHtml(readNum('#w'), activeEx(state.active.cur).bar); };
+const showPlates = () => { const p = $('#plates'), h = $('#warm'), e = (p || h) && activeEx(state.active.cur); if (p) p.innerHTML = plateHtml(readNum('#w'), e.bar); if (h) h.innerHTML = warmHtml(e, readNum('#w')); };
 document.addEventListener('click', e => { const b = e.target.closest('button[data-act], #scene[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b.dataset); } });
 document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
-document.addEventListener('input', e => { if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('input', e => { const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') { if (Cloud.account()?.waiting) Cloud.sync(false); return; }
-  wake(); tick(); Cloud.sync();
+  wake(); tick(); Cloud.sync(); pair();
   if (ui.seen !== today()) { ui.seen = today(); if (!state.active && !ui.setup) { ui.day = today(); render(); } }
 });
 
 // The same app can be open in Chrome and from the home screen. Pick up the other one's changes rather than overwrite them.
 window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) location.reload(); });
 window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') { Cloud.load(); if (!ui.acct && ui.tab === 'more') render(); } });
-window.addEventListener('online', () => Cloud.sync());
+window.addEventListener('online', () => { Cloud.sync(); pair(); });
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
-takeLink(); render(); offerMate(); Cloud.sync();
+takeLink(); render(); offerMate(); Cloud.sync().then(() => pair());
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {

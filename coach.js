@@ -2,7 +2,7 @@
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
 import { SPORTS, addOwn, calories, cleanAnswers } from './plan.js';
 import { cleanLook } from './sprites.js';
-import { cleanFood, cleanMate } from './meals.js';
+import { baseTargets, cleanFood, cleanMate, okLink } from './meals.js';
 
 /* ---------- dates (local calendar days as YYYY-MM-DD) ---------- */
 export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -172,11 +172,73 @@ export function progress(state) {
 
 export const fullWeeks = state => [...new Set([...(state.banked || []), ...[...new Set([...everySession(state).map(s => s.date), ...(noLifts() ? Object.values(state.act || {}).flatMap(Object.keys) : [])].map(monday))].filter(w => weekProgress(state, w).full)])];
 
+/* ---------- streaks and badges: also worked out from the log ---------- */
+// Full weeks in a row. This week counts once it is full, and doesn't break the run before then.
+export function streak(state, today) {
+  const weeks = new Set(fullWeeks(state)), now = monday(today), run = w => { let n = 0; while (weeks.has(w)) { n++; w = addDays(w, -7); } return n; };
+  return { now: run(weeks.has(now) ? now : addDays(now, -7)), best: Math.max(0, ...[...weeks].map(run)) };
+}
+export function badges(state, today) {
+  const done = finished(state), acts = Object.values(state.act || {}).reduce((n, d) => n + Object.keys(d).length, 0), run = streak(state, today).best, lifts = !noLifts() || done.length > 0;
+  const sets = done.reduce((n, s) => n + s.entries.reduce((k, e) => k + e.sets.length, 0), 0), bests = lifts ? countBests(state) : 0, weighed = weeklyAverages(state).length;
+  return [
+    ['first', 'First step', lifts ? 'Finish a session' : 'Tick off an activity', lifts ? done.length : acts, 1],
+    ['run2', 'On a roll', '2 full weeks in a row', run, 2], ['run4', 'Four in a row', '4 full weeks in a row', run, 4], ['run8', 'Unstoppable', '8 full weeks in a row', run, 8], ['run12', 'Legend', '12 full weeks in a row', run, 12],
+    ...(lifts ? [['ses10', 'Regular', '10 sessions', done.length, 10], ['ses50', 'Gym hero', '50 sessions', done.length, 50], ['ses100', 'Centurion', '100 sessions', done.length, 100],
+      ['pb1', 'New best', 'Beat a personal best', bests, 1], ['pb10', 'Record breaker', 'Beat 10 personal bests', bests, 10], ['pb50', 'Hall of fame', 'Beat 50 personal bests', bests, 50],
+      ['set1000', 'Thousand club', 'Log 1,000 sets', sets, 1000], ['light', 'Smart rest', 'Train through a lighter week', done.some(s => s.light) ? 1 : 0, 1]] : []),
+    ['act10', 'All-rounder', '10 activities', acts, 10], ['act50', 'Always moving', '50 activities', acts, 50], ['weigh4', 'Checking in', 'Weigh in during 4 different weeks', weighed, 4],
+  ].map(([id, name, what, n, of]) => ({ id, name, what, n: Math.min(n, of), of, got: n >= of }));
+}
+// Hats for the day. A birthday is stored as MM-DD, with 29 February moved to the 28th in other years.
+export function hatFor(state, today) {
+  const md = today.slice(5), y = +today.slice(0, 4), leap = y % 4 === 0 && (y % 100 !== 0 || y % 400 === 0), b = state.birthday === '02-29' && !leap ? '02-28' : state.birthday;
+  return b === md ? 'birthday' : { '12-25': 'santa', '10-31': 'witch', '12-31': 'party', '01-01': 'party' }[md] || null;
+}
+
 /* ---------- lighter week and lift trends ---------- */
 export const est1RM = (sets, add = 0) => Math.max(...sets.map(s => (s.w + add) * (1 + s.r / 30)));
 
 // Bodyweight and band work is judged on reps, everything else on estimated one-rep max.
 export const strength = (e, sets, bw) => e.unit === 'reps' ? Math.max(...sets.map(s => s.r)) : est1RM(sets, e.unit === 'body' ? bw : 0);
+
+/* ---------- warm-up sets and personal bests ---------- */
+// Lighter sets before one of the first two heavy lifts. They are only a suggestion: never logged, no EXP.
+export function warmups(e, w, first = true) {
+  if (!['kg', 'hand', 'body'].includes(e.unit) || !(w > 0)) return [];
+  if (e.unit === 'body') return [{ w: 0, r: 5 }];
+  const bar = e.bar || 0, step = bar ? 2.5 : e.step, out = [];
+  if (bar && w <= bar) return [];
+  if (bar && first && w >= bar * 1.5) out.push({ w: bar, r: 10 });
+  for (const [f, r] of first ? [[.4, 8], [.6, 5], [.8, 3]] : [[.6, 5], [.8, 3]]) {
+    // Bars are loaded up from the empty bar; dumbbells and stacks go down in the steps the gym has.
+    const x = round(bar ? bar + Math.max(0, Math.floor((w * f - bar) / step + 1e-9)) * step : w - Math.ceil((w - w * f) / step - 1e-9) * step);
+    if (x > 0 && x <= w * .9 && x > (out[out.length - 1]?.w ?? 0)) out.push({ w: x, r });
+  }
+  return out;
+}
+// Best set ever logged for a lift, before the given session. Null when there is nothing to beat.
+export function bestSet(state, e, skip) {
+  const bw = latestWeight(state) ?? 75; let best = null;
+  for (const s of finished(state)) if (s.id !== skip) for (const en of s.entries) if (en.id === e.id) for (const x of en.sets) {
+    const v = strength(e, [x], bw); if (x.r > 0 && (!best || v > best.v + 1e-9)) best = { ...x, v, date: s.date };
+  }
+  const k = state.known?.[e.id], v = k && strength(e, [k], bw);
+  return k && (!best || v > best.v) ? { w: k.w, r: k.r, v, date: k.date } : best;
+}
+export function isBest(state, e, set, skip) {
+  const best = bestSet(state, e, skip);
+  return !!best && set.r > 0 && strength(e, [set], latestWeight(state) ?? 75) > best.v + 1e-6;
+}
+// How many times a lift has beaten everything before it, once per lift per session.
+export function countBests(state) {
+  const bw = latestWeight(state) ?? 75, list = loggedExercises(state), top = {}; let n = 0;
+  for (const s of [...finished(state), ...(state.active ? [state.active] : [])]) for (const en of s.entries) {
+    const e = list.get(en.id) || (LIB[en.id] && resolve(state, { ...LIB[en.id], sets: 3, lo: 8, hi: 12 })), real = en.sets.filter(x => x.r > 0); if (!e || !real.length) continue;
+    const v = strength(e, real, bw); if (top[en.id] !== undefined && v > top[en.id] + 1e-6) n++; top[en.id] = Math.max(top[en.id] ?? v, v);
+  }
+  return n;
+}
 
 export function trainedWeeksSinceLight(state, today) {
   const now = monday(today);
@@ -202,7 +264,17 @@ export function weeklyAverages(state) {
   for (const b of state.body) if (b.kg) { const k = monday(b.date); m.set(k, [...(m.get(k) || []), b.kg]); }
   return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([week, v]) => ({ week, avg: v.reduce((x, y) => x + y) / v.length, n: v.length }));
 }
+// Weight advice, plus a one-tap calorie change when there is one to make. A change needs two weeks before it can be judged.
+export const TUNE = 150;
 export function weightAdvice(state, today) {
+  const a = advice(state, today), t = state.food?.tuned;
+  if (!a.change) return a;
+  if (t && t.date <= today && daysBetween(t.date, today) < 14) return { tone: 'info', text: `You changed your calories on ${longDate(t.date).slice(4)}. Give it two weeks before changing them again.`, wait: true };
+  const kcal = baseTargets(state).kcal + a.change;
+  if (a.change < 0 && kcal < ({ m: 1500, f: 1300 }[state.me?.sex] || 1400)) return { tone: 'info', text: `${a.text.split('. ')[0]}. Your calories are already as low as this app will go, so speak to a doctor or dietitian before eating less.` };
+  return { ...a, kcal };
+}
+function advice(state, today) {
   const p = state.plan || {}, me = state.me, food = me && calories(me);
   const full = weeklyAverages(state).filter(w => w.week < monday(today));
   const last = full[full.length - 1];
@@ -216,14 +288,14 @@ export function weightAdvice(state, today) {
   const r = `${Math.abs(rate).toFixed(2)} kg a week`;
   if (me && !food.cut) {
     if (me.age < 18) return { tone: 'info', text: `Weekly average is ${b.avg.toFixed(1)} kg. No need to chase a number. Eat well and train.` };
-    if (me.goal === 'build') return rate > -0.02 ? { tone: 'warn', text: 'Average is not going up. Add 150-200 calories a day to build muscle.' } : rate > -0.4 ? { tone: 'good', text: `Gaining ${r}. On target.` } : { tone: 'info', text: `Gaining ${r}, which is quick. Trim 150 calories a day.` };
+    if (me.goal === 'build') return rate > -0.02 ? { tone: 'warn', text: 'Average is not going up. Add 150-200 calories a day to build muscle.', change: TUNE } : rate > -0.4 ? { tone: 'good', text: `Gaining ${r}. On target.` } : { tone: 'info', text: `Gaining ${r}, which is quick. Trim 150 calories a day.`, change: -TUNE };
     return Math.abs(rate) <= 0.25 ? { tone: 'good', text: 'Weight is steady. On target.' } : { tone: 'info', text: `${rate > 0 ? 'Losing' : 'Gaining'} ${r}. Fine if you meant to, otherwise adjust your calories.` };
   }
   const lo = me ? Math.round(me.kg * .04) / 10 : 0.4, hi = me ? Math.round(me.kg * .075) / 10 : 0.6;
-  if (rate < 0.1) return { tone: 'warn', text: `${rate < -0.1 ? `Average is up ${r}` : 'Average has not really moved'} over the last three weeks. Cut 150-200 calories a day.` };
+  if (rate < 0.1) return { tone: 'warn', text: `${rate < -0.1 ? `Average is up ${r}` : 'Average has not really moved'} over the last three weeks. Cut 150-200 calories a day.`, change: -TUNE };
   if (rate < lo) return { tone: 'info', text: `Losing ${r}, a bit under the ${lo}-${hi} target. Hold steady and check again next week.` };
   if (rate <= hi) return { tone: 'good', text: `Losing ${r}. On target.` };
-  return { tone: 'warn', text: `Losing ${r}, faster than the ${lo}-${hi} target. Watch your lifts and check you are eating enough.` };
+  return { tone: 'warn', text: `Losing ${r}, faster than the ${lo}-${hi} target. Watch your lifts and check you are eating enough.`, change: TUNE };
 }
 
 /* ---------- formatting ---------- */
@@ -303,13 +375,13 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, badges: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
   const sets = s => s.entries.reduce((n, e) => n + e.sets.length + (e.done ? 1 : 0), 0), all = x => [...x.sessions, ...(x.active ? [x.active] : [])];
   return all(old).some(s => sets(s) && !all(next).some(t => (t.id === s.id || t.date === s.date) && sets(t) >= sets(s))) || old.body.some(b => !next.body.some(c => c.date === b.date))
-    || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
+    || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.notes || {}).some(k => !next.notes?.[k]) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
 }
 
 // Two phones changed the same log while apart. Keep this phone's settings and everything either one logged.
@@ -318,7 +390,9 @@ export function merge(mine, theirs) {
   out.sessions.push(...theirs.sessions.filter(t => !mine.sessions.some(s => s.id === t.id || s.date === t.date) && !(busy && (busy.id === t.id || busy.date === t.date))));
   out.body.push(...theirs.body.filter(t => !mine.body.some(b => b.date === t.date)));
   for (const [id, d] of Object.entries(theirs.act)) out.act[id] = { ...d, ...out.act[id] };
-  for (const k of ['known', 'targets', 'steps', 'lightWeeks', 'overrides']) out[k] = { ...theirs[k], ...out[k] };
+  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides']) out[k] = { ...theirs[k], ...out[k] };
+  if (theirs.badges) out.badges = [...new Set([...(out.badges || []), ...theirs.badges])];
+  out.pair ??= theirs.pair; out.birthday ??= theirs.birthday;
   for (const k of ['banked', 'own']) out[k] = [...new Set([...out[k], ...theirs[k]])];
   if (!busy && theirs.active && !mine.sessions.some(s => s.id === theirs.active.id || s.date === theirs.active.date)) out.active = structuredClone(theirs.active);
   return out;
@@ -334,6 +408,7 @@ export function validate(raw) {
   s.targets = Object.fromEntries(Object.entries(obj(raw.targets)).filter(([, t]) => t && isDate(t.after) && okSets(t.sets) && t.sets.length));
   s.steps = Object.fromEntries(Object.entries(obj(raw.steps)).filter(([, v]) => n(v, 0.1, 100)));
   s.always = Object.fromEntries(Object.entries(obj(raw.always)).filter(([a, b]) => a !== b && Object.hasOwn(LIB, a) && typeof b === 'string' && Object.hasOwn(LIB, b)));
+  s.notes = Object.fromEntries(Object.entries(obj(raw.notes)).filter(([k, v]) => Object.hasOwn(LIB, k) && typeof v === 'string' && v.trim()).map(([k, v]) => [k, v.slice(0, 200)]));
   s.known = Object.fromEntries(Object.entries(obj(raw.known)).filter(([, k]) => k && isDate(k.date) && n(k.w, -500, 2000) && n(k.r, 1, 30)));
 const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => isDate(d) && v === true));
   s.own = Array.isArray(raw.own) ? raw.own.slice(0, 40).filter(addOwn) : [];
@@ -348,7 +423,9 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.me = me && me.sex && me.age && me.cm && me.kg && me.goal && (me.mode === 'moves' || (me.level && me.place && me.days.length > 1)) ? me : null;
   s.onboarded = raw.onboarded === true;
   s.look = cleanLook(raw.look);
-  s.food = cleanFood(raw.food); s.mate = cleanMate(raw.mate);
+  s.food = cleanFood(raw.food); s.mate = cleanMate(raw.mate); s.pair = okLink(raw.pair) ? raw.pair : null;
+  s.birthday = typeof raw.birthday === 'string' && isDate(`2024-${raw.birthday}`) ? raw.birthday : null;
+  s.badges = Array.isArray(raw.badges) ? raw.badges.filter(b => typeof b === 'string').slice(0, 60) : null;
   s.name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 12) : '';
   s.lightWeeks = obj(raw.lightWeeks);
   const p = obj(raw.plan); s.plan = {};

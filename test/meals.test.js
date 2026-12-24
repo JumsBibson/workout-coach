@@ -61,3 +61,21 @@ test('cooking for two: both phones show the same shared meals, each with their o
   for (const bad of ['', null, '#mate=', '#mate=abc', '#mate=' + btoa('[1,2]'), '#mate=' + btoa('["x",99999,1,"any",[],[]]'), 'https://x.test']) assert.equal(F.readMate(bad), null);
   assert.ok(!decodeURIComponent(atob(F.mateLink(mk({ name: 'A' }), '').slice(6).replace(/-/g, '+').replace(/_/g, '/'))).includes('80'), 'weight stays private');
 });
+test('favourites come up more, start tomorrow, and never change the menu already on show', () => {
+  const s = base(), wk = days('2027-01-04', 28), count = id => wk.filter(d => F.dayPlan(s, d).meals.some(m => m.id === id)).length, before = count('steakwedge'), wed = '2027-01-06', shown = days('2027-01-04', 3).map(d => F.dayPlan(s, d));
+  F.setFav(s.food, 'steakwedge', true, wed); assert.ok(count('steakwedge') > before, `${before} ${count('steakwedge')}`); assert.ok(count('steakwedge') <= 14);
+  assert.deepEqual(days('2027-01-04', 3).map(d => F.dayPlan(s, d)), shown);
+  const later = F.dayPlan(s, '2027-01-13'); F.setFav(s.food, 'steakwedge', false, '2027-01-13'); assert.equal(F.isFav(s.food, 'steakwedge'), false); assert.deepEqual(F.dayPlan(s, '2027-01-13'), later);
+  F.setFav(s.food, 'steakwedge', true, '2027-01-13'); assert.equal(F.isFav(s.food, 'steakwedge'), true);
+});
+test('two linked phones agree on shared meals through swaps, favourites and new diets', () => {
+  const a = base(), b = base(); a.name = 'Ann'; b.name = 'Bo'; b.body = [{ date: '2026-12-23', kg: 62, waist: null }]; b.food.avoid = ['nuts'];
+  const ia = 'a'.repeat(22), ib = 'b'.repeat(22), t = '2027-01-04', sync = () => { a.mate = F.readShare(F.mateShare(b, t), ib); b.mate = F.readShare(F.mateShare(a, t), ia); };
+  a.mate = F.readMate(F.mateLink(b, 'https://x/', ib)); b.mate = F.readMate(F.mateLink(a, 'https://x/', ia)); assert.equal(a.mate.link, ib);
+  sync(); const same = () => { for (const d of days(t, 14)) assert.deepEqual(F.dayPlan(a, d).meals.map(m => m.id), F.dayPlan(b, d).meals.map(m => m.id), d); }; same();
+  const was = F.dayPlan(a, '2027-01-05').meals.find(m => m.slot === 'dinner').id;
+  a.food.swaps['2027-01-05:dinner'] = 1; b.food.swaps['2027-01-05:dinner'] = 1; b.food.swaps['2027-01-07:lunch'] = 2; F.setFav(b.food, 'codtray', true, t); F.setFav(a.food, 'dal', true, t); sync(); same();
+  assert.notEqual(F.dayPlan(a, '2027-01-05').meals.find(m => m.slot === 'dinner').id, was);
+  b.food.diet = 'veggie'; b.food.swaps = {}; sync(); same();
+  assert.equal(F.readShare('{bad', ia), null); assert.ok(F.mateShare(a, t).length < 8000);
+});

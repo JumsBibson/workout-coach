@@ -23,7 +23,7 @@ function raster(f, look, front) {
     else if (k === 'line') line([a[0], a[1]], [a[2], a[3]], a[4], a[5]);
     else if (k === 'rect') rect(...a);
     else if (k === 'ring') { const [x, y, q, c] = a; for (let t = 0; t < 60; t++) px(x + q * Math.cos(t / 30 * Math.PI), y + q * Math.sin(t / 30 * Math.PI), c); }
-    else if (k === 'hat' && look.santa) return;
+    else if (k === 'hat' && look.hat) return;
     else if (k === 'hat') { rect(a[0] - 3, a[1], 6, 3, 'white'); rect(a[0] - 4, a[1] - 3, 8, 3, 'white'); rect(a[0] - 2, a[1] - 4, 5, 1, 'white'); rect(a[0] - 3, a[1] + 2, 6, 1, 'white2'); }
     else if (k === 'disc') disc(...a);
     else if (k === 'arc') { const [x, y, rx, ry, c] = a; for (let t = 0; t <= 60; t++) px(x + rx * Math.cos(Math.PI * t / 60), y + ry * Math.sin(Math.PI * t / 60), c); }
@@ -37,10 +37,12 @@ function raster(f, look, front) {
 
   kit(f.behind);
   if (f.none) return g;
+  if (look.fit === 'cape') { const a = front ? [f.S[0], f.S[1]] : [f.S[0] - 1, f.S[1]], b = front ? [f.S2[0], f.S2[1]] : a, dx = front ? 0 : -3; line(a, [f.H[0] - 2 + dx, f.H[1] + 5], 'santa', 3); line([(a[0] + b[0]) / 2, a[1]], [(f.H[0] + (f.H2 || f.H)[0]) / 2 + dx, f.H[1] + 5], 'santa', front ? 5 : 3); line(b, [(f.H2 || f.H)[0] + 2 + dx, f.H[1] + 5], 'santa', 3); }
   if (f.K2) leg(f.H2 || f.H, f.K2, f.F2, !front);
   leg(f.H, f.K, f.F);
   if (front) { const y0 = f.S[1] - 1, y1 = f.H[1]; for (let y = y0; y <= y1; y++) { const inset = (y > y0 + 4 ? 1 : 0) + (look.fem && y > y0 + 2 && y < y1 - 1 ? 1 : 0); rect(f.S[0] + inset, y, f.S2[0] - f.S[0] + 1 - inset * 2, 1, 'shirt'); } rect(f.H[0] - 1, y1, f.H2[0] - f.H[0] + 3, 2, 'shorts'); }
   else line(f.S, f.H, 'shirt', look.fem ? 3 : 4);
+  if (look.fit === 'stripe') { if (front) for (let y = f.S[1] + 1; y < f.H[1]; y += 3) rect(f.S[0] + 2, y, f.S2[0] - f.S[0] - 3, 1, 'extra'); else line([f.S[0], f.S[1] + 1], f.H, 'extra', 1); }
   head(f.D, HEADS[f.face || 'up']);
   arm(f.S, f.E, f.W);
   if (f.E2) arm(f.S2 || f.S, f.E2, f.W2);
@@ -62,7 +64,14 @@ function raster(f, look, front) {
       if (st === 'curly') { [[-4, -3], [-3, -5], [-1, -5], [1, -5], [3, -3], [-4, -1]].forEach(([u, v]) => at(u, v, h)); }
     }
     if (look.beard) { if (front) { for (let u = -3; u <= 2; u++) at(u, 2, h); at(-3, 1, h); at(2, 1, h); at(-1, 3, h); at(0, 3, h); } else { for (let u = -1; u <= 2; u++) at(u, 2, h); at(-1, 1, h); at(2, 1, h); at(0, 3, h); } }
-    if (look.santa) { // brim, cone, then the tip flopping behind with a bobble
+    const fit = look.hat ? '' : look.fit;
+    if (look.fit === 'band') { for (let u = -3; u <= 2; u++) at(u, -2, 'extra'); if (!front) { at(-4, -1, 'extra'); at(-5, 0, 'extra'); } }
+    if (look.fit === 'ninja') { for (let u = -3; u <= 2; u++) { at(u, -3, 'extra'); at(u, -2, 'extra'); at(u, 1, 'extra'); at(u, 2, 'extra'); at(u, 3, 'extra'); at(u, -4, 'extra'); } at(-4, -2, 'plate'); at(-5, -1, 'plate'); }
+    if (look.fit === 'space') for (let v = -4; v <= 3; v++) for (let u = -4; u <= 3; u++) if (v === -4 || v === 3 || u === -4 || (u === 3 && (v < -1 || v > 1))) at(u, v, 'white');
+    if (fit === 'crown') { for (let u = -3; u <= 2; u++) { at(u, -4, 'plate'); at(u, -5, 'plate'); } at(-3, -6, 'plate'); at(-1, -6, 'plate'); at(0, -6, 'plate'); at(2, -6, 'plate'); at(-1, -5, 'santa'); at(0, -5, 'santa'); }
+    if (look.hat === 'witch') { for (let u = -5; u <= 4; u++) at(u, -3, 'witch'); for (let u = -3; u <= 2; u++) at(u, -4, 'bball'); for (let u = -3; u <= 1; u++) at(u, -5, 'witch'); for (let u = -3; u <= 0; u++) at(u, -6, 'witch'); at(-4, -7, 'witch'); at(-3, -7, 'witch'); }
+    if (look.hat === 'party') { for (let u = -3; u <= 2; u++) at(u, -4, u % 2 ? 'plate' : 'party'); for (let u = -2; u <= 1; u++) at(u, -5, u % 2 ? 'party' : 'plate'); at(-1, -6, 'plate'); at(0, -6, 'party'); at(-1, -7, 'white'); at(0, -7, 'white'); }
+    if (look.hat === 'santa') { // brim, cone, then the tip flopping behind with a bobble
       for (let u = -3; u <= 2; u++) { at(u, -4, 'santa'); at(u, -3, 'white'); } at(-4, -3, 'white'); at(3, -3, 'white');
       for (let u = -3; u <= 1; u++) at(u, -5, 'santa'); for (let u = -4; u <= 0; u++) at(u, -6, 'santa');
       at(-5, -5, 'santa'); at(-4, -5, 'santa'); at(-5, -4, 'white'); at(-6, -4, 'white'); at(-5, -3, 'white'); at(-6, -3, 'white');
@@ -335,18 +344,33 @@ Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': b
   { S: [20, 18], H: [16, 23], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [23, 14], E: [22, 21], W: [24, 18], behind: matK }] });
 export const SPRITES = Object.keys(POSES);
 
-export const season = { santa: false }; // everyone wears a Santa hat while this is on
+export const season = { hat: null }; // everyone wears this hat while it is set: santa, witch or party
+// Things earned by levelling up: name and the level that unlocks each.
+export const FITS = { none: ['Session colours', 1], band: ['Headband', 2], neon: ['Neon kit', 3], stripe: ['Retro stripes', 5], gold: ['Black and gold', 7], cape: ['Hero cape', 9], ninja: ['Ninja', 12], space: ['Space suit', 16], crown: ['Golden crown', 20] };
+export const ROOMS = { none: ['Plain', 1], city: ['City at night', 4], beach: ['Beach', 6], dojo: ['Dojo', 8], castle: ['Castle', 11], moon: ['Moon base', 15] };
+export const unlockedAt = level => [...Object.values(FITS), ...Object.values(ROOMS)].filter(x => x[1] === level && level > 1).map(x => x[0]);
+export const nextUnlock = level => [...Object.values(FITS), ...Object.values(ROOMS)].filter(x => x[1] > level).sort((a, b) => a[1] - b[1])[0];
+const R = (c, ...l) => `<path fill="${c}" d="${l.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h-${w}z`).join('')}"/>`;
+const SCENERY = {
+  city: R('#1a1c3c', [0, 0, 32, 32]) + R('#f4f4e8', [4, 3, 1, 1], [11, 5, 1, 1], [27, 8, 1, 1]) + R('#ffe9a0', [24, 2, 4, 4]) + R('#343a73', [0, 14, 6, 17], [7, 18, 5, 13], [20, 16, 5, 15], [26, 11, 6, 20]) + R('#ffcb3d', [1, 16, 1, 1], [3, 19, 1, 1], [8, 21, 1, 1], [10, 24, 1, 1], [21, 19, 1, 1], [23, 23, 1, 1], [28, 14, 1, 1], [30, 18, 1, 1], [28, 22, 1, 1]),
+  beach: R('#4f8fc9', [0, 0, 32, 18]) + R('#ffe27a', [3, 3, 5, 5]) + R('#2b69a8', [0, 18, 32, 6]) + R('#8fc4ea', [2, 20, 5, 1], [24, 19, 5, 1], [21, 22, 4, 1]) + R('#c9a262', [0, 24, 32, 8]) + R('#8a5a34', [28, 11, 2, 14]) + R('#3f9a55', [23, 9, 9, 2], [25, 7, 7, 2], [23, 11, 2, 2]),
+  dojo: R('#5a3a2e', [0, 0, 32, 32]) + R('#d9cdb4', [1, 3, 8, 20], [23, 3, 8, 20]) + R('#5a3a2e', [1, 9, 8, 1], [1, 16, 8, 1], [5, 3, 1, 20], [23, 9, 8, 1], [23, 16, 8, 1], [27, 3, 1, 20]) + R('#8c6a45', [0, 25, 32, 7]),
+  castle: R('#3c3f5c', [0, 0, 32, 32]) + R('#4e5274', [0, 4, 9, 3], [12, 4, 9, 3], [24, 4, 8, 3], [5, 10, 9, 3], [18, 10, 9, 3], [0, 16, 9, 3], [23, 16, 9, 3]) + R('#a52a44', [1, 7, 5, 11], [26, 7, 5, 11]) + R('#ffcb3d', [3, 10, 1, 4], [28, 10, 1, 4]) + R('#7a2036', [0, 27, 32, 5]),
+  moon: R('#0d0f24', [0, 0, 32, 32]) + R('#f4f4e8', [2, 4, 1, 1], [9, 2, 1, 1], [22, 5, 1, 1], [29, 12, 1, 1], [4, 15, 1, 1], [27, 18, 1, 1]) + R('#3f7fd0', [23, 2, 6, 6]) + R('#4fb070', [24, 3, 3, 2], [26, 6, 2, 1]) + R('#7d82a0', [0, 25, 32, 7]) + R('#62678a', [3, 27, 5, 1], [23, 28, 6, 1]),
+};
+const STAGE = new Set(['skip', 'hero', 'herolift']);
 const cache = new Map();
 export function sprite(id, session, look, size = 64, own = false) {
   id = pictureOf(id); if (!POSES[id]) return '';
-  look = { ...look, santa: season.santa };
+  look = { ...look, hat: season.hat, fit: session === 'chef' || look.fit === 'none' ? undefined : look.fit };
+  const room = STAGE.has(id) && SCENERY[look.room] || ''; delete look.room;
   const key = id + JSON.stringify(look);
   if (!cache.has(key)) cache.set(key, POSES[id].map((f, i) => {
     const by = new Map();
     for (const [k, c] of raster({ ...f, behind: [...(f.bare ? [] : [floor]), ...(f.behind || [])] }, look, FRONT.has(id))) by.set(c, (by.get(c) || '') + `M${k % N} ${k / N | 0}h1v1h-1z`);
     return `<g class="fr n${POSES[id].length} f${i}">${[...by].map(([c, d]) => `<path fill="var(--p-${c})" d="${d}"/>`).join('')}</g>`;
   }).join(''));
-  return `<svg class="sprite" ${own ? `style="--skin:${SKINS[look.skin]};--hair:${HAIRS[look.hair]}"` : ''} data-s="${session}" width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" aria-hidden="true">${cache.get(key)}</svg>`;
+  return `<svg class="sprite" ${own ? `style="--skin:${SKINS[look.skin]};--hair:${HAIRS[look.hair]}"` : ''} data-s="${session}" ${look.fit ? `data-fit="${look.fit}"` : ''} width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" aria-hidden="true">${room}${cache.get(key)}</svg>`;
 }
 
 export const SKINS = ['#ffe0c4', '#f2c29a', '#d99e6c', '#b0743f', '#7d4c28', '#55321c'];
@@ -357,5 +381,5 @@ export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: f
 export const PARTNER_M = { ...LOOK, hair: 0 };
 export function cleanLook(o) {
   const l = { ...LOOK, ...(o && typeof o === 'object' ? o : {}) };
-  return { skin: SKINS[l.skin] ? +l.skin : LOOK.skin, hair: HAIRS[l.hair] ? +l.hair : LOOK.hair, style: Object.hasOwn(STYLES, l.style) ? l.style : LOOK.style, beard: !!l.beard, glasses: !!l.glasses, fem: !!l.fem };
+  return { skin: SKINS[l.skin] ? +l.skin : LOOK.skin, hair: HAIRS[l.hair] ? +l.hair : LOOK.hair, style: Object.hasOwn(STYLES, l.style) ? l.style : LOOK.style, beard: !!l.beard, glasses: !!l.glasses, fem: !!l.fem, fit: Object.hasOwn(FITS, l.fit) ? l.fit : 'none', room: Object.hasOwn(ROOMS, l.room) ? l.room : 'none' };
 }
