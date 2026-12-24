@@ -116,3 +116,12 @@ test('an exercise can be replaced from now on', () => {
   assert.deepEqual(C.validate(JSON.parse(JSON.stringify(s))).always, { 'leg-curl': 'seated-curl', squat: 'leg-press' });
   assert.match(C.toMarkdown(s, '2027-01-06'), /Seated leg curl \| No weight/); assert.doesNotMatch(C.toMarkdown(s, '2027-01-06'), /Lying leg curl \| No weight/);
 });
+
+test('date of birth gives the right age, and sets the birthday', async () => {
+  const { ageOn } = await import('../plan.js'), Q = await import('../setup.js'), C = await import('../coach.js');
+  assert.equal(ageOn('1990-06-15', '2026-06-14'), 35); assert.equal(ageOn('1990-06-15', '2026-06-15'), 36); assert.equal(ageOn('2004-02-29', '2027-02-28'), 22);
+  for (const bad of ['1990-02-30', '1990-13-01', '', null, '2999-01-01']) assert.equal(ageOn(bad, '2026-06-15'), null);
+  assert.match(Q.dobProblem({ bd: '31', bm: '02', by: '1990' }), /not a real date/); assert.match(Q.dobProblem({ bd: '01', bm: '', by: '1990' }), /Pick/); assert.match(Q.dobProblem({ bd: '01', bm: '01', by: String(new Date().getFullYear() - 10) }), /18/); assert.equal(Q.dobProblem({ bd: '29', bm: '02', by: '1996' }), '');
+  const v = C.validate({ ...C.emptyState(), dob: '1990-06-15' }); assert.equal(v.birthday, '06-15'); assert.equal(C.hatFor(v, '2027-06-15'), 'birthday');
+  assert.equal(C.validate({ ...C.emptyState(), dob: '1990-06-45' }).dob, null); assert.equal(C.validate({ ...C.emptyState(), birthday: '03-04' }).birthday, '03-04');
+});

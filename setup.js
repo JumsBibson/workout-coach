@@ -1,6 +1,6 @@
 // First-run screens: welcome, questions and plan summary. Returns HTML; app.js handles the taps.
 import { PROGRAM, NAMES, LIB } from './program.js';
-import { GOALS, MODES, LEVELS, PLACES, KIT, SORE, SPORTS, DAYS, buildPlan, reasons, maxDays, calories, cleanAnswers, poseOf, listOf } from './plan.js';
+import { ageOn, GOALS, MODES, LEVELS, PLACES, KIT, SORE, SPORTS, DAYS, buildPlan, reasons, maxDays, calories, cleanAnswers, poseOf, listOf } from './plan.js';
 import { matchActivity, matchInjury } from './match.js';
 import { sprite } from './sprites.js';
 import { DIETS, AVOID } from './meals.js';
@@ -12,9 +12,18 @@ const many = (d, k, opts) => `<div class="chips two-up">${Object.entries(opts).m
 const dayRow = (k, list) => `<div class="days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip" data-act="q" data-k="${k}" data-v="${i}" aria-pressed="${list.includes(i)}" aria-label="${DAYS[i]}">${DAYS[i][0]}</button>`).join('')}</div>`;
 const field = (d, k, label, ph = '') => `<label>${label}<input data-q="${k}" inputmode="decimal" autocomplete="off" value="${esc(d[k])}" placeholder="${ph}"></label>`;
 const num = v => { const n = Number(String(v ?? '').trim().replace(',', '.')); return String(v ?? '').trim() === '' || !isFinite(n) ? null : n; };
-export const answers = d => cleanAnswers({ ...d, age: num(d.age), cm: num(d.cm), kg: num(d.kg), target: num(d.target) });
+export const answers = d => cleanAnswers({ ...d, age: ageOn(dobOf(d), now()), cm: num(d.cm), kg: num(d.kg), target: num(d.target) });
+const now = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const dobOf = d => d.by && d.bm && d.bd ? `${d.by}-${d.bm}-${d.bd}` : '';
+export const splitDob = (dob, birthday) => { const [by = '', bm = '', bd = ''] = dob ? dob.split('-') : ['', ...(birthday || '').split('-')]; return { by, bm, bd }; };
+// What is wrong with a date of birth, or '' when it is fine.
+export const dobProblem = d => { const a = ageOn(dobOf(d), now()); return !dobOf(d) ? 'Pick the day, month and year you were born.' : a === null ? 'That date of birth is not a real date. Check the day.' : a < h18 ? `You need to be ${h18} or over.` : ''; };
+// Three lists rather than a calendar, so nobody has to scroll back through decades of months.
+export const dobBoxes = (d, attr) => { const p = n => String(n).padStart(2, '0'), y = +now().slice(0, 4), pick = (k, first, l) => `<select ${attr}="${k}" aria-label="${first} of birth"><option value="">${first}</option>${l.map(([v, t]) => `<option value="${v}" ${v === d[k] ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  return `<div class="dob"><p>Date of birth</p><div>${pick('bd', 'Day', [...Array(31)].map((_, i) => [p(i + 1), i + 1]))}${pick('bm', 'Month', MONTHS.map((t, i) => [p(i + 1), t]))}${pick('by', 'Year', [...Array(83)].map((_, i) => [String(y - h18 - i), y - h18 - i]))}</div></div>`; };
 const h18 = 18; // accounts are for adults, and the app needs one
-export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, age: '', cm: '', kg: '', target: '', goal: null, mode: null, level: null, place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], ...from });
+export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, bd: '', bm: '', by: '', cm: '', kg: '', target: '', goal: null, mode: null, level: null, place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], ...from });
 
 // "Other": type anything, see straight away what the app makes of it.
 export function preview(kind, text, char) {
@@ -33,8 +42,8 @@ const STEPS = [
       <p class="dim">Gender</p>${one(d, 'sex', { m: 'Male', f: 'Female', x: 'Rather not say' })}<p class="dim small">This sets your character's look and helps estimate your calories. You can change the look next.</p>`,
     check: d => !d.sex && 'Pick a gender, or Rather not say.' },
   { title: 'Make it look like you', body: (d, h) => h.look() },
-  { title: 'About your body', body: (d, h) => `${field(d, 'age', 'Age')}<div class="two">${field(d, 'cm', 'Height (cm)')}${field(d, 'kg', 'Weight (kg)')}</div><p class="dim small">${h.online ? 'Saved on this phone and in your account.' : 'Stays on this phone.'} It is only used to work out your food and starting weights.</p>`,
-    check: d => !between(num(d.age), h18, 100) ? `Enter your age. You need to be ${h18} or over.` : !between(num(d.cm), 120, 230) ? 'Enter your height in cm, 120 to 230.' : !between(num(d.kg), 30, 300) && 'Enter your weight in kg, 30 to 300.' },
+  { title: 'About your body', body: (d, h) => `${dobBoxes(d, 'data-q')}<div class="two">${field(d, 'cm', 'Height (cm)')}${field(d, 'kg', 'Weight (kg)')}</div><p class="dim small">${h.online ? 'Saved on this phone and in your account.' : 'Stays on this phone.'} It is only used to work out your food and starting weights, and to celebrate your birthday.</p>`,
+    check: d => dobProblem(d) || (!between(num(d.cm), 120, 230) ? 'Enter your height in cm, 120 to 230.' : !between(num(d.kg), 30, 300) && 'Enter your weight in kg, 30 to 300.') },
   { title: "What's your main goal?", body: d => `${one(d, 'goal', GOALS)}${d.goal === 'lose' ? field(d, 'target', 'Target weight (kg), if you have one') : ''}`,
     check: d => { if (!d.goal) return 'Pick a goal.'; const t = num(d.target), min = 18.5 * (num(d.cm) / 100) ** 2; if (d.goal === 'lose' && String(d.target).trim()) { if (t === null) return 'Use a number for your target weight.'; if (t >= num(d.kg)) return 'Your target should be below your weight now.'; if (t < min) return `That is below a healthy weight for your height. Try ${Math.ceil(min)} kg or more.`; } return false; } },
   { title: 'What do you want from +EXP?', body: d => `${one(d, 'mode', MODES)}<p class="dim">${d.mode === 'moves' ? 'Pick things like Pilates or a sport, tick them off, and get meals to match. No gym questions.' : d.mode ? 'Workouts with sets, reps and weights, plus meals and any activities you do.' : 'You can change this later under More.'}</p>`,

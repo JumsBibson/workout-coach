@@ -1,7 +1,7 @@
 import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx, similar } from './program.js';
 import * as C from './coach.js';
 import { sprite, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M, FITS, ROOMS, unlockedAt, nextUnlock } from './sprites.js';
-import { SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText } from './plan.js';
+import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
@@ -19,7 +19,9 @@ try { const raw = localStorage.getItem(KEY); if (raw) state = C.validate(JSON.pa
 catch (e) { broken = localStorage.getItem(KEY); }
 useProgram(state.program);
 // Badges already earned when they first appear are simply there, with no celebration.
-const seedBadges = () => { state.badges ??= C.badges(state, C.iso(new Date())).filter(b => b.got).map(b => b.id); };
+// Food targets use age, so it follows the date of birth.
+const keepAge = () => { const a = state.me && ageOn(state.dob, C.iso(new Date())); if (a) state.me.age = a; };
+const seedBadges = () => { keepAge(); state.badges ??= C.badges(state, C.iso(new Date())).filter(b => b.got).map(b => b.id); };
 seedBadges();
 
 let ui = { tab: 'today', day: today(), seen: today(), edit: null, doneMsg: null, lift: 'bench', update: null, other: { kind: null, text: '' } };
@@ -304,9 +306,6 @@ const lookEditor = () => `<div class="chips two-up">${[[0, false], [1, true]].ma
         <div class="two">${[['beard', 'Beard'], ['glasses', 'Glasses']].map(([k, l]) => `<button class="check" role="checkbox" aria-checked="${state.look[k]}" data-act="look" data-k="${k}"><span class="box">${state.look[k] ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><b>${l}</b></button>`).join('')}</div>`;
 const wardrobe = level => { const opt = (k, set) => Object.entries(set).map(([v, [name, at]]) => { const ok = level >= at || ui.unlock; return `<button class="chip" data-act="wear" data-k="${k}" data-v="${v}" aria-pressed="${state.look[k] === v}" ${ok ? '' : 'disabled'}>${sprite(k === 'room' ? 'hero' : 'cheer', 'upperA', { ...state.look, [k]: v }, 64)}<span>${name}${ok ? '' : `<small>Level ${at}</small>`}</span></button>`; }).join(''), nx = nextUnlock(level);
   return `<p class="dim">${nx ? `Next: ${nx[0]} at level ${nx[1]}.` : 'You have unlocked everything.'}</p><p>Outfit</p><div class="chips two-up">${opt('fit', FITS)}</div><p>Background</p><div class="chips two-up">${opt('room', ROOMS)}</div>`; };
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const birthdayBox = () => { const [m, d] = (state.birthday || '-').split('-'), p = n => String(n).padStart(2, '0'), pick = (id, first, l, v) => `<select data-act="birthday" id="${id}" aria-label="Birthday ${first.toLowerCase()}"><option value="">${first}</option>${l.map(([k, t]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-  return `<p class="dim">Birthday (optional, for a party hat on the day)</p><div class="two">${pick('bdd', 'Day', [...Array(31)].map((_, i) => [p(i + 1), i + 1]), ui.bd?.[0] ?? d)}${pick('bdm', 'Month', MONTHS.map((x, i) => [p(i + 1), x]), ui.bd?.[1] ?? m)}</div>`; };
 function badgeCard() {
   const s = C.streak(state, today()), l = C.badges(state, today()), weeks = n => `${n} week${n === 1 ? '' : 's'}`;
   return `<div class="card"><h2>Streak</h2><p><b>${s.now ? `${weeks(s.now)} in a row` : 'No streak yet'}</b></p><p class="dim">${s.now ? `Best: ${weeks(s.best)}. ` : ''}Finish every ${C.noLifts() ? 'activity' : 'exercise'} in a week to keep it going. Lighter weeks count too.</p></div>
@@ -326,11 +325,11 @@ function viewYou() {
       <label>Character name<input data-act="name" maxlength="12" autocomplete="off" autocapitalize="words" value="${esc(state.name)}" placeholder="Player 1"></label>
       <details ${ui.look ? 'open' : ''}><summary data-look>Make it look like me</summary>
         ${lookEditor()}
-        ${birthdayBox()}
       </details>
       <details data-keep="wear" ${ui.open?.wear ? 'open' : ''}><summary>Outfits and backgrounds</summary>${wardrobe(pr.level)}</details></div>
     ${badgeCard()}
-    <div class="card"><h2>My info</h2>
+    <div class="card"><h2>My info</h2>${state.dob ? '' : '<p class="dim">Add your date of birth and your character wears a party hat on the day.</p>'}
+      ${Q.dobBoxes(ui.dob || Q.splitDob(state.dob, state.birthday), 'data-dob')}
       <div class="two"><label>Height (cm)<input id="ph" inputmode="decimal" autocomplete="off" value="${p.heightCm ?? ''}"></label><label>Weight today (kg)<input id="pw" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}" placeholder="${C.latestWeight(state) ?? ''}"></label></div>
       <div class="two"><label>Target weight: lowest (kg)<input id="pl" inputmode="decimal" autocomplete="off" value="${p.goalLow ?? ''}"></label><label>Target weight: highest (kg)<input id="pg" inputmode="decimal" autocomplete="off" value="${p.goalHigh ?? ''}"></label></div>
       ${state.me ? '' : `<label>Calorie deficit starts<input id="pd" type="date" value="${p.deficitStart ?? ''}"></label>`}
@@ -544,7 +543,7 @@ function viewAccount() {
 }
 const PRIVACY = () => [
   ['Why you need one', 'The app keeps your log in your account so you can’t lose it. It also works offline once you have signed in.'],
-  ['What an account saves', 'Your email, and a copy of what is in the app: name, age, gender, height, weight, goals, injuries, workouts, activities, food choices, notes, your birthday if you add it, and your partner’s details if you add one. Your password is handled by Google and can’t be read by anyone.'],
+  ['What an account saves', 'Your email, and a copy of what is in the app: name, date of birth, gender, height, weight, goals, injuries, workouts, activities, food choices, notes, and your partner’s details if you add one. Your password is handled by Google and can’t be read by anyone.'],
   ['Why', 'Only to keep your log safe and move it between your phones. It is not sold, used for adverts or shared. It is saved because you agreed to it, and you can stop at any time.'],
   ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure.`],
   ['Who can see it', 'You, when you are signed in. Other people using the app can’t. The person who runs the app could open it in Firebase, and would only do that to fix a problem or if you ask.'],
@@ -940,13 +939,13 @@ const ACT = {
     if (state.active) return toast('Finish the current session first.');
     const m = state.me, kg = C.latestWeight(state);
     ui.oldLook = { ...state.look };
-    ui.setup = Q.newSetup({ ...(m || {}), redo: true, name: state.name, cm: m?.cm ?? state.plan.heightCm ?? '', kg: kg ?? m?.kg ?? '', age: m?.age ?? '', target: m?.target ?? state.plan.goalHigh ?? '', own: [...state.own], sports: [...state.sports], sportDays: structuredClone(state.sportDays), diet: state.food.diet, avoid: [...state.food.avoid] });
+    ui.setup = Q.newSetup({ ...(m || {}), redo: true, name: state.name, cm: m?.cm ?? state.plan.heightCm ?? '', kg: kg ?? m?.kg ?? '', ...Q.splitDob(state.dob, state.birthday), target: m?.target ?? state.plan.goalHigh ?? '', own: [...state.own], sports: [...state.sports], sportDays: structuredClone(state.sportDays), diet: state.food.diet, avoid: [...state.food.avoid] });
     render(true);
   },
   qdone: () => {
     const q = ui.setup, a = Q.answers(q), food = Q.calories(a), t = today();
     state.banked = C.fullWeeks(state);
-    Object.assign(state, { me: a, program: Q.buildPlan(a), always: {}, planFrom: t, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
+    Object.assign(state, { me: a, program: Q.buildPlan(a), always: {}, planFrom: t, dob: Q.dobOf(q), birthday: `${q.bm}-${q.bd}`, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
     state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
     state.food = { ...state.food, kcal: food.kcal, protein: food.protein, diet: q.diet, avoid: q.avoid, swaps: {} }; delete state.food.tuned;
     state.plan = { heightCm: a.cm, ...(food.cut && a.target && { goalLow: a.target, goalHigh: a.target }) }; delete state.mdHead;
@@ -1004,8 +1003,10 @@ const ACT = {
     if (['#ph', '#pw', '#pl', '#pg'].some(q => $(q).value.trim() && isNaN(readNum(q)))) return toast('Use numbers only.');
     if (bad(v.h, 100, 250)) return toast('Height should be in cm, 100 to 250.');
     if (bad(v.w, 20, 400) || bad(v.lo, 20, 400) || bad(v.hi, 20, 400)) return toast('Weights should be in kg. Check the numbers.');
+    const b = ui.dob, blank = b && !b.bd && !b.bm && !b.by; if (b && !blank) { const bad = Q.dobProblem(b); if (bad) return toast(bad); }
     if (isNaN(v.lo) !== isNaN(v.hi) || v.lo > v.hi) return toast('Fill in both target weights, lowest first.');
     const p = state.plan = { ...state.plan };
+    if (b) { state.dob = blank ? null : Q.dobOf(b); state.birthday = blank ? null : `${b.bm}-${b.bd}`; ui.dob = null; keepAge(); }
     isNaN(v.h) ? delete p.heightCm : p.heightCm = v.h;
     if (isNaN(v.lo)) { delete p.goalLow; delete p.goalHigh; } else Object.assign(p, { goalLow: v.lo, goalHigh: v.hi });
     d ? p.deficitStart = d : delete p.deficitStart;
@@ -1041,13 +1042,6 @@ const CHANGE = {
     save(); render();
   },
   name: (d, v) => { state.name = v.trim().slice(0, 12); save(); render(); toast(`Hello, ${myName()}`); },
-  birthday: () => {
-    ui.look = true; ui.bd = [$('#bdd').value, $('#bdm').value]; const [d, m] = ui.bd;
-    if (!d && !m) { state.birthday = null; ui.bd = null; save(); return toast('Birthday removed'); }
-    if (!d || !m) return;
-    if (+d > [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]) return toast(`${MONTHS[m - 1]} doesn't have that many days.`);
-    state.birthday = `${m}-${d}`; ui.bd = null; save(); render(); toast('Birthday saved');
-  },
   hairstyle: (d, v) => { ui.look = true; state.look.style = v; if (!ui.setup) save(); render(); },
   lift: (d, v) => { ui.lift = v; render(); },
   known: (d, v, el) => {
@@ -1067,7 +1061,7 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
-document.addEventListener('input', e => { const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('input', e => { const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {

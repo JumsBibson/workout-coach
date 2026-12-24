@@ -3,6 +3,12 @@ import { LIB } from './program.js';
 import { matchActivity, matchInjury } from './match.js';
 
 export const GOALS = { lose: 'Lose fat', build: 'Build muscle', strong: 'Get stronger', fit: 'Keep fit' };
+// Date of birth is YYYY-MM-DD. Returns whole years, or null if it isn't a real date.
+export function ageOn(dob, today) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(dob || ''), d = m && new Date(Date.UTC(+m[1], m[2] - 1, +m[3]));
+  if (!m || d.toISOString().slice(0, 10) !== dob || dob > today) return null;
+  return today.slice(0, 4) - m[1] - (today.slice(5) < dob.slice(5) ? 1 : 0);
+}
 export const LEVELS = { fresh: 'New to it', some: '6 months to 2 years', exp: 'More than 2 years' };
 export const MODES = { full: 'Full workout plan', moves: 'Just my activities and meals' };
 export const PLACES = { gym: 'Full gym', home: 'Some equipment', none: 'No equipment' };

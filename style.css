@@ -198,3 +198,5 @@ body { --u: 96px; } body.at-welcome, #scene.go { --u: min(45vw, 230px); }
 #party .medal { margin: 0 auto; display: block; }
 .star { min-width: 44px; } .star[aria-pressed=true] { color: var(--yellow); }
 .recipes { list-style: none; padding: 0; margin: 0; } .recipes li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+.dob > div { display: grid; grid-template-columns: 1fr 1.6fr 1.2fr; gap: 10px; margin-top: 6px; } .dob select { width: 100%; min-width: 0; }
