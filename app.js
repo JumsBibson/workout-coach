@@ -101,10 +101,10 @@ const activities = d => {
   }).join('');
 };
 function planList(w, light, d) {
-  return `<ul class="list">${PROGRAM[w].ex.map((b, i) => {
-    const e = C.resolve(state, b), t = C.targetFor(state, e), why = t?.why || t?.note;
+  return `<ul class="list">${C.usual(state, w).map((e, i) => {
+    const t = C.targetFor(state, e), why = t?.why || t?.note;
     return `<li class="item"><span class="fig">${sprite(e.id, w, state.look)}<span class="dim small">${C.setCount(e, light)}&times;${e.lo}-${e.hi}</span></span><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, C.setCount(e, light)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span>${d ? markBtn(i, false, e.name, `data-w="${w}" data-d="${d}"`) : ''}</li>`;
-  }).join('')}</ul>${PROGRAM[w].ex.some(b => !C.targetFor(state, C.resolve(state, b))) ? '<button class="btn" data-act="lifts">Enter my lifts</button>' : ''}`;
+  }).join('')}</ul>${C.usual(state, w).some(e => !C.targetFor(state, e)) ? '<button class="btn" data-act="lifts">Enter my lifts</button>' : ''}`;
 }
 function upNext(d) {
   const n = nextTraining(d), w = C.planFor(state, n);
@@ -166,7 +166,7 @@ function viewSession() {
       <p class="dim small">${lastIso ? 'Last set: stop with 0-1 reps left.' : 'Stop with 1-2 reps left.'}</p>
       ${ui.edit != null ? '<div class="row"><button class="link grow" data-act="unedit">Cancel edit</button><button class="link grow" data-act="delset">Remove set</button></div>' : ''}`}
       ${ui.edit == null ? `<button class="btn" data-act="mark" data-i="${i}">${isDone(i) ? 'Untick, not complete' : 'Mark complete'}</button>` : ''}
-      ${ui.edit == null ? '<button class="btn" data-act="change">Change exercise</button>' : ''}${en.sub ? `<p class="dim small">Instead of ${esc(base.name.toLowerCase())}, for this session only.</p>` : ''}
+      ${ui.edit == null ? '<button class="btn" data-act="change">Change exercise</button>' : ''}${ui.edit == null ? everyTime(e, base) : ''}
     </section>`;
   } else card = `<section class="card lift"><h2>That's every set</h2><p>Finish to save the session and set your next targets.</p></section>`;
   return `<div class="stack" data-s="${a.workout}">
@@ -181,6 +181,12 @@ function viewSession() {
     <button class="btn ${i < 0 ? 'main' : ''}" data-act="finish">Finish session</button>
     <button class="link" data-act="discard">${a.prior ? 'Discard changes' : 'Discard session'}</button>
   </div>`;
+}
+// Whether a changed exercise is for today or for good, and a button to switch.
+function everyTime(e, base) {
+  const to = state.always[base.id], usual = to && LIB[to] ? to : base.id, was = esc(base.name.toLowerCase());
+  if (e.id === usual) return to ? `<p class="dim small">Replaces ${was} in your plan.</p><button class="btn" data-act="always" data-v="">Stop replacing ${was}</button>` : '';
+  return `<p class="dim small">Instead of ${esc((usual === base.id ? base.name : LIB[usual].name).toLowerCase())}, for this session only.</p><button class="btn" data-act="always" data-v="${e.id === base.id ? '' : e.id}">Use this from now on</button>`;
 }
 // Similar lifts this person can do: right equipment, nothing they need to avoid, not already in the session.
 function choices(i) {
@@ -252,8 +258,8 @@ function viewLifts() {
   const seen = new Set();
   return `<div class="stack"><button class="link" data-act="tab" data-t="you">Back</button><h1>My lifts</h1>
     <p>Type a recent hard set for each lift: the weight and the reps you got. Your next target appears underneath. Skip any you don't know.</p>
-    ${Object.entries(PROGRAM).map(([k, w]) => `<h2>${w.name}</h2><ul class="list" data-s="${k}">${w.ex.filter(b => !seen.has(b.id) && seen.add(b.id)).map(b => {
-      const e = C.resolve(state, b), n = state.known[e.id], last = C.historyFor(state, e.id).pop(), top = last?.sets.reduce((a, x) => x.w > a.w || (x.w === a.w && x.r > a.r) ? x : a);
+    ${Object.entries(PROGRAM).map(([k, w]) => `<h2>${w.name}</h2><ul class="list" data-s="${k}">${C.usual(state, k).filter(e => !seen.has(e.id) && seen.add(e.id)).map(e => {
+      const n = state.known[e.id], last = C.historyFor(state, e.id).pop(), top = last?.sets.reduce((a, x) => x.w > a.w || (x.w === a.w && x.r > a.r) ? x : a);
       return `<li class="know" data-id="${e.id}"><div class="row">${sprite(e.id, k, state.look, 48)}<h2 class="grow">${esc(e.name)}</h2></div><div class="two">${e.unit === 'reps' ? '<input type="hidden" data-act="known" data-f="w" value="0">' : `<label>${{ hand: 'Kg per hand', stack: 'Stack number', body: 'Added kg (- for assisted)' }[e.unit] || 'Weight (kg)'}<input data-act="known" data-f="w" inputmode="${e.unit === 'body' ? 'text' : 'decimal'}" autocomplete="off" value="${n?.w ?? ''}" placeholder="${top?.w ?? ''}"></label>`}<label>${e.unit === 'reps' ? 'Most reps you can do' : 'Reps'}<input data-act="known" data-f="r" inputmode="numeric" autocomplete="off" value="${n?.r ?? ''}" placeholder="${top?.r ?? ''}"></label></div><p class="dim">${recommend(e)}</p></li>`;
     }).join('')}</ul>`).join('')}
     <button class="btn main" data-act="tab" data-t="today">See my next session</button></div>`;
@@ -420,7 +426,7 @@ function viewMore() {
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
     <div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testsanta">${ui.santa ? 'Take off the Santa hat' : 'Test Santa hat'}</button></div>
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
-    <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${C.allExercises(state).filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
+    <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
     <div class="card"><h2>Reset app</h2><p class="dim">Deletes everything on this phone and starts again from the welcome screen.</p><button class="btn" data-act="reset">Reset app</button></div>
   </div>`;
 }
@@ -554,7 +560,7 @@ const ACT = {
   start: d => {
     if (doneOn(d.d)) return toast('That day already has a session. Edit it instead.');
     unlockAudio();
-    state.active = { id: String(Date.now()), date: d.d, workout: d.w, ...(state.program && { plan: state.program.ex[d.w] }), light: C.isLight(state, d.d), note: '', cur: 0, restEnd: null, entries: PROGRAM[d.w].ex.map(e => ({ id: e.id, sets: [] })) };
+    state.active = { id: String(Date.now()), date: d.d, workout: d.w, ...(state.program && { plan: state.program.ex[d.w] }), light: C.isLight(state, d.d), note: '', cur: 0, restEnd: null, entries: C.usual(state, d.w).map(e => ({ id: e.id, ...(e.id !== e.baseId && { sub: e.baseId }), sets: [] })) };
     ui.edit = ui.doneMsg = null; save(); navigator.storage?.persist?.(); render(true);
   },
   bump: d => {
@@ -634,6 +640,11 @@ const ACT = {
       ui.edit = ui.doneMsg = null; save(); render(); toast(`Changed to ${activeEx(i).name.toLowerCase()}`);
     }, { once: true });
   },
+  always: d => {
+    const a = state.active, base = sessionEx(a)[a.cur];
+    if (d.v) state.always[base.id] = d.v; else delete state.always[base.id];
+    save(); render(); toast(d.v ? `${LIB[d.v].name} from now on` : `Back to ${base.name.toLowerCase()} from next time`);
+  },
   testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
   closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; },
@@ -693,7 +704,7 @@ const ACT = {
   qdone: () => {
     const q = ui.setup, a = Q.answers(q), food = Q.calories(a), t = today();
     state.banked = C.fullWeeks(state);
-    Object.assign(state, { me: a, program: Q.buildPlan(a), planFrom: t, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
+    Object.assign(state, { me: a, program: Q.buildPlan(a), always: {}, planFrom: t, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
     state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
     state.food = { ...state.food, kcal: food.kcal, protein: food.protein, diet: q.diet, avoid: q.avoid, swaps: {} };
     state.plan = { heightCm: a.cm, ...(food.cut && a.target && { goalLow: a.target, goalHigh: a.target }) }; delete state.mdHead;

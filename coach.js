@@ -32,6 +32,11 @@ export function resolve(state, base, swapId) {
   const step = state.steps?.[e.id];
   return step > 0 ? { ...e, step } : e;
 }
+// What a workout really holds: the plan, with any "from now on" changes applied. `always` is { planned id: id used instead }.
+export function usual(state, w) {
+  const list = PROGRAM[w]?.ex || [], ids = new Set(list.map(b => b.id));
+  return list.map(b => { const to = state.always?.[b.id]; return to && LIB[to] && !ids.has(to) && ids.add(to) ? resolve(state, b, to) : resolve(state, b); });
+}
 export function allExercises(state) {
   const seen = new Map();
   for (const w of Object.values(PROGRAM)) for (const b of w.ex) {
@@ -45,6 +50,7 @@ export function allExercises(state) {
 // Current plan plus anything else in the log, so old sessions keep their names after a plan change.
 export function loggedExercises(state) {
   const m = new Map(allExercises(state).map(e => [e.id, e]));
+  for (const w of Object.keys(PROGRAM)) for (const e of usual(state, w)) if (!m.has(e.id)) m.set(e.id, e);
   for (const s of state.sessions) for (const en of s.entries) if (!m.has(en.id) && LIB[en.id]) m.set(en.id, resolve(state, { ...LIB[en.id], sets: 3, lo: 8, hi: 12 }));
   return m;
 }
@@ -180,7 +186,7 @@ export function trainedWeeksSinceLight(state, today) {
 export function fallingLifts(state, today) {
   const bw = latestWeight(state) ?? 75;
   const lastLight = Object.keys(state.lightWeeks || {}).filter(w => state.lightWeeks[w] && w <= today).sort().pop() || '';
-  return allExercises(state).filter(e => e.main).filter(e => {
+  return [...loggedExercises(state).values()].filter(e => e.main).filter(e => {
     const h = historyFor(state, e.id).filter(x => !x.light && x.date > lastLight).slice(-3);
     if (h.length < 3 || daysBetween(h[2].date, today) > 21) return false;
     const v = h.map(x => strength(e, x.sets, bw));
@@ -265,9 +271,10 @@ export function toMarkdown(state, today) {
   if (!noLifts()) L.push('## Next targets', '');
   for (const w of Object.values(PROGRAM)) {
     L.push(`### ${w.name}`, '', '| Exercise | Target |', '|---|---|');
-    for (const b of w.ex) for (const id of [null, ...(b.swaps || []).map(s => s.id)]) {
-      const e = resolve(state, b, id), t = targetFor(state, e);
-      if (id && !t) continue;
+    const now = usual(state, Object.keys(PROGRAM).find(k => PROGRAM[k] === w));
+    for (const [i, b] of w.ex.entries()) for (const id of new Set([now[i].id, b.id, ...(b.swaps || []).map(s => s.id)])) {
+      const e = resolve(state, b, id === b.id ? null : id), t = targetFor(state, e);
+      if (id !== now[i].id && !t) continue;
       L.push(`| ${e.name} | ${t ? setsText(e, t.sets, t.hi) + (t.note ? `. ${t.note}` : '') : 'No weight logged yet'} |`);
     }
     L.push('');
@@ -296,7 +303,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a +EXP backup file.');
@@ -307,6 +314,7 @@ export function validate(raw) {
   s.overrides = Object.fromEntries(Object.entries(obj(raw.overrides)).filter(([d, w]) => isDate(d) && (w === 'rest' || Object.hasOwn(NAMES, w))));
   s.targets = Object.fromEntries(Object.entries(obj(raw.targets)).filter(([, t]) => t && isDate(t.after) && okSets(t.sets) && t.sets.length));
   s.steps = Object.fromEntries(Object.entries(obj(raw.steps)).filter(([, v]) => n(v, 0.1, 100)));
+  s.always = Object.fromEntries(Object.entries(obj(raw.always)).filter(([a, b]) => a !== b && Object.hasOwn(LIB, a) && typeof b === 'string' && Object.hasOwn(LIB, b)));
   s.known = Object.fromEntries(Object.entries(obj(raw.known)).filter(([, k]) => k && isDate(k.date) && n(k.w, -500, 2000) && n(k.r, 1, 30)));
 const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => isDate(d) && v === true));
   s.own = Array.isArray(raw.own) ? raw.own.slice(0, 40).filter(addOwn) : [];

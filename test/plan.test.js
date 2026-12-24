@@ -108,3 +108,11 @@ test('changing an exercise mid-session: lists, targets, credit for the week and 
   assert.equal(C.exercisesDone(s, s.sessions[0]), low.length); assert.equal(C.targetFor(s, C.resolve(s, curl, 'seated-curl')).sets[0].w, 45); assert.equal(C.historyFor(s, 'leg-curl').length, 0);
   const back = C.validate(JSON.parse(JSON.stringify(s))); assert.equal(back.sessions[0].entries[3].sub, 'leg-curl'); assert.match(C.toMarkdown(back, '2027-01-06'), /Seated leg curl \| 40 kg/);
 });
+test('an exercise can be replaced from now on', () => {
+  useProgram(null); const s = C.emptyState(); s.always = { 'leg-curl': 'seated-curl', squat: 'leg-press', rdl: 'nope' };
+  const ids = C.usual(s, 'lowerA').map(e => e.id);
+  assert.ok(ids.includes('seated-curl') && !ids.includes('leg-curl') && ids.includes('squat') && ids.includes('rdl')); // never doubles up, ignores unknown ids
+  assert.ok(C.usual(s, 'lowerB').some(e => e.id === 'seated-curl' && e.baseId === 'leg-curl')); assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(C.validate(JSON.parse(JSON.stringify(s))).always, { 'leg-curl': 'seated-curl', squat: 'leg-press' });
+  assert.match(C.toMarkdown(s, '2027-01-06'), /Seated leg curl \| No weight/); assert.doesNotMatch(C.toMarkdown(s, '2027-01-06'), /Lying leg curl \| No weight/);
+});
