@@ -13,7 +13,8 @@ function drawFace(at, look, front) {
   const st = look.style, h = 'hair';
   for (let u = -3; u <= 2; u++) for (let v = -3; v <= 2; v++) at(u, v, 'skin');
   at(front ? -1 : -1, 3, 'skin'); at(0, 3, 'skin');
-  if (st !== 'bald') {
+  if (st === 'hawk') { if (front) for (let v = -7; v <= -3; v++) for (const u of [-1, 0]) at(u, v, h); else { for (let u = -3; u <= 1; u++) for (let v = -5; v <= -3; v++) at(u, v, h); for (const u of [-3, -1, 1]) at(u, -6, h); at(-4, -4, h); at(-4, -2, h); } }
+  else if (st !== 'bald') {
     for (let u = -3; u <= 2; u++) { at(u, -3, h); if (st !== 'buzz') at(u, -4, h); }
     if (st !== 'buzz') {
       if (front) { at(-3, -2, h); at(2, -2, h); at(-3, -1, h); at(2, -1, h); at(-2, -2, h); }
@@ -21,6 +22,16 @@ function drawFace(at, look, front) {
     } else if (!front) { at(-3, -2, h); at(-3, -1, h); }
     if (st === 'long') for (let v = -2; v <= 4; v++) { at(front ? -4 : -4, v, h); at(-3, v, h); if (front) { at(3, v, h); at(2, v, h); } }
     if (st === 'tail') { if (front) { at(3, -3, h); at(4, -2, h); at(4, -1, h); at(4, 0, h); } else { at(-4, -2, h); at(-5, -1, h); at(-5, 0, h); at(-5, 1, h); } }
+    const col = (us, a, b) => { for (const u of us) for (let v = a; v <= b; v++) at(u, v, h); };
+    if (st === 'part') { for (let u = -2; u <= 1; u++) at(u, -5, h); if (front) { at(-1, -2, h); at(-3, 0, h); at(1, -2, 'skin'); } else { at(1, -2, h); at(-4, -3, h); } }
+    if (st === 'quiff') { for (let u = front ? -3 : -1; u <= 3; u++) at(u, -5, h); for (let u = front ? -2 : 1; u <= (front ? 2 : 3); u++) at(u, -6, h); at(3, -4, h); }
+    if (st === 'mullet') { if (front) col([-4, 3], 0, 4); else { col([-4], -2, 4); col([-3], 1, 3); col([-5], 2, 4); } }
+    if (st === 'afro') for (let u = -6; u <= 5; u++) for (let v = -8; v <= 1; v++) if (((u + .5) / 5.6) ** 2 + ((v + 3.4) / 4.9) ** 2 <= 1 && (front ? u < -2 || u > 1 || v < -2 : u < -1 || v < -2)) at(u, v, h);
+    if (st === 'dreads') { if (front) { col([-4, 3], -3, 4); col([-5, 4], -1, 2); } else { col([-3], 0, 4); col([-5], -2, 4); col([-4], -3, 1); } for (const u of [-3, -1, 1]) at(u, -5, h); }
+    if (st === 'bob') { if (front) { col([-4, 3], -3, 2); col([-3, 2], -1, 1); } else { col([-4, -3, -2], -3, 2); at(-1, -1, h); } }
+    if (st === 'bun') { const m = front ? -1 : -4; for (let u = m - 1; u <= m + 2; u++) for (let v = -7; v <= -5; v++) if (v > -7 || (u >= m && u <= m + 1)) at(u, v, h); }
+    if (st === 'braids') { if (front) { col([-4, 3], -1, 4); at(-4, 5, 'plate'); at(3, 5, 'plate'); at(-4, 6, h); at(3, 6, h); } else { col([-4], -1, 4); at(-4, 5, 'plate'); at(-4, 6, h); } }
+    if (st === 'pigtails') { if (front) { col([-5, 4], -4, 0); col([-6, 5], -3, 2); at(-4, -3, 'plate'); at(3, -3, 'plate'); } else { col([-5], -5, 0); col([-6], -4, 2); at(-4, -4, 'plate'); } }
     if (st === 'curly') { [[-4, -3], [-3, -5], [-1, -5], [1, -5], [3, -3], [-4, -1]].forEach(([u, v]) => at(u, v, h)); }
   }
   if (look.beard) { if (front) { for (let u = -3; u <= 2; u++) at(u, 2, h); at(-3, 1, h); at(2, 1, h); at(-1, 3, h); at(0, 3, h); } else { for (let u = -1; u <= 2; u++) at(u, 2, h); at(-1, 1, h); at(2, 1, h); at(0, 3, h); } }
@@ -384,6 +395,7 @@ export function sprite(id, session, look, size = 64, own = false) {
   id = pictureOf(id); if (!POSES[id]) return '';
   const alt = hd16()?.sprite(id, session, look, size); if (alt) return alt;
   look = { ...look, hat: look.trying ? '' : season.hat, fit: session === 'chef' || look.fit === 'none' ? undefined : look.fit, top: session === 'chef' || look.top === 'none' ? undefined : look.top };
+  const near = look.trying && size < 64 && POSES[id][0].D, view = near ? `${Math.round(near[0]) - 9} ${Math.max(0, Math.round(near[1]) - 9)} 17 17` : `0 0 ${N} ${N}`; // small pictures of hats and hair show just the head
   const room = STAGE.has(id) && SCENERY[look.room] || ''; delete look.room; delete look.trying; delete look.pet; delete look.den;
   const key = id + JSON.stringify(look);
   if (!cache.has(key)) cache.set(key, POSES[id].map((f, i) => {
@@ -391,12 +403,12 @@ export function sprite(id, session, look, size = 64, own = false) {
     for (const [k, c] of raster({ ...f, behind: [...(f.bare ? [] : [floor]), ...(f.behind || [])] }, look, FRONT.has(id))) by.set(c, (by.get(c) || '') + `M${k % N} ${k / N | 0}h1v1h-1z`);
     return `<g class="fr n${POSES[id].length} f${i}">${[...by].map(([c, d]) => `<path fill="var(--p-${c})" d="${d}"/>`).join('')}</g>`;
   }).join(''));
-  return `<svg class="sprite" ${own ? `style="--skin:${SKINS[look.skin]};--hair:${HAIRS[look.hair]}"` : ''} data-s="${session}" ${look.fit ? `data-fit="${look.fit}"` : ''} width="${size}" height="${size}" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges" aria-hidden="true">${room}${cache.get(key)}</svg>`;
+  return `<svg class="sprite" ${own ? `style="--skin:${SKINS[look.skin]};--hair:${HAIRS[look.hair]}"` : ''} data-s="${session}" ${look.fit ? `data-fit="${look.fit}"` : ''} width="${size}" height="${size}" viewBox="${view}" shape-rendering="crispEdges" aria-hidden="true">${room}${cache.get(key)}</svg>`;
 }
 
 export const SKINS = ['#ffe0c4', '#f2c29a', '#d99e6c', '#b0743f', '#7d4c28', '#55321c'];
 export const HAIRS = ['#1d1a22', '#4b2e1e', '#87552b', '#d8a84a', '#c4532a', '#a9adb8'];
-export const STYLES = { short: 'Short', buzz: 'Buzz cut', bald: 'Bald', curly: 'Curly', long: 'Long', tail: 'Ponytail' };
+export const STYLES = { short: 'Short', buzz: 'Buzz cut', part: 'Side part', quiff: 'Quiff', curly: 'Curly', afro: 'Afro', dreads: 'Dreads', mullet: 'Mullet', hawk: 'Mohawk', bob: 'Bob', long: 'Long', tail: 'Ponytail', bun: 'Bun', braids: 'Braids', pigtails: 'Pigtails', bald: 'Bald' };
 export const PARTNER = { skin: 1, hair: 2, style: 'tail', beard: false, glasses: false, fem: true };
 export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: false, fem: false };
 export const PARTNER_M = { ...LOOK, hair: 0 };

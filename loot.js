@@ -88,13 +88,20 @@ export const GAMES = [
 ];
 // People who cook with someone sometimes get this as the warm-up instead.
 export const RUSH = ['rush', 'Dinner rush', 'You and your partner run the kitchen. Tap each customer as they pop up to serve their order.'];
+export const DASH = ['dash', 'Dinner dash', 'You and your partner are in the kitchen. Customers walk in and yell what they want. Tap that dish to serve it.'];
 // Picked from the date, so it doesn't change if the app is closed, and both partners get it the same week.
 // Never two weeks running.
 const coin = week => { let h = 2166136261; for (const c of week) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 2 ** 32 < .55; };
 export const isRush = week => coin(week) && !coin(new Date(Date.parse(week) - 6048e5).toISOString().slice(0, 10));
+// Dinner rush and Dinner dash take turns, so both partners always get the same one.
+export function kitchen(week) {
+  if (!isRush(week)) return null; let n = 0;
+  for (let t = Date.UTC(2026, 11, 21), end = Date.parse(week); t < end; t += 6048e5) if (isRush(new Date(t).toISOString().slice(0, 10))) n++;
+  return n % 2 ? RUSH : DASH;
+}
 // n = weeks already won. Each week has the next boss in the list, and it all gets a little quicker over time.
-export function stageFor(n, rush) {
-  const [id, name, how] = rush ? RUSH : GAMES[n % GAMES.length], b = BOSSES[n % BOSSES.length];
+export function stageFor(n, meal) {
+  const [id, name, how] = meal || GAMES[n % GAMES.length], b = BOSSES[n % BOSSES.length];
   return { n, id, name, title: name, how, round: Math.floor(n / 4), boss: b, foe: `${b[0]}${n >= BOSSES.length ? ' returns' : ''}` };
 }
 export const bossOf = s => ({ ...s, id: 'boss', title: s.foe, how: 'Your own exercises are your attacks. As each one reaches the line, tap its lane. Gold ones are your new bests and hit twice as hard.' });

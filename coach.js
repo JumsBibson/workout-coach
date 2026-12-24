@@ -1,7 +1,7 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
 import { SPORTS, poseOf, addOwn, calories, cleanAnswers } from './plan.js';
-import { LOOT, PRICE, TEAM, EGGS, stageFor, isRush, openChest } from './loot.js';
+import { LOOT, PRICE, TEAM, EGGS, stageFor, kitchen, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
 import { baseTargets, cleanFood, cleanMate, okLink } from './meals.js';
 
@@ -184,7 +184,7 @@ export function buy(state, item) {
 }
 export const stagesWaiting = state => fullWeeks(state).filter(w => !state.games?.[w]).sort();
 export function nextStage(state, today) {
-  const week = stagesWaiting(state)[0] || monday(today); return { ...stageFor(Object.keys(state.games || {}).length, !!state.mate && isRush(week)), week };
+  const week = stagesWaiting(state)[0] || monday(today); return { ...stageFor(Object.keys(state.games || {}).length, state.mate && kitchen(week)), week };
 }
 export function rollChest(state, score, rnd, sure) {
   let empties = sure ? 2 : 0; for (const w of Object.keys(state.games).sort().reverse()) { if (state.games[w][1]) break; empties++; }

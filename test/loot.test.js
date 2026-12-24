@@ -13,7 +13,7 @@ test('art is complete and every row lines up', () => {
 test('a warm-up then a boss every week, with a different boss each time', () => {
   assert.deepEqual([0, 1, 2, 3].map(n => L.stageFor(n).id), ['catch', 'rope', 'smash', 'catch']);
   assert.equal(new Set([...Array(8)].map((_, i) => L.stageFor(i).foe)).size, 8); assert.match(L.stageFor(9).foe, /returns/); assert.equal(L.bossOf(L.stageFor(1)).id, 'boss');
-  assert.equal(L.stageFor(3, true).id, 'rush');
+  assert.equal(L.stageFor(3, L.RUSH).id, 'rush');
   const w = [...Array(400)].map((_, i) => L.isRush(C.addDays('2026-12-21', i * 7))), k = w.filter(Boolean).length; assert.ok(k > 60 && k < 140, k); assert.ok(!w.some((x, i) => x && w[i + 1]));
 });
 test('chests always give coins, never repeat, and are never empty three times running', () => {
@@ -35,9 +35,9 @@ test('a full week earns one stage, and an opened chest is kept and survives sync
   assert.equal(cleanLook({ top: 'cap', pet: 'cat' }).pet, 'cat'); assert.equal(cleanLook({ pet: 'lion' }).pet, undefined);
 });
 test('every game and boss has its own tune, and each one is written correctly', async () => {
-  const { TUNES } = await import('../music.js'), ids = [...L.GAMES, L.RUSH].map(g => g[0]).concat(L.BOSSES.map((_, i) => `boss${i}`)); assert.deepEqual(Object.keys(TUNES).sort(), ids.sort());
+  const { TUNES } = await import('../music.js'), ids = [...L.GAMES, L.RUSH, L.DASH].map(g => g[0]).concat(L.BOSSES.map((_, i) => `boss${i}`)); assert.deepEqual(Object.keys(TUNES).sort(), ids.sort());
   for (const [id, t] of Object.entries(TUNES)) { assert.equal(t.lead.length, 8, id); assert.equal(t.chords.length, 8, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[1-9abc.-]+$/); } }
-  assert.equal(new Set(Object.values(TUNES).map(t => t.lead.join())).size, 12);
+  assert.equal(new Set(Object.values(TUNES).map(t => t.lead.join())).size, 13);
 });
 test('exercises done that week become attacks in the right lanes, and new bests are gold', async () => {
   const s = C.emptyState(), ses = (date, id, w, extra) => ({ id: date, date, workout: 'upperA', done: true, entries: [{ id, sets: [{ w, r: 5 }], ...extra }] });
@@ -63,4 +63,14 @@ test('real team damage reaches the partner', async () => {
   try { s.sports = ['yoga']; s.sportDays = { yoga: [1, 3] }; s.act = { yoga: { '2027-01-04': true, '2027-01-11': true, '2027-01-13': true } }; s.team = { link: 'a'.repeat(22), from: '2027-01-04', won: 0 };
     assert.equal(C.teamDamage(s, '2027-01-14'), 150); const got = F.readShare(F.mateShare(s, '2027-01-14'), 'b'.repeat(22)); assert.equal(got.team, 150); const me = C.emptyState(); me.mate = got; assert.equal(C.validate(JSON.parse(JSON.stringify(me))).mate.team, 150);
   } finally { P.useProgram(null); }
+});
+
+test('the two kitchen games take turns, on the same weeks as before', () => {
+  const w = [...Array(300)].map((_, i) => C.addDays('2026-12-21', i * 7)); for (const x of w) assert.equal(!!L.kitchen(x), L.isRush(x));
+  const k = w.map(L.kitchen).filter(Boolean).map(g => g[0]); k.forEach((g, i) => i && assert.notEqual(g, k[i - 1])); assert.equal(L.stageFor(2, L.DASH).name, 'Dinner dash');
+  const s = { ...C.emptyState(), games: {} }, x = w.find(L.kitchen); assert.notEqual(C.nextStage(s, x).id, L.kitchen(x)[0]); assert.equal(C.nextStage({ ...s, mate: { name: 'Alex' } }, x).id, L.kitchen(x)[0]);
+});
+test('every hair style is its own picture, and an unknown one falls back', async () => {
+  const { STYLES } = await import('../sprites.js'); for (const id of ['cheer', 'squat']) assert.equal(new Set(Object.keys(STYLES).map(style => sprite(id, 'upperA', { ...LOOK, style }))).size, 16);
+  for (const style of Object.keys(STYLES)) assert.equal(cleanLook({ style }).style, style); assert.equal(cleanLook({ style: 'nope' }).style, 'short');
 });

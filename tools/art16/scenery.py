@@ -135,6 +135,21 @@ def moon():
         c.b(184,60,3,16,'grey');c.e(185,60,8,4,'white');c.p('104,112 108,70 116,56 124,70 128,112','white',puff=8);c.p('108,70 116,54 124,70','red',puff=4);c.e(116,82,4.4,4.4,'cyan');c.p('104,112 96,112 105,94','red',puff=2);c.p('128,112 136,112 127,94','red',puff=2)
     s.dr(f);Y=np.arange(178)[:,None].repeat(240,1);s.tex(Y>=112,['#8c8ca8','#9898b4','#7c7c98'],[.55,.27,.18]);s.dr(lambda c:[(c.e(x,y,q,q*.34,'rock',puff=30),c.e(x,y+q*.06,q*.8,q*.24,'slate',tone=2,line=0)) for x,y,q in((30,136,20),(110,160,28),(206,146,18),(76,122,10),(160,126,9),(236,170,16))],0);return s
 @st
+def kitchen():
+    s=Sc(180,280);wall(s,0,64,['#c8b088','#c0a880','#d0b890'],'#8c7050',14,9);wall(s,64,130,['#2c7880','#30848c','#286c78'],'#184850',10,10);s.px(0,62,'#f0d8a0',180,3);s.px(0,65,'#603828',180,2)
+    s.floor(130,['#e8dcc0','#983840'],'#502028',24,0);s.px(0,126,'#3c1c20',180,5)
+    def f(c):
+        for x in(6,142): c.b(x,34,32,96,'bark',puff=2);c.b(x+3,38,26,90,'brown');c.b(x+6,44,20,28,'blue',puff=30);c.p(f'{x+8},70 {x+20},45 {x+24},45 {x+12},70','white',tone=4);c.e(x+(26 if x<50 else 6),88,2.4,2.4,'gold')
+        c.b(50,26,80,34,'iron',puff=2);c.b(53,29,74,28,'ink',puff=30)
+        for i in range(4): c.b(58,34+i*6,[34,26,38,22][i],2,'cream',tone=3);c.b(110,34+i*6,10,2,'gold',tone=3)
+        for x in(62,118): c.b(x-.7,0,1.4,12,'ink');c.p(f'{x-10},20 {x-5},11 {x+5},11 {x+10},20','red',puff=4);c.e(x,20.4,4,2.4,'gold',tone=4)
+        c.b(48,84,84,4,'bark')
+        for i,q in enumerate(('red','green','gold','blue','orange','cream')): c.b(54+i*13,72,8,12,q,puff=4);c.b(55+i*13,69,6,3,'iron')
+        for i in range(5): c.b(56+i*16,88,1.4,8,'iron');c.e(57+i*16,101,6,5,'iron' if i%2 else 'orange',puff=6)
+    s.dr(f)
+    for x in(62,118): s.glow(x,26,34,'#ffd880',.4)
+    return s
+@st
 def city():
     s=Sc(240,178);s.grad([(0,'#0c0c34'),(.6,'#482468'),(1,'#d05878')],0,112);s.stars(40,50);s.dr(lambda c:c.e(190,30,13,13,'cream',puff=30),0);r=R(9)
     for col,ed,n,b in(('#30204c','#4c3468',14,40),('#181838','#2c2c58',11,62)):

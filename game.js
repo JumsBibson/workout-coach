@@ -9,6 +9,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const put = (el, x, y, more = '') => { el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) ${more}`; };
 const node = (html, cls) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('.stage').append(d); return d; };
 const NOTE = pix(['....yyyyy.', '....yyyyy.', '....y...y.', '....y...y.', '....y...y.', '....y...y.', '..yyy.yyy.', '.yyyyyyyy.', '..yy...yy.'], 26);
+const DISH = ['Burger', 'Eggs', 'Salad', 'Noodles', 'Pizza'];
 const food = () => { const i = Math.floor(Math.random() * FOODS.length); return prop(`food:${i}`, FOODS[i], 32); };
 const buzz = n => navigator.vibrate?.(n);
 
@@ -129,6 +130,38 @@ const PLAY = {
       pose -= dt; fly -= dt; zap -= dt; if (pose <= 0) stand(null);
       put(me, mx - (ally ? W * .14 : 0), top - size - 6); if (ally) put(ally, mx + W * .06, top - size - 2); if (reel) foe.classList.toggle('ouch', fly > 0 || pose > 1); put(foe, W - big - 4 + (fly > 0 ? rand(-6, 8) : 0), top - big - 6); bolt.hidden = zap <= 0; put(bolt, mx + size * .7 + (W - big - mx - size * .7) * (1 - zap / .22), top - size * .55);
       if (done === notes.length) { end += dt; if (end > .5 && !over()) { const m = notes.find(n => n.gold) || notes[0]; stand(m); pose = 9; hp = 0; bar(0); fly = 1; zap = .22; foe.classList.add('gone'); finish(good / (notes.length * .9), `FINAL BLOW! ${stage.boss[0]} is beaten!`); } }
+    };
+  },
+  dash({ pet, st, W, H, look, partner, say, bar, finish, stage, sound, on }) {
+    const trayH = 96, size = Math.min(150, W * .4, H * .3), cook = Math.min(132, W * .35, H * .26), line = H - trayH - cook * .82 - 18, time = 30, goal = 14, wide = W / 3, blip = [392, 494, 587, 698, 880];
+    const crowd = [...Array(7)].map((_, i) => { const fem = i % 2 > 0, l = { skin: (i * 2 + 1) % SKINS.length, hair: Math.floor(rand(0, HAIRS.length)), style: pick(fem ? ['long', 'tail', 'bob', 'bun', 'braids', 'pigtails', 'afro'] : ['short', 'buzz', 'quiff', 'part', 'mullet', 'hawk', 'dreads', 'bald']), fem, beard: !fem && Math.random() < .35, glasses: Math.random() < .25 }, c = ['upperA', 'lowerA', 'upperB', 'lowerB'][i % 4];
+      return { walk: hd16() ? hd16().sprite('stroll', c, l, size) : sprite('walk', c, l, size, true), wait: sprite('cheer', c, l, size, true), yell: sprite('hooray', c, l, size, true) }; });
+    const deck = node('', 'deck'); deck.style.cssText = `top:${line - 8}px;height:${H - line + 8}px`;
+    const team = node(sprite('chef', 'chef', look, cook) + sprite('chef', 'chef', partner[0], cook, true) + pet(44), 'team'); put(team, 0, H - trayH - cook - 2);
+    const tray = node('', 'tray'); tray.style.height = `${trayH}px`; const menu = DISH.map((_, i) => i).sort(() => Math.random() - .5), guests = [], flying = []; let t = 0, next = .2, n = 0, lock = 0, prev = null, last = -1;
+    const serve = i => {
+      if (lock > 0) return; const g = guests.find(g => g.state === 'wait' && g.want === i), b = tray.children[menu.indexOf(i)];
+      if (!g) { lock = .3; b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 250); sound([196], .08); say(`Nobody ordered ${DISH[i].toLowerCase()}. Look again!`); return; }
+      g.state = 'fed'; g.left = .75; n++; g.bub.remove(); g.el.firstChild.innerHTML = g.who.yell; sound([784, 988 + (n % 4) * 60], .06); buzz(15); say(`${pick(['Yum!', 'Order up!', 'Thank you!', 'Delicious!'])} ${n} served`);
+      const e = node(prop(`food:${i}`, FOODS[i], 44), 'dishup'); flying.push({ e, t: 0, x: b.offsetLeft + b.offsetWidth / 2 - 22, y: H - trayH, g });
+    };
+    menu.forEach((i, k) => { const b = document.createElement('button'); b.dataset.dish = i; b.innerHTML = prop(`food:${i}`, FOODS[i], 46) + `<span>${DISH[i]}</span>`; tray.append(b); on(b, 'pointerdown', e => { e.preventDefault(); serve(i); }); on(b, 'click', e => { if (!e.detail) serve(i); }); });
+    on(document, 'keydown', e => { const k = +e.key - 1; if (menu[k] !== undefined && !e.repeat) serve(menu[k]); }); say(`You and ${partner[1]} are open!`);
+    return dt => {
+      t += dt; next -= dt; lock -= dt;
+      if (next <= 0 && t < time - 2) { const free = [0, 1, 2].filter(s => !guests.some(g => g.slot === s && g.state !== 'out'));
+        if (free.length) { const slot = pick(free), left = slot === 1 ? Math.random() < .5 : !slot, who = pick(crowd.filter(c => !guests.some(g => g.who === c) && c !== prev)); let want; do want = Math.floor(rand(0, DISH.length)); while (want === last); last = want; prev = who;
+          const el = node(`<div>${who.walk}</div>`, `guest-in${left ? '' : ' flip'}`); st.insertBefore(el, deck); guests.push({ el, who, slot, want, state: 'in', x: left ? -size : W, to: wide * (slot + .5) - size / 2, left }); next = Math.max(.75, 1.5 - t * .03 - stage.round * .05); } }
+      for (const g of [...guests]) {
+        if (g.state === 'in') { const d = g.to - g.x, go = W * .95 * dt; if (Math.abs(d) > go) g.x += Math.sign(d) * go; else { g.x = g.to; g.state = 'wait'; g.calm = .8; g.el.classList.remove('flip'); g.el.firstChild.innerHTML = g.who.yell;
+          g.bub = node(`<b>${DISH[g.want]}!</b>${prop(`food:${g.want}`, FOODS[g.want], 36)}`, 'yell'); g.bub.dataset.want = g.want; g.bub.style.width = `${wide - 8}px`; g.bub.style.left = `${wide * g.slot + 4}px`; g.bub.style.top = `${Math.max(2, line - size - 78)}px`; sound([blip[g.want], blip[g.want] * 1.25], .05); say(`${DISH[g.want]}!`); } }
+        else if (g.state === 'wait') { if (g.calm > 0 && (g.calm -= dt) <= 0) g.el.firstChild.innerHTML = g.who.wait; }
+        else if (g.state === 'fed') { if ((g.left -= dt) <= 0) { g.state = 'out'; g.right = g.slot === 1 ? Math.random() < .5 : g.slot > 1; g.el.firstChild.innerHTML = g.who.walk; g.el.classList.toggle('flip', !g.right); } }
+        else { g.x += (g.right ? 1 : -1) * W * 1.1 * dt; if (g.x < -size || g.x > W) { g.el.remove(); guests.splice(guests.indexOf(g), 1); continue; } }
+        put(g.el, g.x, line - size);
+      }
+      for (const f of [...flying]) { f.t += dt / .28; if (f.t >= 1) { f.e.remove(); flying.splice(flying.indexOf(f), 1); } else put(f.e, f.x + (f.g.x + size / 2 - 22 - f.x) * f.t, f.y + (line - size * .6 - f.y) * f.t - Math.sin(f.t * Math.PI) * 40); }
+      bar(1 - t / time); if (t >= time) finish(n / goal, `${n} happy customers!`);
     };
   },
   rush({ pet, st, W, H, look, partner, say, bar, finish, stage, sound, on }) {
