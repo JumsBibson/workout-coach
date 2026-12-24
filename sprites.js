@@ -1,4 +1,5 @@
 // Pixel lifter. Each exercise is two or more poses of a jointed figure, rasterised onto a 32x32 grid.
+import { pictureOf } from './program.js';
 // Joints: S shoulder, H hip, K knee, F foot, E elbow, W hand, D head centre. A "2" suffix is the other limb.
 // Colours are CSS variables, so the figure follows the person's chosen look and the session colour.
 const N = 32;
@@ -328,12 +329,16 @@ Object.assign(POSES, {
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
 const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip']);
+const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
+Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
+  { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },
+  { S: [20, 18], H: [16, 23], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [23, 14], E: [22, 21], W: [24, 18], behind: matK }] });
 export const SPRITES = Object.keys(POSES);
 
 export const season = { santa: false }; // everyone wears a Santa hat while this is on
 const cache = new Map();
 export function sprite(id, session, look, size = 64, own = false) {
-  if (!POSES[id]) return '';
+  id = pictureOf(id); if (!POSES[id]) return '';
   look = { ...look, santa: season.santa };
   const key = id + JSON.stringify(look);
   if (!cache.has(key)) cache.set(key, POSES[id].map((f, i) => {

@@ -1,7 +1,7 @@
-import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx } from './program.js';
+import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx, similar } from './program.js';
 import * as C from './coach.js';
 import { sprite, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M } from './sprites.js';
-import { SPORTS, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText } from './plan.js';
+import { SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
@@ -166,7 +166,7 @@ function viewSession() {
       <p class="dim small">${lastIso ? 'Last set: stop with 0-1 reps left.' : 'Stop with 1-2 reps left.'}</p>
       ${ui.edit != null ? '<div class="row"><button class="link grow" data-act="unedit">Cancel edit</button><button class="link grow" data-act="delset">Remove set</button></div>' : ''}`}
       ${ui.edit == null ? `<button class="btn" data-act="mark" data-i="${i}">${isDone(i) ? 'Untick, not complete' : 'Mark complete'}</button>` : ''}
-      ${base.swaps && !en.sets.length ? `<label>Swap exercise<select data-act="swap"><option value="">${esc(base.name)}</option>${base.swaps.map(s => `<option value="${s.id}" ${s.id === e.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></label>` : ''}
+      ${ui.edit == null ? '<button class="btn" data-act="change">Change exercise</button>' : ''}${en.sub ? `<p class="dim small">Instead of ${esc(base.name.toLowerCase())}, for this session only.</p>` : ''}
     </section>`;
   } else card = `<section class="card lift"><h2>That's every set</h2><p>Finish to save the session and set your next targets.</p></section>`;
   return `<div class="stack" data-s="${a.workout}">
@@ -181,6 +181,12 @@ function viewSession() {
     <button class="btn ${i < 0 ? 'main' : ''}" data-act="finish">Finish session</button>
     <button class="link" data-act="discard">${a.prior ? 'Discard changes' : 'Discard session'}</button>
   </div>`;
+}
+// Similar lifts this person can do: right equipment, nothing they need to avoid, not already in the session.
+function choices(i) {
+  const a = state.active, base = sessionEx(a)[i], now = a.entries[i].id, me = state.me?.place ? state.me : null, kit = me && kitOf(me), sore = me ? sparing(me) : [], taken = new Set([...a.entries.map(x => x.id), ...sessionEx(a).map(x => x.id)]);
+  const ids = [...new Set([...(base.swaps || []).map(s => s.id), ...similar(base.id)])].filter(id => !taken.has(id) && (!LIB[id] || ((!kit || LIB[id].needs.every(k => kit.has(k))) && ![...LIB[id].avoid].some(t => sore.includes(t)))));
+  return [...(now !== base.id ? [base.id] : []), ...ids].map(id => C.resolve(state, base, id === base.id ? null : id));
 }
 function plateHtml(w, bar) {
   if (w === '' || !isFinite(w)) return 'Enter a weight to see the plates.';
@@ -228,11 +234,11 @@ function viewProgress() {
     return `<div class="stack"><h1>Progress</h1>${log.length ? `<ul class="list">${Object.entries(count).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<li class="item">${sprite(poseOf(id), 'upperA', state.look)}<span class="grow"><b>${SPORTS[id].name}</b><span>${n} time${n > 1 ? 's' : ''}</span></span></li>`).join('')}</ul>
       <div class="card"><h2>History</h2><table><tr><th>Date</th><th>Activity</th></tr>${log.slice(0, 60).map(([d, id]) => `<tr><td>${C.longDate(d).slice(0, -5)}</td><td>${SPORTS[id].name}</td></tr>`).join('')}</table></div>` : '<p class="dim">Tick off an activity on Today and it shows up here.</p>'}</div>`;
   }
-  const list = C.allExercises(state), e = list.find(x => x.id === ui.lift) || list[0], h = C.historyFor(state, e.id), bw = e.unit === 'body' ? C.latestWeight(state) : 0;
+  const plan = C.allExercises(state), list = [...C.loggedExercises(state).values()], extra = list.filter(x => !plan.some(p => p.id === x.id)), e = list.find(x => x.id === ui.lift) || list[0], h = C.historyFor(state, e.id), bw = e.unit === 'body' ? C.latestWeight(state) : 0;
   const pts = bw == null ? [] : h.filter(x => !x.light).map(x => ({ d: x.date, v: C.strength(e, x.sets, bw) }));
   const past = state.sessions.filter(s => s.done).sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="stack"><h1>Progress</h1>
-    <label>Lift<select data-act="lift">${Object.values(PROGRAM).map(w => `<optgroup label="${w.name}">${w.ex.flatMap(b => [b, ...(b.swaps || [])]).map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <label>Lift<select data-act="lift">${Object.values(PROGRAM).map(w => `<optgroup label="${w.name}">${w.ex.flatMap(b => [b, ...(b.swaps || [])]).map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}${extra.length ? `<optgroup label="Others you have done">${extra.map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : ''}</select></label>
     <div class="row">${sprite(e.id, Object.keys(PROGRAM).find(k => PROGRAM[k].ex.some(b => b.id === e.baseId)), state.look, 96)}<h2 class="grow">${esc(e.name)}</h2></div>
     <div class="card"><h2>${e.unit === 'reps' ? 'Best set' : 'Estimated one-rep max'}</h2>${bw == null ? '<p class="dim">Log your body weight first so this can include it.</p>' : chart(pts, e.unit === 'reps' ? 'reps' : e.unit === 'stack' ? '(stack)' : 'kg')}${e.unit === 'reps' ? '' : `<p class="dim small">Worked out from your best set each session${e.unit === 'body' ? ', using your latest body weight' : ''}. Good for spotting a trend, not a number to attempt.</p>`}</div>
     <div class="card"><h2>History</h2><p>Next: ${targetLine(e)}</p>${h.length ? `<table><tr><th>Date</th><th>Sets</th></tr>${[...h].reverse().map(x => `<tr><td>${C.longDate(x.date).slice(4, -5)}</td><td>${C.setsText(e, x.sets)}${x.light ? ' <span class="dim">(lighter week)</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="dim">Nothing logged yet.</p>'}</div>
@@ -616,6 +622,18 @@ const ACT = {
       location.reload();
     }, { once: true });
   },
+  change: async () => {
+    const a = state.active, i = a.cur, en = a.entries[i], base = sessionEx(a)[i], list = choices(i), d = $('#dlg'), n = en.sets.length;
+    if (!list.length) return toast('No similar exercise fits your equipment and injuries.');
+    d.innerHTML = `<h2>Change ${esc(activeEx(i).name.toLowerCase())}</h2><p class="dim" style="margin-top:8px">${n ? `The ${n > 1 ? `${n} sets` : 'set'} you logged for it will be removed.` : 'Similar exercises for the same muscles.'}</p>
+      <ul class="list picks">${list.map(e => `<li><button class="item" value="${e.id}">${sprite(e.id, a.workout, state.look, 56)}<span class="grow"><b>${esc(e.name)}</b><span class="dim small">${e.id === base.id ? 'Back to your plan' : targetLine(e)}</span></span></button></li>`).join('')}</ul><div class="row"><button class="btn" value="">Cancel</button></div>`;
+    d.returnValue = ''; d.showModal(); d.scrollTop = 0; d.querySelectorAll('button').forEach(b => { b.onclick = () => d.close(b.value); });
+    d.addEventListener('close', () => {
+      const id = d.returnValue; if (!list.some(e => e.id === id)) return;
+      en.id = id; en.sets = []; delete en.done; delete en.mark; if (id === base.id) delete en.sub; else en.sub = base.id;
+      ui.edit = ui.doneMsg = null; save(); render(); toast(`Changed to ${activeEx(i).name.toLowerCase()}`);
+    }, { once: true });
+  },
   testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
   closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; },
@@ -623,7 +641,7 @@ const ACT = {
     const a = state.active, got = a.entries.some(x => x.sets.length || x.done), missing = a.entries.filter((x, i) => !isDone(i)).length;
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
-    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.plan && { plan: a.plan }), light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done).map(({ id, sets, done, mark }) => ({ id, sets, ...(done && { done }), ...(mark !== undefined && { mark }) })) });
+    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.plan && { plan: a.plan }), light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done).map(({ id, sub, sets, done, mark }) => ({ id, ...(sub && { sub }), sets, ...(done && { done }), ...(mark !== undefined && { mark }) })) });
     a.entries.forEach(x => { if (x.sets.length && !a.light && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
     state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true); toast('Session saved. Next targets are set.');
   },
@@ -636,7 +654,7 @@ const ACT = {
   reopen: d => {
     const s = state.sessions.find(x => x.id === d.id); if (!s) return;
     state.sessions = state.sessions.filter(x => x !== s);
-    const entries = sessionEx(s).map(b => { const en = s.entries.find(x => x.id === b.id || b.swaps?.some(w => w.id === x.id)); return en ? { ...en, sets: en.sets.map(x => ({ ...x })) } : { id: b.id, sets: [] }; });
+    const entries = sessionEx(s).map(b => { const en = C.entryFor(s, b); return en ? { ...en, sets: en.sets.map(x => ({ ...x })) } : { id: b.id, sets: [] }; });
     state.active = { id: s.id, date: s.date, workout: s.workout, light: !!s.light, note: s.note || '', ...(s.plan && { plan: s.plan }), cur: 0, restEnd: null, entries, prior: s };
     save(); render(true);
   },
@@ -758,7 +776,6 @@ const CHANGE = {
   name: (d, v) => { state.name = v.trim().slice(0, 12); save(); render(); toast(`Hello, ${myName()}`); },
   hairstyle: (d, v) => { ui.look = true; state.look.style = v; if (!ui.setup) save(); render(); },
   lift: (d, v) => { ui.lift = v; render(); },
-  swap: (d, v) => { const a = state.active; a.entries[a.cur].id = v || sessionEx(a)[a.cur].id; delete a.entries[a.cur].done; delete a.entries[a.cur].mark; save(); render(); },
   known: (d, v, el) => {
     const li = el.closest('.know'), id = li.dataset.id, e = C.allExercises(state).find(x => x.id === id);
     const get = f => { const t = li.querySelector(`[data-f=${f}]`).value.trim().replace(',', '.'); return t === '' ? null : Number(t); };

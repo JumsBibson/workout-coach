@@ -1,5 +1,5 @@
 // Bump VERSION on every release so installed copies pick up the change.
-const VERSION = '13';
+const VERSION = '14';
 const PREFIX = 'workout-coach-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'manifest.webmanifest', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];

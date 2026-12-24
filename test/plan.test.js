@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LIB, NAMES, PROGRAM, useProgram, goodProgram } from '../program.js';
+import { LIB, similar, pictureOf, NAMES, PROGRAM, useProgram, goodProgram } from '../program.js';
 import * as P from '../plan.js';
 import * as C from '../coach.js';
 import * as F from '../meals.js';
@@ -98,4 +98,13 @@ test('activities and meals only: no workouts, levels from ticks, and changing pl
   const back = C.validate(JSON.parse(JSON.stringify(s))); assert.equal(back.me.mode, 'moves'); assert.deepEqual(back.program, s.program); assert.match(C.toMarkdown(s, '2027-01-10'), /No workouts/);
   assert.equal(F.dayPlan(s, '2027-01-09').target.title, 'Cricket day');
   s.banked = C.fullWeeks(s); s.program = P.buildPlan(A()); s.planFrom = '2027-01-11'; useProgram(s.program); assert.equal(C.progress(s).level, 2); useProgram(null);
+});
+test('changing an exercise mid-session: lists, targets, credit for the week and backups', () => {
+  for (const id of Object.keys(LIB)) { assert.ok(similar(id).length >= 2, id); assert.ok(similar(id).every(x => LIB[x] && x !== id)); assert.ok(SPRITES.includes(pictureOf(id)), id); }
+  assert.deepEqual(similar('leg-curl').slice(0, 2), ['seated-curl', 'db-leg-curl']);
+  useProgram(null); const s = C.emptyState(), low = PROGRAM.lowerA.ex, curl = low.find(e => e.id === 'leg-curl'), squat = low[0];
+  assert.deepEqual([C.resolve(s, curl, 'nordic').hi, C.resolve(s, squat, 'goblet').bar, C.resolve(s, squat, 'goblet').sets], [8, undefined, 3]);
+  s.sessions.push({ id: '1', date: '2027-01-05', workout: 'lowerA', done: true, entries: low.map(e => ({ ...(e.id === 'leg-curl' ? { id: 'seated-curl', sub: 'leg-curl' } : e.id === 'squat' ? { id: 'hack-squat', sub: 'squat' } : { id: e.id }), sets: Array(e.sets).fill({ w: 40, r: 15 }) })) });
+  assert.equal(C.exercisesDone(s, s.sessions[0]), low.length); assert.equal(C.targetFor(s, C.resolve(s, curl, 'seated-curl')).sets[0].w, 45); assert.equal(C.historyFor(s, 'leg-curl').length, 0);
+  const back = C.validate(JSON.parse(JSON.stringify(s))); assert.equal(back.sessions[0].entries[3].sub, 'leg-curl'); assert.match(C.toMarkdown(back, '2027-01-06'), /Seated leg curl \| 40 kg/);
 });

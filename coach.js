@@ -26,7 +26,9 @@ export const activitiesOn = (state, date) => state.sports.filter(id => didActivi
 /* ---------- exercises ---------- */
 export function resolve(state, base, swapId) {
   const swap = swapId && base.swaps?.find(s => s.id === swapId);
-  const e = swap ? { ...base, ...swap, baseId: base.id } : { ...base, baseId: base.id };
+  const other = !swap && swapId && LIB[swapId]; // anything else from the library, keeping this slot's sets
+  const reps = other && (other.lo ? [other.lo, other.hi] : other.unit === 'reps' ? [8, 15] : base.unit === 'reps' ? [8, 12] : [base.lo, base.hi]);
+  const e = other ? { ...other, sets: base.sets, lo: reps[0], hi: reps[1], main: base.main, compound: base.compound, baseId: base.id } : swap ? { ...base, ...swap, baseId: base.id } : { ...base, baseId: base.id };
   const step = state.steps?.[e.id];
   return step > 0 ? { ...e, step } : e;
 }
@@ -46,6 +48,8 @@ export function loggedExercises(state) {
   for (const s of state.sessions) for (const en of s.entries) if (!m.has(en.id) && LIB[en.id]) m.set(en.id, resolve(state, { ...LIB[en.id], sets: 3, lo: 8, hi: 12 }));
   return m;
 }
+// Which entry fills a slot in the plan. A changed exercise remembers the one it replaced in `sub`.
+export const entryFor = (s, base) => s.entries.find(x => x.sub ? x.sub === base.id : x.id === base.id || base.swaps?.some(w => w.id === x.id));
 export const isLight = (state, date) => !!state.lightWeeks?.[monday(date)];
 export const setCount = (e, light) => light ? Math.ceil(e.sets / 2) : e.sets;
 
@@ -131,7 +135,7 @@ export function targetFor(state, e) {
 export const XP = { set: 10, activity: 50, week: 200 };
 const everySession = state => [...state.sessions.filter(s => s.done), ...(state.active ? [state.active] : [])];
 export function setsDone(state, s, base) {
-  const en = s.entries.find(x => x.id === base.id || base.swaps?.some(w => w.id === x.id)), need = setCount(base, s.light);
+  const en = entryFor(s, base), need = setCount(base, s.light);
   return !en ? 0 : en.done ? need : Math.min(en.sets.length, need);
 }
 export const exercisesDone = (state, s) => sessionEx(s).filter(b => setsDone(state, s, b) >= setCount(b, s.light)).length;
@@ -290,7 +294,7 @@ const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !i
 const n = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
 const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && n(s.r, 0, 200));
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
-const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && okSets(e.sets));
+const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
 export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
