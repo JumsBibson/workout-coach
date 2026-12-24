@@ -1,6 +1,6 @@
 // Pixel lifter. Each exercise is two or more poses of a jointed figure, rasterised onto a 32x32 grid.
 import { pictureOf } from './program.js';
-import { HATS, PETS, DECOR, pix } from './loot.js';
+import { HATS, PETS, DECOR, pix, prop, hd16 } from './loot.js';
 // Joints: S shoulder, H hip, K knee, F foot, E elbow, W hand, D head centre. A "2" suffix is the other limb.
 // Colours are CSS variables, so the figure follows the person's chosen look and the session colour.
 const N = 32;
@@ -378,16 +378,13 @@ export const SCENERY = {
 };
 const STAGE = new Set(['skip', 'hero', 'herolift']);
 const cache = new Map();
-// The 16-bit look, while it is being tried out. app.js sets it, for the owner only.
-let hd = null;
-export const setHd = f => { hd = f; }, hd16 = () => hd;
 // A boss in whichever art style is on
-export const foeArt = (boss, size, cls = '') => hd16()?.hasFoe(boss[0]) ? hd16().foe(boss[0], size) : pix(boss[2], size, cls);
+export const foeArt = (boss, size, cls = '') => hd16()?.hasFoe(boss[0]) ? hd16().foe(boss[0], size) : prop(`team:${boss[0]}`, boss[2], size, cls);
 export function sprite(id, session, look, size = 64, own = false) {
   id = pictureOf(id); if (!POSES[id]) return '';
-  const alt = hd?.sprite(id, session, look, size); if (alt) return alt;
-  look = { ...look, hat: season.hat, fit: session === 'chef' || look.fit === 'none' ? undefined : look.fit, top: session === 'chef' || look.top === 'none' ? undefined : look.top };
-  const room = STAGE.has(id) && SCENERY[look.room] || ''; delete look.room; delete look.pet; delete look.den;
+  const alt = hd16()?.sprite(id, session, look, size); if (alt) return alt;
+  look = { ...look, hat: look.trying ? '' : season.hat, fit: session === 'chef' || look.fit === 'none' ? undefined : look.fit, top: session === 'chef' || look.top === 'none' ? undefined : look.top };
+  const room = STAGE.has(id) && SCENERY[look.room] || ''; delete look.room; delete look.trying; delete look.pet; delete look.den;
   const key = id + JSON.stringify(look);
   if (!cache.has(key)) cache.set(key, POSES[id].map((f, i) => {
     const by = new Map();

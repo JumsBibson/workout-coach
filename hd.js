@@ -1,10 +1,13 @@
 // The 16-bit look. Bodies were drawn ahead of time (hd/art.json); heads, hats and colours are put on here, so every look still works.
-import { drawGear, season, SCENERY } from './sprites.js';
+import { drawGear, season } from './sprites.js';
 
 let art = null;
+const BACK = ['alley', 'beach', 'temple', 'castle', 'desert', 'woods', 'ice', 'moon']; // one for each area of the map
+const ROOM = { city: 'city', beach: 'beach', dojo: 'temple', castle: 'castle', moon: 'moon' };
 export async function loadHd() {
   if (!art) { const r = await fetch('hd/art.json'); if (!r.ok) throw new Error('no art'); art = await r.json(); }
-  return { sprite: hdSprite, foe, hasFoe, back: ['alley', 'beach'] };
+  if (globalThis.document) for (const f of [...BACK, 'gym', 'city', ...BACK.map((_, i) => `map${i}`)]) fetch(`hd/${f}.png`).catch(() => {}); // so they are there offline too
+  return { sprite: hdSprite, foe, hasFoe, prop, back: BACK };
 }
 
 /* ---------- colours: an outline, a line, then shade, base, light and shine ---------- */
@@ -205,9 +208,13 @@ function frames(id, p, pal, head, opt = {}) {
   return p.f.map((f, i) => { const back = opt.cape ? `<g transform="translate(60 60)">${runs(cape(f, i, f.r), colour)}</g>` : ''; return order.map((o, j) => o === i ? j : -1).filter(j => j >= 0).map((j, copy) => copy ? `<g class="hf h${n}" style="--i:${j}"><use href="#${opt.uid}-${i}"/></g>` : `<g class="hf h${n} ${j ? '' : 'first'}" style="--i:${j}"><g id="${opt.uid}-${i}">${back}${img(p, pic(p.w, p.h, f.d))}${draw(f)}${f.o ? img(p, pic(p.w, p.h, f.o)) : ''}</g></g>`).join(''); }).join('');
 }
 let uid = 0; const cache = new Map();
-function wrap(id, key, p, size, attrs, make, room = '') {
+function prop(name, size, cls) {
+  const p = art.props[name]; if (!p) return '';
+  return `<svg class="pix hdp ${cls}" width="${size}" height="${Math.round(size * p[1] / p[0])}" viewBox="0 0 ${p[0]} ${p[1]}" aria-hidden="true"><image width="${p[0]}" height="${p[1]}" href="data:image/png;base64,${p[2]}"/></svg>`;
+}
+function wrap(id, key, p, size, attrs, make, room = '', near = false) {
   if (cache.size > 160) cache.clear(); if (!cache.has(key)) cache.set(key, make());
-  const u = `hd${++uid}`; return `<svg class="sprite hd" ${attrs} width="${size}" height="${size}" viewBox="0 0 ${p.w} ${p.h}" shape-rendering="crispEdges" aria-hidden="true">${room}${cache.get(key).replaceAll('@@', u)}</svg>`;
+  const u = `hd${++uid}`; return `<svg class="sprite hd${room && ` room-${room}`}" ${attrs} width="${size}" height="${size}" viewBox="${near ? `${p.f[0].h[0] - 24} ${p.f[0].h[1] - 28} 48 48` : `0 0 ${p.w} ${p.h}`}" shape-rendering="crispEdges" aria-hidden="true">${cache.get(key).replaceAll('@@', u)}</svg>`;
 }
 const palette = (look, session) => {
   const c = FIT[look.fit] || [], shirt = c[0] || SHIRT[session] || '#7c84b0';
@@ -216,9 +223,9 @@ const palette = (look, session) => {
 const STAGE = new Set(['skip', 'hero', 'herolift']);
 function hdSprite(id, session, look, size = 64) {
   const set = look.fem && art.fem[id] ? art.fem : art.man, p = set[id]; if (!p) return '';
-  const chef = session === 'chef', l = { ...look, hat: season.hat, fit: chef || look.fit === 'none' ? undefined : look.fit, top: chef || look.top === 'none' ? undefined : look.top, chef };
-  const { room, pet, den, ...rest } = l, key = `${id}|${session}|${JSON.stringify(rest)}`, place = STAGE.has(id) && SCENERY[room];
-  return wrap(id, key, p, size, `data-s="${session}"`, () => frames(id, p, palette(l, session), rest, { cape: l.fit === 'cape', uid: '@@' }), place ? `<g transform="scale(${p.w / 32} ${p.h / 32})">${place}</g>` : '');
+  const chef = session === 'chef', l = { ...look, hat: look.trying ? '' : season.hat, fit: chef || look.fit === 'none' ? undefined : look.fit, top: chef || look.top === 'none' ? undefined : look.top, chef };
+  const { room, pet, den, trying, ...rest } = l, key = `${id}|${session}|${JSON.stringify(rest)}`, place = STAGE.has(id) && ROOM[room] || '';
+  return wrap(id, key, p, size, `data-s="${session}"`, () => frames(id, p, palette(l, session), rest, { cape: l.fit === 'cape', uid: '@@' }), place, trying && size < 64); // small hat pictures show just the head
 }
 
 /* ---------- the bosses, as street fighters ---------- */

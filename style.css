@@ -252,6 +252,12 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 .sprite.hd { background: linear-gradient(#5a6c96, #38406c); } .sprite.hd[data-foe] { background: none; } #game.g-boss .me .sprite { --t: .8s; }
 .reels .hd + .hd { position: absolute; inset: 0; } .reels:not(.ouch) .hd + .hd, .reels.ouch .hd:first-child { visibility: hidden; } .reels:not(.ouch) .hd + .hd .hf, .reels.ouch .hd:first-child .hf { animation: none; visibility: hidden; }
 .btn[aria-pressed=true] { background: var(--yellow); color: #1b1b2f; }
-.hd-gym { background: url(hd/gym.png) 50% 100% / 100% auto; image-rendering: pixelated; } .stage > .back { width: 100%; image-rendering: pixelated; background: linear-gradient(#23264a, #3d4170) 50% 100% / 100% auto; } .stage > .hd-alley { background-image: url(hd/alley.png); } .stage > .hd-beach { background-image: url(hd/beach.png); }
+.hd-den, .stage > .back, .hd[class*=room-] { background: url(hd/gym.png) 50% 100% / 100% auto no-repeat; image-rendering: pixelated; } .stage > .back { width: 100%; }
+.room-city { background-image: url(hd/city.png) !important; } .room-beach, .hd-beach { background-image: url(hd/beach.png) !important; } .room-dojo, .room-temple, .hd-temple { background-image: url(hd/temple.png) !important; } .room-castle, .hd-castle { background-image: url(hd/castle.png) !important; } .room-moon, .hd-moon { background-image: url(hd/moon.png) !important; }
+.hd-alley { background-image: url(hd/alley.png) !important; } .hd-desert { background-image: url(hd/desert.png) !important; } .hd-woods { background-image: url(hd/woods.png) !important; } .hd-ice { background-image: url(hd/ice.png) !important; }
+.den > .sprite.hd { background: none !important; } .hd[class*=room-] { background-size: auto 100%; }
+#game.hd16:not(.g-boss) .stage { background: linear-gradient(rgb(10 10 30 / .35), rgb(10 10 30 / .1)), url(hd/gym.png) 50% 100% / cover; image-rendering: pixelated; } #game.hd16.g-rush .stage { background-image: linear-gradient(rgb(10 10 30 / .35), rgb(10 10 30 / .1)), url(hd/city.png); }
+.hdp, img.land { image-rendering: pixelated; } #game.hd16 .spot > i { background: #a8683c; box-shadow: inset 0 3px 0 #f0b878, inset 0 6px 0 #c88850, inset 0 -4px 0 #6c4028, 0 0 0 2px #120610; } #game.hd16 .stage .plate { box-shadow: inset 0 -5px 0 rgb(40 0 60 / .4), inset 0 4px 0 rgb(255 255 200 / .45), 0 0 0 2px #120610; }
+.stop .hd { flex: none; margin-top: -16px; } .stop:not(.done):not(.now) .hd { filter: brightness(0); opacity: .55; } .stop.now .hd { translate: 14px 0; }
 @media (prefers-reduced-motion: reduce) { .hf:not(.h1) { animation: none !important; } }
 .walker .hd, .jumper .hd, .den > .sprite.hd:not(:has(> g[transform])) { background: none; } .g-intro .hd { margin-inline: auto; }

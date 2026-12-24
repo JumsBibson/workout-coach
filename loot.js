@@ -7,6 +7,11 @@ export function pix(rows, size, cls = '', ink = null) {
   rows.forEach((r, y) => { for (let x = 0; x < w;) { const c = r[x]; let n = 1; while (r[x + n] === c) n++; if (INK[c]) by[c] = (by[c] || '') + `M${x} ${y}h${n}v1h-${n}z`; x += n; } });
   return `<svg class="pix ${cls}" width="${size}" height="${Math.round(size * h / w)}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${Object.entries(by).map(([c, d]) => `<path fill="${INK[ink?.[c] || c]}" d="${d}"/>`).join('')}</svg>`;
 }
+// The 16-bit look, while it is being tried out. app.js sets it, for the owner only.
+let hd = null;
+export const setHd = f => { hd = f; }, hd16 = () => hd;
+// An object by name, in whichever art style is on
+export const prop = (name, rows, size, cls = '', ink = null) => hd?.prop(name, size, cls) || pix(rows, size, cls, ink);
 const M = s => mirrored(s.trim().split(/\s+/));
 // Name, what it says when it turns up, and its picture. One per boss week, in this order, then round again.
 export const BOSSES = [
@@ -33,7 +38,7 @@ const TINT = [null, { g: 'b', G: 'B' }, { g: 'i', G: 'I' }, { g: 'o', G: 'O' }];
 export const EGGS = TINT.length;
 export const stageOf = weeks => GROW.filter(s => weeks >= s[0]).pop();
 export const nextGrow = weeks => GROW.find(s => s[0] > weeks);
-export const buddy = (weeks, egg, size = 48) => { const s = stageOf(weeks), k = s[0] === 0 ? .8 : Math.min(1.25, .8 + weeks * .025); return pix(s[2], Math.round(size * k * s[2][0].length / 12), 'pet', TINT[egg % EGGS]); };
+export const buddy = (weeks, egg, size = 48) => { const s = stageOf(weeks), k = s[0] === 0 ? .8 : Math.min(1.25, .8 + weeks * .025); return prop(`buddy:${GROW.indexOf(s)}:${egg % EGGS}`, s[2], Math.round(size * k * s[2][0].length / 12), 'pet', TINT[egg % EGGS]); };
 // Name, how rare, picture, and where it goes in the room
 export const DECOR = {
   plant: ['Lucky plant', 'Rare', M('...g.. .g.ggg gggggg .ggGgg ..gGGg ...GGG .nnnnn .NNNNN ..nnnn ..nnnn'), 'left'], bells: ['Kettlebells', 'Rare', M('..eee ..e.. .EEEE EEEEE EErrr EEEEE .EEEE'), 'left'], tank: ['Fish tank', 'Epic', M('eeeeeeee ebbbbbbb ebbobbbb eboobbbb ebbobbbb ebbbbgbb ebbbbggb eyyyyyyy eeeeeeee .NN.....'), 'left'],
@@ -45,7 +50,9 @@ const PROP = { tree: M('...g ..gg .ggG .ggg gggG gggg ...N ...N'), palm: M('gg..
 export const AREAS = [['Gym Town', '#3f7f4c', '#4f9a5c', 'tree tree rock tree'], ['Sunny Beach', '#d3ab62', '#e6c784', 'palm rock palm palm'], ['Misty Mountains', '#66748a', '#7b8aa1', 'peak peak pine peak'], ['Iron Castle', '#463c5e', '#584c74', 'tower rock tower tower'], ['Dusty Desert', '#bd7f42', '#d39a5c', 'cactus rock cactus cactus'], ['Mushroom Woods', '#2c5747', '#3a6f5b', 'shroom tree shroom shroom'], ['Frozen Lake', '#8db6d2', '#b3d3e6', 'pine ice ice pine'], ['Outer Space', '#17172f', '#2d2d55', 'star moon star star']];
 export const STOPS = [[13, 66], [37, 36], [62, 68], [86, 38]]; // per cent across and down
 export const areaOf = week => { const i = Math.floor(week / 4); return { i, name: AREAS[i % AREAS.length][0] + (i >= AREAS.length ? ` ${Math.floor(i / AREAS.length) + 1}` : '') }; };
+export const decor = (id, size, cls = '') => prop(`room:${id}`, DECOR[id][2], size, cls);
 export function land(i) {
+  if (hd) return `<img class="land" src="hd/map${i % AREAS.length}.png" alt="">`;
   const [, a, b, props] = AREAS[i % AREAS.length], spots = [[12, 6], [60, 4], [30, 44], [76, 46]];
   const bits = [...Array(16)].map((_, k) => `<path fill="${b}" d="M${(k * 37 + i * 11) % 98} ${(k * 23 + i * 7) % 58}h3v1h-3z"/>`).join(''), dots = STOPS.slice(1).map(([x, y], k) => { const [u, v] = STOPS[k]; return [...Array(7)].map((_, d) => `<path fill="#f4f4e8" d="M${Math.round(u + (x - u) * (d + .5) / 7)} ${Math.round((v + (y - v) * (d + .5) / 7) * .6)}h2v2h-2z"/>`).join(''); }).join('');
   return `<svg class="land" viewBox="0 0 100 60" shape-rendering="crispEdges" aria-hidden="true"><path fill="${a}" d="M0 0h100v60H0z"/>${bits}${dots}${props.split(' ').map((p, k) => pix(PROP[p], 12).replace('<svg ', `<svg x="${spots[k][0]}" y="${spots[k][1]}" `)).join('')}</svg>`;
@@ -66,9 +73,9 @@ export const HATS = {
 };
 export const LOOT = { ...Object.fromEntries(Object.entries(HATS).map(([k, v]) => ['hat:' + k, v])), ...Object.fromEntries(Object.entries(PETS).map(([k, v]) => ['pet:' + k, v])), ...Object.fromEntries(Object.entries(DECOR).map(([k, v]) => ['room:' + k, v])) };
 export const PRICE = { Rare: 300, Epic: 500, Legendary: 900 };
-export const pet = (id, size = 48) => Object.hasOwn(PETS, id) ? pix(PETS[id][2], size, 'pet') : '';
+export const pet = (id, size = 48) => Object.hasOwn(PETS, id) ? prop(`pet:${id}`, PETS[id][2], size, 'pet') : '';
 const CHEST = [M('........ ........ ..nnnnnn .nNNNNNN nNnnnnnn nNnnnnnn yyyyyyyy nNnnnnyy nNnnnnyk nNnnnnyy nNnnnnnn nNnnnnnn yyyyyyyy'), M('.nnnnnnn nNNNNNNN nNnnnnnn yyyyyyyy kkkkkyyy kkkyywww kyywwwww yyyyyyyy nNnnnnyy nNnnnnyy nNnnnnnn nNnnnnnn yyyyyyyy')];
-export const chest = (open, size = 176) => pix(CHEST[open ? 1 : 0], size, open ? '' : 'shut');
+export const chest = (open, size = 176) => prop(`chest:${open ? 1 : 0}`, CHEST[open ? 1 : 0], size, open ? '' : 'shut');
 export const SHAKE = [M('..kk .rrr rrrr .www .wii .wii .iii .iii .iii ..ii'.replace(/\S+/g, r => r.padEnd(4, '.'))), M('..kk .YYY YYYY .www .wyy .wyy .yyy .yyy .yyy ..yy'.replace(/\S+/g, r => r.padEnd(4, '.')))];
 
 export const FOODS = ['.oooo oowoo ooooo ggggg rrrrr NNNNN ooooo .oooo', '..... wwwww wwwww wwwyy wwyyy wwwyy wwwww .wwww', '...gg .gglg gglgg grggg wwwww Wwwww .wwww ..www', '..... ..W.W ...W. wwwww wNNNN wwwww wwwww .wwww', '.OOOO OyyyO yyryy yyyyy .yyry .yyyy ..yyy ....y'].map(M);

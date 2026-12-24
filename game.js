@@ -1,6 +1,6 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
-import { sprite, hd16, foeArt, SKINS, HAIRS } from './sprites.js';
-import { pix, SHAKE, FOODS } from './loot.js';
+import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
+import { pix, prop, hd16, SHAKE, FOODS } from './loot.js';
 import { TUNES, startTune, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
@@ -9,12 +9,13 @@ const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const put = (el, x, y, more = '') => { el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) ${more}`; };
 const node = (html, cls) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('.stage').append(d); return d; };
 const NOTE = pix(['....yyyyy.', '....yyyyy.', '....y...y.', '....y...y.', '....y...y.', '....y...y.', '..yyy.yyy.', '.yyyyyyyy.', '..yy...yy.'], 26);
+const food = () => { const i = Math.floor(Math.random() * FOODS.length); return prop(`food:${i}`, FOODS[i], 32); };
 const buzz = n => navigator.vibrate?.(n);
 
 // o: { stage, look, partner: [look, name], pet: size => picture, moves, boost, power, sound, audio }. Gives a score from 0 to 1, or null if it was skipped.
 export function play(o) {
   const root = document.querySelector('#game'), s = o.stage, boss = s.id === 'boss';
-  root.hidden = false; root.className = 'g-' + s.id; document.body.classList.add('gaming');
+  root.hidden = false; root.className = `g-${s.id}${hd16() ? ' hd16' : ''}`; document.body.classList.add('gaming');
   root.innerHTML = `<div class="g-top"><h2>${esc(s.title)}</h2><button id="gmusic" aria-label="Music">${NOTE}</button><button class="link" id="gskip" aria-label="${boss ? 'Skip to the chest' : 'Skip to the boss'}">Skip</button></div><div class="g-bar" id="gbar"><i></i></div><p class="g-say" aria-live="polite"></p><div class="stage"></div>
     <div class="g-intro"><div class="panel">${boss ? foeArt(s.boss, 160, 'bob') : ''}<h1>${boss ? 'BOSS FIGHT!' : esc(s.title)}</h1>${boss ? `<h2>${esc(s.title)}</h2>` : ''}${boss ? `<p>"${esc(s.boss[1])}"</p><p>${s.team ? `You and ${esc(o.partner[1])} wore it down together. Land the final blow!` : `This week’s training gave you <b>${o.power} power</b>.`}</p>` : ''}<p>${esc(s.how.replace('your partner', o.partner[1]))}</p><button class="btn main" id="gstart">Start</button></div></div>`;
   $('#gstart').focus({ preventScroll: true });
@@ -60,7 +61,7 @@ const PLAY = {
     say('Slide to catch them');
     return dt => {
       t += dt; next -= dt; to += ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)) * W * dt; to = Math.max(30, Math.min(W - 30, to)); x += Math.max(-W * 2.4 * dt, Math.min(W * 2.4 * dt, to - x)); put(me, x - size / 2, H - size);
-      if (next <= 0 && t < time - 1.5) { const gold = Math.random() < .14; falls.push({ el: node(pix(SHAKE[gold ? 1 : 0], 32), 'fall'), x: rand(24, W - 24), y: -44, n: gold ? 3 : 1 }); out += gold ? 3 : 1; next = Math.max(.42, .75 - stage.round * .04); }
+      if (next <= 0 && t < time - 1.5) { const gold = Math.random() < .14; falls.push({ el: node(prop(`shake:${gold ? 1 : 0}`, SHAKE[gold ? 1 : 0], 32), 'fall'), x: rand(24, W - 24), y: -44, n: gold ? 3 : 1 }); out += gold ? 3 : 1; next = Math.max(.42, .75 - stage.round * .04); }
       for (const f of falls) { f.y += speed * dt; put(f.el, f.x - 16, f.y); if (f.y > H - size - 22 && f.y < H - 40 && Math.abs(f.x - x) < 44) { f.y = H * 2; f.el.remove(); got += f.n; sound([f.n > 1 ? 1319 : 988], .06); say(f.n > 1 ? `Gold! ${got} caught` : `${got} caught`); } else if (f.y > H && f.y < H * 1.9) { f.y = H * 2; f.el.remove(); } }
       bar(1 - t / time); if (t >= time) finish(got / Math.max(1, out * .85), `${got} shakes caught!`);
     };
@@ -98,7 +99,7 @@ const PLAY = {
     const t = TUNES[stage.tune || `boss${stage.n % 8}`], len = 30 / t.bpm / (1 + Math.min(.2, stage.round * .02)), row = t.lead[0].length, notes = chart(moves, len, row, stage.round);
     const top = Math.round(Math.max(120, Math.min(210, H * .37))), big = Math.min(top - 14, W * .46), size = Math.min(top - 20, 150), lw = W / 4, hit = H - 38, face = Math.min(56, lw - 14); document.querySelector('#gbar').classList.add('hp');
     const lanes = node(LANES.map(([l, c], i) => `<button class="lane" style="--l:${c}" aria-label="${l}"><span class="pad"><span style="rotate:${TURN[i]}deg">${ARROW}</span>${l}</span></button>`).join(''), 'lanes'); lanes.style.cssText = `top:${top}px;height:${H - top}px`;
-    const H16 = hd16(), back = H16 && node('', `back hd-${H16.back[Math.floor(stage.n / 4)] || 'none'}`); if (back) back.style.height = `${top}px`;
+    const H16 = hd16(), back = H16 && node('', `back hd-${H16.back[Math.floor(stage.n / 4) % H16.back.length]}`); if (back) back.style.height = `${top}px`;
     const fighter = (id, l, s) => (H16 ? H16.sprite(id, s, l, size) : sprite('punch', s, l, size, l !== look));
     const reel = H16?.hasFoe(stage.boss[0]) ? H16.foe(stage.boss[0], big, 'hurt') : '';
     const foe = node(foeArt(stage.boss, big, 'bob') + reel, `foe ${reel ? 'reels' : ''}`), me = node('', 'me'), ally = stage.team ? node('', 'me') : null, bolt = node('', 'bolt'), idle = fighter('guard', look, 'upperA'), pal = ally && fighter('guard', partner[0], 'upperB');
@@ -141,7 +142,7 @@ const PLAY = {
       const free = spots.filter(s => !s.busy && s.left < -.25); spots.forEach(s => { if (!s.busy) s.left -= dt; });
       if (next <= 0 && t < time - 2 && (free.length || !out)) {
         const s = pick(free.length ? free : spots), fem = Math.random() < .5, l = { skin: Math.floor(rand(0, SKINS.length)), hair: Math.floor(rand(0, HAIRS.length)), style: pick(fem ? ['long', 'tail', 'curly'] : ['short', 'buzz', 'curly', 'bald']), fem, beard: !fem && Math.random() < .3, glasses: Math.random() < .25 };
-        s.g.innerHTML = sprite(pick(poses), pick(['upperA', 'lowerA', 'upperB', 'lowerB']), l, size, true) + `<div class="want">${pix(pick(FOODS), 32)}</div>`; s.busy = true; s.fed = false; s.left = Math.max(1.5, 2.5 - stage.round * .1); out++; s.b.classList.add('up'); s.b.setAttribute('aria-label', 'Customer waiting'); next = Math.max(.5, .95 - t * .015 - stage.round * .04);
+        s.g.innerHTML = sprite(pick(poses), pick(['upperA', 'lowerA', 'upperB', 'lowerB']), l, size, true) + `<div class="want">${food()}</div>`; s.busy = true; s.fed = false; s.left = Math.max(1.5, 2.5 - stage.round * .1); out++; s.b.classList.add('up'); s.b.setAttribute('aria-label', 'Customer waiting'); next = Math.max(.5, .95 - t * .015 - stage.round * .04);
       }
       bar(1 - t / time); if (t >= time) finish(n / Math.max(1, out * .9), `${n} happy customers!`);
     };

@@ -1,6 +1,6 @@
 import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx, similar } from './program.js';
 import * as C from './coach.js';
-import { sprite, setHd, hd16, foeArt, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M, FITS, ROOMS, unlockedAt, nextUnlock } from './sprites.js';
+import { sprite, foeArt, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M, FITS, ROOMS, unlockedAt, nextUnlock } from './sprites.js';
 import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
@@ -8,7 +8,7 @@ import * as F from './meals.js';
 import * as Cloud from './cloud.js';
 import { OWNER } from './config.js';
 import { TIPS } from './tips.js';
-import { HATS, PETS, DECOR, LOOT, PRICE, GAMES, RUSH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest } from './loot.js';
+import { HATS, PETS, DECOR, LOOT, PRICE, GAMES, RUSH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
 import { play } from './game.js';
 
 const KEY = 'workout-coach:v1';
@@ -82,7 +82,8 @@ for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
   if (r < 8 && r > 4.6) PLATE[1] += cell;
 }
 const TICK = '<path d="M4 7h2v2h2v-1h1v-1h1v-1h1v-1h2v2h-1v1h-1v1h-1v1h-1v1h-1v1h-2v-1h-1v-1h-1z" fill="var(--on)"/>';
-const plateIcon = (s, kind) => `<svg class="px" data-s="${s}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${kind === 'done' ? `<path d="${PLATE[0]}M6 6h4v4h-4z"/>${TICK}` : kind === 'big' ? `<path d="${PLATE[0]}"/><path d="M4 3h3v1h-2v1h-1v2h-1v-3h1z" fill="#fff" opacity=".7"/><path d="M6 5h4v1h1v4h-1v1h-4v-1h-1v-4h1zM7 7v2h2v-2z" fill="var(--steel)" fill-rule="evenodd"/>` : `<path d="${PLATE[1]}"/>`}</svg>`;
+const HUE = { upperA: 'red', fullA: 'red', push: 'red', lowerA: 'blue', fullB: 'blue', pull: 'blue', upperB: 'orange', fullC: 'orange', lowerB: 'green', legs: 'green', act: 'purple' };
+const plateIcon = (s, kind) => hd16() ? hd16().prop(`${kind === 'done' ? 'tick' : 'plate'}:${HUE[s] || 'iron'}`, 64, 'px') : `<svg class="px" data-s="${s}" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${kind === 'done' ? `<path d="${PLATE[0]}M6 6h4v4h-4z"/>${TICK}` : kind === 'big' ? `<path d="${PLATE[0]}"/><path d="M4 3h3v1h-2v1h-1v2h-1v-3h1z" fill="#fff" opacity=".7"/><path d="M6 5h4v1h1v4h-1v1h-4v-1h-1v-4h1zM7 7v2h2v-2z" fill="var(--steel)" fill-rule="evenodd"/>` : `<path d="${PLATE[1]}"/>`}</svg>`;
 const bar = (on, n, what = 'sets') => `<div class="bar" role="img" aria-label="${on} of ${n} ${what} done">${[...Array(n)].map((_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('')}</div>`;
 const nextTraining = d => { let n = d, k = 0; do n = C.addDays(n, 1); while ((C.planFor(state, n) === 'rest' || doneOn(n)) && ++k < 60); return n; };
 const note = (tone, title, text, extra = '') => `<div class="card note ${tone}"><p><b>${esc(title)}</b>${esc(text)}</p>${extra}</div>`;
@@ -313,19 +314,19 @@ const wardrobe = level => { const opt = (k, set) => Object.entries(set).map(([v,
 function lootBox() {
   const mine = C.ownedLoot(state), have = k => ui.unlock || mine.includes(k), l = state.look, chip = (item, on, art, name, rare) => `<button class="chip" data-act="use" data-v="${item}" aria-pressed="${on}">${art}<span>${name}${rare ? `<small>${rare}</small>` : ''}</span></button>`;
   const set = (kind, all) => Object.keys(all).filter(id => have(`${kind}:${id}`)), none = t => `<p class="dim">${t}</p>`, weeks = C.fullWeeks(state).length, hats = set('hat', HATS), room = set('room', DECOR);
-  return `<p>Hats</p>${hats.length ? `<div class="chips two-up">${chip('hat:none', !l.top, sprite('cheer', 'upperA', { ...l, top: undefined }, 48), 'None')}${hats.map(id => chip(`hat:${id}`, l.top === id, sprite('cheer', 'upperA', { ...l, top: id }, 48), ...HATS[id])).join('')}</div>` : none('None yet.')}
+  return `<p>Hats</p>${hats.length ? `<div class="chips two-up">${chip('hat:none', !l.top, sprite('cheer', 'upperA', { ...l, top: undefined, trying: true }, 48), 'None')}${hats.map(id => chip(`hat:${id}`, l.top === id, sprite('cheer', 'upperA', { ...l, top: id, trying: true }, 48), ...HATS[id])).join('')}</div>` : none('None yet.')}
     <p>Pets</p><div class="chips two-up">${chip('pet:buddy', !l.pet, petArt(40, 'buddy'), stageOf(weeks)[1], 'Yours')}${set('pet', PETS).map(id => chip(`pet:${id}`, l.pet === id, pet(id, 44), ...PETS[id])).join('')}${chip('pet:none', l.pet === 'none', '', 'None')}</div>
-    <p>Room</p>${room.length ? `<div class="chips two-up">${room.map(id => chip(`room:${id}`, l.den?.[DECOR[id][3]] === id, pix(DECOR[id][2], 44), ...DECOR[id])).join('')}</div>` : none('None yet.')}`;
+    <p>Room</p>${room.length ? `<div class="chips two-up">${room.map(id => chip(`room:${id}`, l.den?.[DECOR[id][3]] === id, decor(id, 44), ...DECOR[id])).join('')}</div>` : none('None yet.')}`;
 }
 function shopBox() {
   const mine = C.ownedLoot(state), purse = C.coins(state), l = Object.keys(LOOT).filter(k => !mine.includes(k)).sort((a, b) => PRICE[LOOT[a][1]] - PRICE[LOOT[b][1]]);
-  return `<p class="dim">Win coins in the games at the end of each week, then pick what you want.</p>${l.length ? `<div class="chips two-up">${l.map(k => { const [kind, id] = k.split(':'), p = PRICE[LOOT[k][1]]; return `<button class="chip" data-act="buy" data-v="${k}" ${purse >= p ? '' : 'disabled'}>${kind === 'hat' ? sprite('cheer', 'upperA', { ...state.look, top: id }, 48) : kind === 'pet' ? pet(id, 44) : pix(DECOR[id][2], 44)}<span>${LOOT[k][0]}<small>${p} coins</small></span></button>`; }).join('')}</div>` : '<p>You own everything.</p>'}`;
+  return `<p class="dim">Win coins in the games at the end of each week, then pick what you want.</p>${l.length ? `<div class="chips two-up">${l.map(k => { const [kind, id] = k.split(':'), p = PRICE[LOOT[k][1]]; return `<button class="chip" data-act="buy" data-v="${k}" ${purse >= p ? '' : 'disabled'}>${kind === 'hat' ? sprite('cheer', 'upperA', { ...state.look, top: id, trying: true }, 48) : kind === 'pet' ? pet(id, 44) : decor(id, 44)}<span>${LOOT[k][0]}<small>${p} coins</small></span></button>`; }).join('')}</div>` : '<p>You own everything.</p>'}`;
 }
 const growLine = () => { const w = C.fullWeeks(state).length, nx = nextGrow(w); return w === 0 ? 'Your egg hatches after your first full week.' : nx ? `Your ${stageOf(w)[1].toLowerCase()} grows up again in ${nx[0] - w} full week${nx[0] - w === 1 ? '' : 's'}.` : 'Your dragon is fully grown.'; };
 function badgeCard() {
   const s = C.streak(state, today()), l = C.badges(state, today()), weeks = n => `${n} week${n === 1 ? '' : 's'}`;
   return `<div class="card"><h2>Streak</h2><p><b>${s.now ? `${weeks(s.now)} in a row` : 'No streak yet'}</b></p><p class="dim">${s.now ? `Best: ${weeks(s.best)}. ` : ''}Finish every ${C.noLifts() ? 'activity' : 'exercise'} in a week to keep it going. Lighter weeks count too.</p></div>
-    <div class="card"><details data-keep="badges" ${ui.open?.badges ? 'open' : ''}><summary>Badges: ${l.filter(b => b.got).length} of ${l.length}</summary><div class="badges">${l.map(b => `<div class="badge ${b.got ? '' : 'off'}">${medal()}<span><b>${b.name}</b><span class="dim small">${b.what}${b.got ? '' : `. ${b.n}/${b.of}`}</span></span></div>`).join('')}</div></details></div>`;
+    <div class="card"><details data-keep="badges" ${ui.open?.badges ? 'open' : ''}><summary>Badges: ${l.filter(b => b.got).length} of ${l.length}</summary><div class="badges">${l.map(b => `<div class="badge ${b.got ? '' : 'off'}">${medal(44, b.got)}<span><b>${b.name}</b><span class="dim small">${b.what}${b.got ? '' : `. ${b.n}/${b.of}`}</span></span></div>`).join('')}</div></details></div>`;
 }
 /* ---------- one-tap calorie change ---------- */
 const tuneBtn = a => a.kcal ? `<button class="btn" data-act="tune" data-n="${a.change}">Change to ${a.kcal} calories a day</button>` : a.wait ? '<button class="link" data-act="untune">Undo that change</button>' : '';
@@ -496,7 +497,7 @@ function xpPop(n) {
   el.innerHTML = `${sprite('cheer', state.active?.workout || 'upperA', state.look, 80)}<b>+${n} EXP</b>`;
   void el.offsetWidth; el.className = 'on'; xpT = setTimeout(() => { el.className = ''; el.innerHTML = ''; }, 1900);
 }
-const medal = (size = 44) => `<svg class="medal" width="${size}" height="${size}" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ff5268" d="M3 0h3v5h-3z"/><path fill="#5b9dff" d="M8 0h3v5h-3z"/><path fill="#c98a12" d="M5 4h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z"/><path fill="#ffcb3d" d="M5 5h4v1h1v4h-1v1h-4v-1h-1v-4h1z"/><path fill="#fff" d="M5 6h2v1h-1v1h-1z"/></svg>`;
+const medal = (size = 44, on = true) => hd16() ? hd16().prop(`medal:${+on}`, Math.round(size * .75), 'medal') : `<svg class="medal" width="${size}" height="${size}" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#ff5268" d="M3 0h3v5h-3z"/><path fill="#5b9dff" d="M8 0h3v5h-3z"/><path fill="#c98a12" d="M5 4h4v1h1v1h1v4h-1v1h-1v1h-4v-1h-1v-1h-1v-4h1v-1h1z"/><path fill="#ffcb3d" d="M5 5h4v1h1v4h-1v1h-4v-1h-1v-4h1z"/><path fill="#fff" d="M5 6h2v1h-1v1h-1z"/></svg>`;
 function checkBadges() {
   const got = C.badges(state, today()).filter(b => b.got && !state.badges.includes(b.id)); if (!got.length) return;
   state.badges.push(...got.map(b => b.id)); save();
@@ -539,8 +540,8 @@ const lookWithPet = (id, size, look = state.look) => `<div class="withpet">${spr
 const petArt = (size, id = state.look.pet) => id === 'none' ? '' : PETS[id] ? pet(id, size) : buddy(C.fullWeeks(state).length, state.egg ?? 0, size);
 // Their room, with whatever they have put in it
 function den() {
-  const d = state.look.den || {}, at = (k, size) => d[k] ? `<span class="d-${k}">${pix(DECOR[d[k]][2], Math.round(DECOR[d[k]][2][0].length * size))}</span>` : '';
-  return `<div class="den ${hd16() ? 'hd-gym' : ''}">${at('wall', 4)}${at('sky', 5)}${at('left', 5)}${at('right', 5)}${sprite('skip', 'upperA', state.look, 192)}<span class="d-pet">${petArt(60)}</span></div>`;
+  const d = state.look.den || {}, at = (k, size) => d[k] ? `<span class="d-${k}">${decor(d[k], Math.round(DECOR[d[k]][2][0].length * size))}</span>` : '';
+  return `<div class="den ${hd16() ? `hd-den room-${state.look.room || 'none'}` : ''}">${at('wall', 4)}${at('sky', 5)}${at('left', 5)}${at('right', 5)}${sprite('skip', 'upperA', state.look, 192)}<span class="d-pet">${petArt(60)}</span></div>`;
 }
 function weekWon() {
   if (!C.stagesWaiting(state).includes(C.monday(state.active?.date || ui.day))) return levelUp();
@@ -575,13 +576,13 @@ function hitChest() {
   const say = k < .3 ? 'Keep tapping!' : k < .6 ? 'It is starting to glow!' : k < .85 ? 'Harder!' : 'Nearly there!', p = $('#chestsay'); if (p.textContent !== say) p.textContent = say;
   jingle([262 * 2 ** (k * 1.5)], .05); navigator.vibrate?.(10 + Math.round(k * 30));
 }
-const COIN = pix(['..yyyy..', '.yyyyyy.', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', '.yyyyyy.', '..YYYY..'], 24);
-const coinBurst = () => `<div class="coins" aria-hidden="true">${[...Array(26)].map((_, i) => `<i style="--x:${Math.round((Math.random() - .5) * 340)}px;--y:${-Math.round(120 + Math.random() * 240)}px;--d:${(i % 6) * .05}s">${COIN}</i>`).join('')}</div>`;
+const coinArt = () => prop('coin', ['..yyyy..', '.yyyyyy.', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', '.yyyyyy.', '..YYYY..'], 24);
+const coinBurst = () => `<div class="coins" aria-hidden="true">${[...Array(26)].map((_, i) => `<i style="--x:${Math.round((Math.random() - .5) * 340)}px;--y:${-Math.round(120 + Math.random() * 240)}px;--d:${(i % 6) * .05}s">${coinArt()}</i>`).join('')}</div>`;
 function openIt() {
   const { s, score } = ui.chest, got = C.rollChest(state, score, undefined, s.team), [kind, id] = (got.item || '').split(':'), p = $('#party'), next = test ? false : ui.levelNext, what = got.item && LOOT[got.item]; ui.chest = null;
   if (s.team) got.coins *= 2;
   if (!test) { if (s.team) { state.prizes.push([got.coins, got.item]); state.team.won++; } else { state.games[s.week] = [got.coins, got.item]; ui.walk = true; } save(); render(); }
-  const art = !what ? '' : kind === 'pet' ? pet(id, 84).replace('"pix pet"', '"pix pet bob"') : kind === 'room' ? pix(DECOR[id][2], 96, 'bob') : '', jumper = sprite('hooray', 'upperA', kind === 'hat' ? { ...state.look, top: id } : state.look, 130), noun = { pet: 'pet', room: 'room item', hat: 'hat' }[kind];
+  const art = !what ? '' : kind === 'pet' ? pet(id, 84).replace('"pix pet"', '"pix pet bob"') : kind === 'room' ? decor(id, 96, 'bob') : '', jumper = sprite('hooray', 'upperA', kind === 'hat' ? { ...state.look, top: id, trying: true } : state.look, 130), noun = { pet: 'pet', room: 'room item', hat: 'hat' }[kind];
   p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest opened"><div class="chestbox">${chest(true, 120)}</div><h1>+${got.coins} COINS</h1><div class="jumper">${jumper}${art}</div>${what ? `<p class="rare">${what[1]} ${noun}!</p><h2>${what[0]}</h2>` : '<p>Just coins in this one. Spend them in the shop on the You page.</p>'}${s.team && !test ? `<p>${esc(state.mate?.name || 'Your partner')} gets a chest too.</p>` : ''}${test ? '<p>Just a test. Nothing was saved.</p>' : ''}
     ${what && !test ? `<button class="btn main" data-act="wearloot" data-v="${got.item}">${{ pet: 'Take it with me', room: 'Put it in my room', hat: 'Put it on' }[kind]}</button><button class="link center" data-act="chestdone">Not now</button>` : `<button class="btn main" data-act="chestdone">${next ? 'Level up' : 'Continue'}</button>`}</div>${coinBurst()}`;
   // Someone still tapping fast shouldn't press a button they haven't seen yet.
@@ -594,13 +595,13 @@ const useItem = (item, on = true) => { const [kind, id] = item.split(':'), l = s
 function viewMap() {
   const n = Object.keys(state.games).length, here = areaOf(n), from = ui.walk && n ? n - 1 : n, seen = [...Array(here.i + 1)].map((_, i) => i).reverse();
   const area = (i, locked) => { const base = i * 4, me = i === here.i, start = from < base ? [-6, 60] : STOPS[from - base];
-    return `<div class="card area ${locked ? 'off' : ''}"><h2>${locked ? 'Next: ' : ''}${areaOf(base).name}</h2><div class="map" ${me && ui.walk ? 'data-walk' : ''}>${land(i)}${STOPS.map(([x, y], k) => { const w = base + k, done = w < n; return `<span class="stop ${done ? 'done' : ''} ${w === n ? 'now' : ''}" style="left:${x}%;top:${y}%" role="img" aria-label="Stop ${w + 1}${done ? ', beaten' : w === n ? `, ${esc(stageFor(w).foe)}` : ''}">${done ? `<svg viewBox="3 6 10 8" width="18" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : pix(stageFor(w).boss[2], 38)}</span>`; }).join('')}${me ? `<span class="walker" style="left:${start[0]}%;top:${start[1]}%">${sprite(ui.walk ? 'walk' : 'hooray', 'upperA', state.look, 64)}${petArt(26)}</span>` : ''}</div>${me ? `<p class="dim">Stop ${n % 4 + 1} of 4. ${esc(stageFor(n).foe)} is next.</p>` : locked ? `<p class="dim">Opens after ${base - n} more ${base - n === 1 ? 'boss' : 'bosses'}.</p>` : ''}</div>`; };
+    return `<div class="card area ${locked ? 'off' : ''}"><h2>${locked ? 'Next: ' : ''}${areaOf(base).name}</h2><div class="map" ${me && ui.walk ? 'data-walk' : ''}>${land(i)}${STOPS.map(([x, y], k) => { const w = base + k, done = w < n; return `<span class="stop ${done ? 'done' : ''} ${w === n ? 'now' : ''}" style="left:${x}%;top:${y}%" role="img" aria-label="Stop ${w + 1}${done ? ', beaten' : w === n ? `, ${esc(stageFor(w).foe)}` : ''}">${done ? `<svg viewBox="3 6 10 8" width="18" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : foeArt(stageFor(w).boss, hd16() ? 60 : 38)}</span>`; }).join('')}${me ? `<span class="walker" style="left:${start[0]}%;top:${start[1]}%">${(hd16() ? hd16().sprite('stroll', 'upperA', state.look, 64) : sprite('walk', 'upperA', state.look, 64))}${petArt(26)}</span>` : ''}</div>${me ? `<p class="dim">Stop ${n % 4 + 1} of 4. ${esc(stageFor(n).foe)} is next.</p>` : locked ? `<p class="dim">Opens after ${base - n} more ${base - n === 1 ? 'boss' : 'bosses'}.</p>` : ''}</div>`; };
   return `<div class="stack"><button class="link" data-act="tab" data-t="you">Back to You</button><h1>World map</h1>${C.stagesWaiting(state).length ? '<button class="btn main" data-act="play">Fight the boss</button>' : ''}${area(here.i)}${area(here.i + 1, true)}${seen.slice(1).map(i => area(i)).join('')}</div>`;
 }
 // Walk to the new stop once the map is on screen
 function walkOn() {
   const el = document.querySelector('[data-walk] .walker'); if (!el) return; const n = Object.keys(state.games).length, [x, y] = STOPS[n % 4]; ui.walk = false;
-  setTimeout(() => { if (!el.isConnected) return; el.style.left = `${x}%`; el.style.top = `${y}%`; setTimeout(() => { if (el.isConnected) el.innerHTML = sprite('hooray', 'upperA', state.look, 64) + petArt(26); }, 1700); }, 500);
+  setTimeout(() => { if (!el.isConnected) return; el.style.left = `${x}%`; el.style.top = `${y}%`; }, 500);
 }
 function teamCard() {
   if (!state.mate) return ''; const t = C.teamBoss(state, today()), who = esc(state.mate.name);
