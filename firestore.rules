@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One document per person, which only they can open. Everything else is refused.
+    match /users/{uid} {
+      allow get, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['z', 'at'])
+        && request.resource.data.z is bytes && request.resource.data.z.size() < 900000
+        && request.resource.data.at is timestamp;
+    }
+  }
+}

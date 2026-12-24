@@ -305,6 +305,18 @@ const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) 
 
 export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
+// Two phones changed the same log while apart. Keep this phone's settings and everything either one logged.
+export function merge(mine, theirs) {
+  const out = structuredClone(mine), busy = mine.active;
+  out.sessions.push(...theirs.sessions.filter(t => !mine.sessions.some(s => s.id === t.id || s.date === t.date) && !(busy && (busy.id === t.id || busy.date === t.date))));
+  out.body.push(...theirs.body.filter(t => !mine.body.some(b => b.date === t.date)));
+  for (const [id, d] of Object.entries(theirs.act)) out.act[id] = { ...d, ...out.act[id] };
+  for (const k of ['known', 'targets', 'steps', 'lightWeeks', 'overrides']) out[k] = { ...theirs[k], ...out[k] };
+  for (const k of ['banked', 'own']) out[k] = [...new Set([...out[k], ...theirs[k]])];
+  if (!busy && theirs.active && !mine.sessions.some(s => s.id === theirs.active.id || s.date === theirs.active.date)) out.active = structuredClone(theirs.active);
+  return out;
+}
+
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a +EXP backup file.');
   if (raw.version !== 1) throw new Error('That backup is from a different version of the app.');

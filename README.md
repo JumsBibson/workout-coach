@@ -2,7 +2,7 @@
 
 An installable, offline training log. It picks today's session, shows target weights and reps, runs the rest timer, and works out next time's targets from what you log.
 
-No server, account, tracking or dependencies. Your log is kept in the browser on your phone and is never uploaded.
+No tracking or dependencies. Your log is kept in the browser on your phone. Accounts are optional: with one, a copy is also saved online.
 
 **Do not commit your data file or backups here.** `.gitignore` blocks `*-data.json` and `plus-exp-*.json`.
 
@@ -28,6 +28,10 @@ Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit
 | `meals.js` | Ingredients, recipes, day targets, portion sizes, shopping list |
 | `sprites.js` | Pixel figure: poses for each exercise, look options |
 | `sw.js` | Offline cache and updates |
+
+## Accounts
+
+Sign-up uses Firebase Authentication and Firestore, and stays hidden until `config.js` holds a project. `cloud.js` does the signing in and saving. Paste `firestore.rules` into Firestore's Rules tab: it is what stops people opening each other's data.
 
 Run the logic tests with `npm test`.
 

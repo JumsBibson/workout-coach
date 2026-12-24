@@ -126,3 +126,12 @@ test('EXP and levels come from the log', () => {
   s.active.entries[0].sets.pop();
   assert.equal(c.progress(s).level, 1);
 });
+test('two phones that changed apart keep everything either one logged', async () => {
+  const M = await import('../coach.js'), a = M.emptyState(), b = M.emptyState(), s = (id, date) => ({ id, date, workout: 'upperA', done: true, note: '', entries: [] });
+  a.name = 'Mine'; b.name = 'Theirs'; a.sessions = [s('1', '2027-01-04'), s('2', '2027-01-05')]; b.sessions = [s('1', '2027-01-04'), s('3', '2027-01-05'), s('4', '2027-01-07')];
+  a.body = [{ date: '2027-01-04', kg: 70 }]; b.body = [{ date: '2027-01-04', kg: 71 }, { date: '2027-01-06', kg: 72 }]; a.act = { pilates: { '2027-01-04': true } }; b.act = { pilates: { '2027-01-05': true }, yoga: { '2027-01-06': true } };
+  const m = M.validate(JSON.parse(JSON.stringify(M.merge(a, b))));
+  assert.equal(m.name, 'Mine'); assert.deepEqual(m.sessions.map(x => x.id), ['1', '2', '4']); assert.deepEqual(m.body.map(x => x.kg), [70, 72]);
+  assert.deepEqual(m.act, { pilates: { '2027-01-05': true, '2027-01-04': true }, yoga: { '2027-01-06': true } }); assert.equal(a.sessions.length, 2);
+  a.active = { ...s('4', '2027-01-07'), done: false, cur: 0 }; assert.equal(M.merge(a, b).sessions.length, 2); // reopened here: don't also bring back the finished one
+});

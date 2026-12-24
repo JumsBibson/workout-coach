@@ -178,3 +178,4 @@ body { --u: 96px; } body.at-welcome, #scene.go { --u: min(45vw, 230px); }
 [data-s=act] { --c: #a63aa6; --on: #fff; } .split { display: block; color: var(--dim); } .how { margin: 0; padding-left: 24px; } .how li + li { margin-top: 6px; }
 .sprite { --p-santa: #d92038; }
 .picks { margin: 20px 4px 0; max-height: 52dvh; overflow-y: auto; overscroll-behavior: contain; } .picks .item { width: 100%; }
+.agree { display: flex; flex-direction: row; gap: 12px; align-items: flex-start; } .agree input { width: 28px; height: 28px; flex: none; margin: 0; }

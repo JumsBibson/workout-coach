@@ -1,0 +1,121 @@
+// Optional accounts. The phone always holds the working copy; this keeps one compressed copy online per person.
+// Talks to Firebase over plain HTTPS so the app needs no libraries.
+import { FIREBASE } from './config.js';
+
+const ME = 'workout-coach:cloud';
+const AUTH = 'https://identitytoolkit.googleapis.com/v1/accounts:', DOCS = 'https://firestore.googleapis.com/v1/projects/';
+export const project = FIREBASE;
+export const ready = () => !!FIREBASE;
+
+// me: { uid, email, refresh, rev: version last seen online, dirty: changes not sent yet, out: must sign in again, at: last saved }
+let me = null, token = null, host = null, problem = null;
+export const load = () => { try { me = FIREBASE && JSON.parse(localStorage.getItem(ME)); } catch { me = null; } token = null; };
+load();
+const keep = () => { try { me ? localStorage.setItem(ME, JSON.stringify(me)) : localStorage.removeItem(ME); } catch { /* storage full: the app already warns */ } };
+export const account = () => me && { email: me.email, out: !!me.out, waiting: !!me.dirty, at: me.at, problem };
+export const forget = () => { me = token = problem = null; clearTimeout(timer); keep(); };
+// host: { get(): state, apply(state), changed(), read(text): state or throws, merge(mine, theirs) }
+export const connect = h => { host = h; };
+
+class Fail extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; } }
+async function call(url, opt) {
+  let r; try { r = await fetch(url, { cache: 'no-store', referrerPolicy: 'strict-origin-when-cross-origin', signal: AbortSignal.timeout?.(20000), ...opt }); } catch { throw new Fail('OFFLINE', 0); }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Fail(/^[A-Z_]{4,}(?= |$)/.exec(body.error?.message)?.[0] || body.error?.status || String(r.status), r.status);
+  return body;
+}
+const post = (what, data) => call(`${AUTH}${what}?key=${FIREBASE.apiKey}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+const SAY = {
+  OFFLINE: 'No connection. Try again when you have a signal.', EMAIL_EXISTS: 'There is already an account with that email. Sign in instead.', INVALID_EMAIL: 'Check the email address.', MISSING_EMAIL: 'Enter your email.',
+  INVALID_LOGIN_CREDENTIALS: "That email and password don't match.", INVALID_PASSWORD: "That email and password don't match.", EMAIL_NOT_FOUND: "That email and password don't match.", USER_DISABLED: 'This account has been switched off.',
+  TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many tries. Wait a few minutes, then try again.', WEAK_PASSWORD: 'Use a longer password.', PASSWORD_DOES_NOT_MEET_REQUIREMENTS: 'Use a longer password with a mix of letters and numbers.', TOO_BIG: 'Your log is too big to save online. Save a backup instead.', OLD_BROWSER: 'Update your browser to save online.',
+};
+export const explain = e => SAY[e.code] || 'Something went wrong online. Try again in a minute.';
+
+const signedIn = r => ({ uid: r.localId, email: r.email, refresh: r.refreshToken, id: r.idToken, till: Date.now() + (Number(r.expiresIn) - 120) * 1000 });
+async function bearer() {
+  if (token && token.uid === me.uid && token.till > Date.now()) return token.id;
+  const who = me, r = await call(`https://securetoken.googleapis.com/v1/token?key=${FIREBASE.apiKey}`, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: me.refresh }) });
+  if (me !== who) throw new Fail('GONE', 0);
+  token = { uid: me.uid, id: r.id_token, till: Date.now() + (Number(r.expires_in) - 120) * 1000 };
+  if (r.refresh_token !== me.refresh) { me.refresh = r.refresh_token; keep(); }
+  return token.id;
+}
+
+/* ---------- the online copy ---------- */
+const pipe = (bytes, stream) => new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer().then(b => new Uint8Array(b));
+export async function pack(text) {
+  if (typeof CompressionStream === 'undefined') throw new Fail('OLD_BROWSER', 0);
+  const z = await pipe(new TextEncoder().encode(text), new CompressionStream('gzip')); if (z.length > 890000) throw new Fail('TOO_BIG', 0);
+  let s = ''; for (let i = 0; i < z.length; i += 8192) s += String.fromCharCode(...z.subarray(i, i + 8192));
+  return btoa(s);
+}
+export async function unpack(b64) {
+  if (typeof DecompressionStream === 'undefined') throw new Fail('OLD_BROWSER', 0);
+  return new TextDecoder().decode(await pipe(Uint8Array.from(atob(b64), c => c.charCodeAt(0)), new DecompressionStream('gzip')));
+}
+const doc = uid => `${DOCS}${FIREBASE.projectId}/databases/(default)/documents/users/${uid}`;
+async function pull(uid, id) {
+  try { const r = await call(doc(uid), { headers: { authorization: `Bearer ${id}` } }); return { rev: r.updateTime, text: await unpack(r.fields.z.bytesValue) }; }
+  catch (e) { if (e.status === 404) return null; throw e; }
+}
+// Only saves over the version this phone last saw, so two phones can't wipe out each other's work.
+async function push(uid, id, state, rev) {
+  const update = { name: `projects/${FIREBASE.projectId}/databases/(default)/documents/users/${uid}`, fields: { z: { bytesValue: await pack(JSON.stringify(state)) }, at: { timestampValue: new Date().toISOString() } } };
+  const r = await call(`${DOCS}${FIREBASE.projectId}/databases/(default)/documents:commit`, { method: 'POST', headers: { authorization: `Bearer ${id}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ writes: [{ update, currentDocument: rev ? { updateTime: rev } : { exists: false } }] }) });
+  return r.writeResults[0].updateTime || r.commitTime;
+}
+
+let timer, busy = null, again = false;
+export function changed() { if (!me) return; if (!me.dirty) { me.dirty = true; keep(); } clearTimeout(timer); timer = setTimeout(() => sync(false), 3000); }
+export function sync(look = true) {
+  if (!me || me.out) return Promise.resolve();
+  if (busy) { again = true; return busy; }
+  clearTimeout(timer);
+  return busy = run(look).then(() => { problem = null; }, e => {
+    if (!me || e.code === 'GONE') return;
+    if (e.code === 'USER_NOT_FOUND') { forget(); host.changed('deleted'); return; }
+    if (['TOKEN_EXPIRED', 'INVALID_REFRESH_TOKEN', 'USER_DISABLED', 'INVALID_GRANT'].includes(e.code)) { me.out = true; token = null; keep(); }
+    problem = explain(e);
+  }).finally(() => { busy = null; host.changed(); if (again) { again = false; sync(false); } });
+}
+async function run(look) {
+  for (let tries = 0; tries < 4; tries++) {
+    const who = me, id = await bearer(), same = () => { if (me !== who) throw new Fail('GONE', 0); };
+    if (look) {
+      const there = await pull(me.uid, id); same();
+      if (!there && me.rev) { forget(); host.changed('deleted'); return; } // deleted from another phone: don't bring it back
+      if (there && there.rev !== me.rev) { const theirs = host.read(there.text); host.apply(me.dirty ? host.merge(host.get(), theirs) : theirs); me.rev = there.rev; keep(); }
+    }
+    if (!me.dirty) return;
+    me.dirty = false;
+    try { const rev = await push(me.uid, id, host.get(), me.rev); same(); me.rev = rev; me.at = Date.now(); keep(); if (!me.dirty) return; look = false; }
+    catch (e) { if (me === who) { me.dirty = true; keep(); } if (!['FAILED_PRECONDITION', 'ALREADY_EXISTS', 'ABORTED', 'NOT_FOUND'].includes(e.code)) throw e; look = true; }
+  }
+  throw new Fail('BUSY', 0);
+}
+
+/* ---------- signing in ---------- */
+// choose(theirs) decides what happens when both this phone and the account have a log: 'online', 'phone' or null to stop.
+export async function signIn(make, email, password, choose, hasData) {
+  const s = signedIn(await post(make ? 'signUp' : 'signInWithPassword', { email, password, returnSecureToken: true }));
+  if (make) post('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: s.id }).catch(() => {}); // a mistyped address shows up as a missing email
+  const next = { uid: s.uid, email: s.email, refresh: s.refresh, rev: null, dirty: false };
+  if (me?.uid === s.uid) { me = { ...me, refresh: s.refresh, email: s.email }; delete me.out; token = s; keep(); await sync(); return true; }
+  const there = await pull(s.uid, s.id);
+  if (there) {
+    const theirs = host.read(there.text), pick = hasData() ? await choose(theirs) : 'online';
+    if (!pick) return false;
+    next.rev = there.rev; next.dirty = pick === 'phone';
+    me = next; token = s; keep(); if (pick === 'online') host.apply(theirs);
+  } else { next.dirty = hasData(); me = next; token = s; keep(); }
+  problem = null; await sync(false); return true;
+}
+export const forgot = email => post('sendOobCode', { requestType: 'PASSWORD_RESET', email }).catch(e => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
+export async function remove(password) {
+  const s = signedIn(await post('signInWithPassword', { email: me.email, password, returnSecureToken: true }));
+  clearTimeout(timer); await busy;
+  await call(doc(s.uid), { method: 'DELETE', headers: { authorization: `Bearer ${s.id}` } });
+  await post('delete', { idToken: s.id }); forget();
+}

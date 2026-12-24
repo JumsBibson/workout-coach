@@ -5,6 +5,7 @@ import { SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, ad
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
+import * as Cloud from './cloud.js';
 
 const KEY = 'workout-coach:v1';
 const $ = s => document.querySelector(s);
@@ -27,6 +28,7 @@ function save() {
   state.own = Object.entries(SPORTS).filter(([k, s]) => s.own && (state.sports.includes(k) || Object.keys(state.act[k] || {}).length)).map(([, s]) => s.name);
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { toast('Could not save. Export a backup now.'); }
+  Cloud.changed();
 }
 let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
@@ -89,7 +91,8 @@ function alerts() {
     else if (weeks >= 5) out.push(note('warn', 'Lighter week due. ', `You have trained ${weeks} weeks since the last one.`, btn));
   }
   const n = state.sessions.filter(s => s.done && (!state.lastBackup || s.date > state.lastBackup)).length;
-  if (n >= 4) out.push(note('', `${n} sessions since your last backup. `, 'Clearing Chrome site data would erase them.', '<button class="btn" data-act="backup">Save backup</button>'));
+  if (Cloud.account()?.out) out.push(note('warn', 'Sign in again. ', 'Your log is safe on this phone, but it has stopped saving online.', '<button class="btn" data-act="acct" data-m="in">Sign in</button>'));
+  if (n >= 4 && !Cloud.account()) out.push(note('', `${n} sessions since your last backup. `, 'Clearing Chrome site data would erase them.', '<button class="btn" data-act="backup">Save backup</button>'));
   return out.join('');
 }
 const activities = d => {
@@ -416,9 +419,80 @@ const weekFull = () => { const d = state.active?.date || ui.day; return C.weekPr
 
 /* ---------- more ---------- */
 const RULES = ['Compounds: stop with 1-2 reps left. Last set of isolation work: 0-1.', 'Rest 2-3 min on the first two lifts, 60-90 sec on the rest.', 'Add a rep somewhere each week. Add load when every set reaches the top of its range.', 'Stick to the listed number of sets.', 'Take a lighter week every 5-6 weeks: half the sets, about the same weights.', 'If two main lifts drop for two weeks running, eat 150-200 more calories a day or take a lighter week.'];
+/* ---------- account ---------- */
+const hasData = () => state.onboarded || !!(state.sessions.length || state.active || state.body.length || Object.keys(state.known).length || Object.values(state.act).some(d => Object.keys(d).length));
+function accountCard() {
+  const a = Cloud.account();
+  if (!a) return `<div class="card"><h2>Account</h2><p class="dim">Sign up with your email and your log saves online by itself. Sign in on a new phone and it's all there.</p><button class="btn main" data-act="acct" data-m="up">Sign up</button><button class="btn" data-act="acct" data-m="in">Sign in</button></div>`;
+  return `<div class="card"><h2>Account</h2><p style="overflow-wrap:anywhere">${esc(a.email)}</p><p class="dim" id="cloud" aria-live="polite">${cloudLine(a)}</p>${a.out ? '<button class="btn main" data-act="acct" data-m="in">Sign in again</button>' : '<button class="btn" data-act="syncnow">Save online now</button>'}<button class="btn" data-act="signout">Sign out</button><div class="row"><button class="link grow" data-act="acct" data-m="privacy">Privacy</button><button class="link grow" data-act="acct" data-m="delete">Delete my account</button></div></div>`;
+}
+const cloudLine = a => a.out ? 'Signed out online. Your log is still on this phone.' : a.problem ? `Not saved online yet. ${esc(a.problem)}` : a.waiting ? 'Saving online...' : a.at ? `Saved online ${C.longDate(C.iso(new Date(a.at))).slice(0, -5)} at ${new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.` : 'Saves online by itself.';
+function viewAccount() {
+  const q = ui.acct, m = q.m, go = (to, l) => `<button type="button" class="link center" data-act="acct" data-m="${to}">${l}</button>`, off = q.busy ? 'disabled' : '';
+  const email = `<label>Email<input id="am" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(q.email)}"></label>`, pass = (l, kind) => `<label>${l}<input id="ap" type="password" autocomplete="${kind}" maxlength="200"></label>`;
+  const say = q.say ? `<p role="alert"><b>${esc(q.say)}</b></p>` : '', main = l => `<button class="btn main" ${off}>${q.busy ? 'One moment...' : l}</button>`;
+  const body = {
+    up: () => `<h1>Sign up</h1><p class="dim">Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
+      <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Sign up')}</form>${go('in', 'I already have an account')}`,
+    in: () => `<h1>Sign in</h1><form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', 'Sign up instead')}`,
+    forgot: () => `<h1>Reset password</h1><form class="stack"><p class="dim">We'll email you a link to choose a new one.</p>${email}${say}${main('Email me a link')}</form>${go('in', 'Back to sign in')}`,
+    delete: () => `<h1>Delete my account</h1><p>This deletes your sign-in and the copy of your log saved online. It can't be undone. The log on this phone stays.</p><form class="stack">${pass('Your password', 'current-password')}${say}${main('Delete my account')}</form>`,
+    privacy: () => `<h1>Privacy</h1><div class="card stack">${PRIVACY().map(([h, t]) => `<h2>${h}</h2><p>${t}</p>`).join('')}</div>`,
+  }[m]();
+  return `<div class="stack"><button class="link" data-act="acct" data-m="${m === 'privacy' && q.from ? q.from : ''}">Back</button>${body}</div>`;
+}
+const PRIVACY = () => [
+  ['Without an account', 'Everything stays on your phone.'],
+  ['What an account saves', 'Your email, and a copy of what is in the app: name, age, gender, height, weight, goals, injuries, workouts, activities, food choices, and your partner’s details if you add one. Your password is handled by Google and can’t be read by anyone.'],
+  ['Why', 'Only to keep your log safe and move it between your phones. It is not sold, used for adverts or shared. It is saved because you agreed to it, and you can stop at any time.'],
+  ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure.`],
+  ['Who can see it', 'You, when you are signed in. Other people using the app can’t. The person who runs the app could open it in Firebase, and would only do that to fix a problem or if you ask.'],
+  ['How long', 'Until you delete your account under More. That removes the online copy straight away. Google may take longer to clear its own backups.'],
+  ['Your choices', `You can save a full copy under More, correct anything in the app, or delete it all. For questions, or to ask for any of this, email ${esc(Cloud.project.contact)}. You can also complain to your data protection authority.`],
+];
+async function accountForm() {
+  const q = ui.acct; if (!q || q.busy) return;
+  const email = $('#am')?.value.trim() ?? '', pass = $('#ap')?.value ?? '', bad = t => { q.email = email; q.say = t; const p = pass, g = $('#ag')?.checked; render(); if ($('#ap')) $('#ap').value = p; if ($('#ag')) $('#ag').checked = !!g; };
+  if ($('#am') && !/^\S+@\S+\.\S+$/.test(email)) return bad('Enter your email.');
+  if ($('#ap') && !pass) return bad('Enter your password.');
+  if (q.m === 'up') {
+    if (pass.length < 8) return bad('Use 8 or more characters for your password.');
+    if (state.me && state.me.age < 18) return bad('Accounts are for people aged 18 or over. The app works fully without one.');
+    if (!$('#ag').checked) return bad('Tick the box to agree, or carry on without an account.');
+  }
+  const agreed = q.m === 'up'; q.busy = true; bad(''); if ($('#ag')) $('#ag').checked = agreed;
+  try {
+    if (q.m === 'forgot') { await Cloud.forgot(email); q.busy = false; ui.acct = { m: 'in', email, say: '' }; render(true); return toast('If that email has an account, a link is on its way. Check your junk folder too.'); }
+    if (q.m === 'delete') { await Cloud.remove(pass); ui.acct = null; render(true); return toast('Account deleted. Your log is still on this phone.'); }
+    const ok = await Cloud.signIn(agreed, email, pass, chooseCopy, hasData);
+    if (!ok) { q.busy = false; return bad(''); }
+    ui.acct = null; render(true); toast(agreed ? `Signed up. We've sent an email to ${email}, so check it arrives.` : 'Signed in'); offerMate();
+  } catch (e) { q.busy = false; if (ui.acct === q) bad(Cloud.explain(e)); }
+}
+const choice = (title, text, buttons) => { // like ask(), with more than one way forward
+  const d = $('#dlg'); if (d.open) d.close();
+  d.innerHTML = `<h2>${esc(title)}</h2><p class="dim" style="margin-top:8px">${esc(text)}</p><div class="stack" style="margin-top:20px">${buttons.map(([v, l], i) => `<button class="btn ${i ? '' : 'main'}" value="${v}">${l}</button>`).join('')}<button class="btn" value="">Cancel</button></div>`;
+  d.returnValue = ''; d.showModal(); d.querySelectorAll('button').forEach(b => { b.onclick = () => d.close(b.value); });
+  return new Promise(res => d.addEventListener('close', () => res(d.returnValue || null), { once: true }));
+};
+const sessions = n => `${n} session${n === 1 ? '' : 's'}`;
+const chooseCopy = theirs => choice('Which log do you want?', `Your account has ${sessions(theirs.sessions.length)}. This phone has ${sessions(state.sessions.length)}. The one you don't pick is replaced.`, [['online', 'Use the one in my account'], ['phone', 'Use the one on this phone']]);
+function takeState(next) { // from the account, or another phone
+  state = next; useProgram(state.program); for (const n of state.own) addOwn(n);
+  if (!isNew()) { ui.setup = null; ui.oldLook = null; sessionStorage.removeItem(DRAFT); }
+  if (state.active && state.active.cur >= state.active.entries.length) state.active.cur = 0;
+  broken = null; ui.edit = ui.doneMsg = null; ui.lift = Object.values(PROGRAM)[0]?.ex[0].id ?? ui.lift;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast('Could not save. Export a backup now.'); }
+  const d = $('#dlg'); if (d.open) d.close(''); render();
+}
+Cloud.connect({
+  get: () => state, read: t => C.validate(JSON.parse(t)), merge: (a, b) => C.validate(C.merge(a, b)), apply: takeState,
+  changed: what => { if (what === 'deleted') { toast('This account was deleted. Your log is still on this phone.'); if (!ui.acct) render(); return; } const el = $('#cloud'), a = Cloud.account(); if (el && a) { if (a.out) render(); else el.innerHTML = cloudLine(a); } },
+});
+
 function viewMore() {
-  return `<div class="stack"><h1>More</h1>
-    <div class="card"><h2>Backup</h2><p class="dim">Your log is stored only on this phone, inside Chrome. ${state.lastBackup ? `Last backup: ${C.longDate(state.lastBackup)}.` : 'No backup saved yet.'}</p>
+  return `<div class="stack"><h1>More</h1>${Cloud.ready() ? accountCard() : ''}
+    <div class="card"><h2>Backup</h2><p class="dim">${Cloud.account() ? 'Your log is saved online, but a backup file is still a good idea.' : 'Your log is stored only on this phone, inside Chrome.'} ${state.lastBackup ? `Last backup: ${C.longDate(state.lastBackup)}.` : 'No backup saved yet.'}</p>
       <button class="btn main" data-act="backup">Save backup</button><button class="btn" data-act="import">Import backup or data file</button></div>
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
@@ -437,9 +511,9 @@ const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you:
 let sceneLook = '', goT;
 function scene() {
   const s = $('#scene'), key = JSON.stringify(state.look) + season.santa, going = s.classList.contains('go');
-  document.body.classList.toggle('at-welcome', ui.setup?.step === 0);
+  document.body.classList.toggle('at-welcome', ui.setup?.step === 0 && !ui.acct);
   if (going) return;
-  s.hidden = !ui.setup;
+  s.hidden = !ui.setup || !!ui.acct;
   if (ui.setup && key !== sceneLook) { s.innerHTML = Q.sceneArt(state.look); sceneLook = key; }
 }
 // Add what was typed under "Other". Returns false, and says why, if it can't be used.
@@ -472,11 +546,12 @@ function runToGym(then) {
 function render(top) {
   season.santa = today().endsWith('-12-25') || !!ui.santa;
   const root = document.documentElement.style; root.setProperty('--skin', SKINS[state.look.skin]); root.setProperty('--hair', HAIRS[state.look.hair]);
-  document.body.classList.toggle('setting-up', !!ui.setup);
+  document.body.classList.toggle('setting-up', !!ui.setup && !ui.acct);
   scene();
+  if (ui.acct) { $('#app').innerHTML = viewAccount(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   if (ui.setup) {
     try { sessionStorage.setItem(DRAFT, JSON.stringify(ui.setup.redo ? {} : { ...ui.setup, look: state.look })); } catch { /* only a convenience */ }
-    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, redo: ui.setup.redo });
+    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, redo: ui.setup.redo, online: Cloud.ready(), email: Cloud.account()?.email });
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
   $('#app').innerHTML = VIEWS[ui.tab]();
@@ -618,13 +693,13 @@ const ACT = {
   testsanta: () => { ui.santa = !ui.santa; if (ui.santa) ui.tab = 'you'; render(ui.santa); toast(ui.santa ? 'Santa hat on until you close the app' : 'Santa hat off'); },
   reset: () => {
     const d = $('#dlg'), last = state.lastBackup;
-    d.innerHTML = `<h2>Delete everything?</h2><p class="dim" style="margin-top:8px">Your log, level, plan, meals and character will be deleted from this phone. This can't be undone.</p><p style="margin-top:8px">${last ? `Last backup: ${C.longDate(last)}. Anything logged since then will be lost.` : 'You have no backup.'}</p>
+    d.innerHTML = `<h2>Delete everything?</h2><p class="dim" style="margin-top:8px">Your log, level, plan, meals and character will be deleted from this phone. ${Cloud.account() ? 'You will be signed out, and the copy in your account stays.' : "This can't be undone."}</p><p style="margin-top:8px">${last ? `Last backup: ${C.longDate(last)}. Anything logged since then will be lost.` : 'You have no backup.'}</p>
       <div class="stack" style="margin-top:20px"><button class="btn main" value="backup">Save a backup first</button><button class="btn" value="reset">Delete and start again</button><button class="btn" value="">Cancel</button></div>`;
     d.returnValue = ''; d.showModal(); d.querySelectorAll('button').forEach(b => { b.onclick = () => d.close(b.value); });
     d.addEventListener('close', () => {
       if (d.returnValue === 'backup') return ACT.backup();
       if (d.returnValue !== 'reset') return;
-      localStorage.removeItem(KEY); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT);
+      Cloud.forget(); localStorage.removeItem(KEY); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT);
       location.reload();
     }, { once: true });
   },
@@ -644,6 +719,20 @@ const ACT = {
     const a = state.active, base = sessionEx(a)[a.cur];
     if (d.v) state.always[base.id] = d.v; else delete state.always[base.id];
     save(); render(); toast(d.v ? `${LIB[d.v].name} from now on` : `Back to ${base.name.toLowerCase()} from next time`);
+  },
+  acct: d => {
+    const was = ui.acct, m = d.m;
+    ui.acct = m ? { m, email: $('#am')?.value.trim() || was?.email || Cloud.account()?.email || '', say: '', from: m === 'privacy' ? was?.m : null } : null;
+    render(true);
+  },
+  syncnow: async () => { await Cloud.sync(); const a = Cloud.account(); if (a) toast(a.problem || 'Saved online'); },
+  signout: async () => {
+    if (!Cloud.account().out) await Cloud.sync();
+    const a = Cloud.account(); if (!a) return;
+    const left = a.waiting || a.out, pick = await choice('Sign out?', left ? 'Some changes are only on this phone and have not been saved online. Keep them here unless you have a backup.' : 'Your log is saved in your account.', [['keep', 'Keep my log on this phone'], ['wipe', 'Remove it from this phone']]);
+    if (!pick || (pick === 'wipe' && left && !await ask('Lose those changes?', 'The changes not saved online will be deleted.', 'Remove'))) return;
+    Cloud.forget(); if (pick === 'keep') { render(); return toast('Signed out'); }
+    localStorage.removeItem(KEY); localStorage.removeItem(INBOX); sessionStorage.removeItem(DRAFT); location.reload();
   },
   testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
@@ -801,21 +890,24 @@ const CHANGE = {
 };
 const showPlates = () => { const p = $('#plates'); if (p) p.innerHTML = plateHtml(readNum('#w'), activeEx(state.active.cur).bar); };
 document.addEventListener('click', e => { const b = e.target.closest('button[data-act], #scene[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b.dataset); } });
+document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
 document.addEventListener('input', e => { if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') return;
-  wake(); tick();
+  if (document.visibilityState !== 'visible') { if (Cloud.account()?.waiting) Cloud.sync(false); return; }
+  wake(); tick(); Cloud.sync();
   if (ui.seen !== today()) { ui.seen = today(); if (!state.active && !ui.setup) { ui.day = today(); render(); } }
 });
 
 // The same app can be open in Chrome and from the home screen. Pick up the other one's changes rather than overwrite them.
 window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) location.reload(); });
+window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') { Cloud.load(); if (!ui.acct && ui.tab === 'more') render(); } });
+window.addEventListener('online', () => Cloud.sync());
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
-takeLink(); render(); offerMate();
+takeLink(); render(); offerMate(); Cloud.sync();
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
