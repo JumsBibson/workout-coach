@@ -50,7 +50,7 @@ const pace = s => 1 + (s.id === 'boss' ? Math.min(.08, s.round * .01) : Math.min
 export function chart(moves, len, bar, round) {
   const fast = len * 2 < .31 ? 3 : 2, late = Math.max(.2, .4 - round * .03), // a gallop to start with, then every beat
      out = [], few = new Set(moves.map(m => m.lane)).size < 3;
-  let at = Math.ceil(1.6 / len / 4) * 4, left = [], prev = -1; const total = Math.max(22, Math.min(30, moves.length + 6));
+  let at = Math.ceil(1.6 / len / 4) * 4, left = [], prev = -1; const total = Math.max(22, Math.min(30, moves.length + 6)) * 2;
   for (let k = 0; k < total; k++) {
     if (!left.length) left = [...moves]; let i = left.findIndex(m => m.lane !== prev); const m = left.splice(Math.max(0, i), 1)[0], lane = few ? [0, 2, 1, 3, 1, 0, 3, 2][k % 8] : m.lane;
     out.push({ ...m, lane, at }); prev = lane; at += k < total * late && k % 3 === 0 ? fast * 2 : fast;
@@ -131,25 +131,44 @@ const PLAY = {
       bar(1 - t / time); if (t >= time) { ids.forEach(off); st.style.translate = ''; finish(hits / Math.max(1, out * .88), `${hits} clean moves!`); }
     };
   },
-  boss({ st, W, H, on, look, partner, pet, say, bar, finish, over, stage, sound, moves, boost, tune }) {
+  boss({ st, W, H, on, look, partner, pet, say, bar, finish, over, stage, sound, audio, moves, boost, tune }) {
     const t = TUNES[stage.tune || `boss${stage.n % 8}`], len = 30 / t.bpm / pace(stage), row = t.lead[0].length, notes = chart(moves, len, row, stage.round);
     const top = Math.round(Math.max(120, Math.min(210, H * .37))), big = Math.min(top - 14, W * .46), size = Math.min(top - 20, 150), lw = W / 4, hit = H - 38, face = Math.min(56, lw - 14); document.querySelector('#gbar').classList.add('hp');
     const lanes = node(LANES.map(([l, c], i) => `<button class="lane" style="--l:${c}" aria-label="${l}"><span class="pad"><span style="rotate:${TURN[i]}deg">${ARROW}</span>${l}</span></button>`).join(''), 'lanes'); lanes.style.cssText = `top:${top}px;height:${H - top}px`;
     const H16 = hd16(), back = H16 && node('', `back hd-${H16.back[Math.floor(stage.n / 4) % H16.back.length]}`); if (back) back.style.height = `${top}px`;
-    const fighter = (id, l, s) => (H16 ? H16.sprite(id, s, l, size) : sprite('punch', s, l, size, l !== look));
+    const fighter = (id, l, s) => (H16 ? H16.sprite(id, s, l, size) : sprite('guard', s, l, size, l !== look));
     const reel = H16?.hasFoe(stage.boss[0]) ? H16.foe(stage.boss[0], big, 'hurt') : '';
-    const foe = node(foeArt(stage.boss, big, 'bob') + reel, `foe ${reel ? 'reels' : ''}`), me = node('', 'me'), ally = stage.team ? node('', 'me') : null, bolt = node('', 'bolt'), idle = fighter('guard', look, 'upperA'), pal = ally && fighter('guard', partner[0], 'upperB');
+    const foe = node(foeArt(stage.boss, big, 'bob') + reel, `foe ${reel ? 'reels' : ''}`), me = node('', 'me'), ally = stage.team ? node('', 'me') : null, bolt = H16 ? node([0, 1, 2, 3].map(i => prop(`fire:${i}`, null, Math.round(size * .56))).join(''), 'bolt fire') : node('', 'bolt'), pow = node(prop('pow', POW, H16 ? 54 : 44), 'pow'), idle = fighter('guard', look, 'upperA'), pal = ally && fighter('guard', partner[0], 'upperB');
     if (!ally) { const p = pet(36); if (p) put(node(p, 'me'), 2, top - 46); }
     const mx = ally ? W * .16 : W * .1, tap = lanes.querySelectorAll('.lane'); let hp = 100 - boost, pos = 0, base = null, done = 0, good = 0, run = 0, pose = 0, fly = 0, zap = 0, end = 0, shown = null;
-    const REP = .5, SEE = 1.4; // long enough for one whole rep, the same as --t on .me in style.css
+    const REP = .5, SEE = 1.4, FLY = H16 ? .3 : .22, flash = (x, y) => { put(pow, x - 26, y - 26); pow.classList.remove('on'); void pow.offsetWidth; pow.classList.add('on'); }; // long enough for one whole rep, the same as --t on .me in style.css
     const stand = m => { const k = m ? m.at : ''; // every hit starts a fresh rep
       if (k === shown) return; shown = k; me.innerHTML = m ? sprite(m.pose, 'upperA', look, size) : idle; if (ally) ally.innerHTML = m ? sprite(m.pose, 'upperB', partner[0], size, true) : pal; };
     const worth = (100 - boost) / notes.length; stand(null); bar(hp / 100); say(`You start with a ${boost} point hit!`); fly = .4;
     const judge = (n, q) => { // q: 2 perfect, 1 good, 0 missed
       n.over = true; done++; n.el?.classList.add(q ? 'hit' : 'miss'); setTimeout(() => n.el?.remove(), 260);
       if (!q) { run = 0; say(pick(['Shake it off!', 'Next one!', 'Keep going!'])); return; }
-      run++; good += q === 2 ? 1 : .75; hp = Math.max(3, hp - worth * (q === 2 ? 1.2 : .9) * (n.gold ? 2 : 1)); bar(hp / 100); stand(n); pose = REP; fly = .28; zap = .22; bolt.style.background = LANES[n.lane][1]; buzz(n.gold ? 50 : 15); sound(n.gold ? [784, 1175] : [q === 2 ? 660 : 523], .06);
+      run++; good += q === 2 ? 1 : .75; hp = Math.max(3, hp - worth * (q === 2 ? 1.2 : .9) * (n.gold ? 2 : 1)); bar(hp / 100); stand(n); pose = REP; zap = FLY; if (H16) bolt.classList.toggle('gold', !!n.gold); else bolt.style.background = LANES[n.lane][1]; buzz(n.gold ? 50 : 15); sound(n.gold ? [784, 1175] : [q === 2 ? 660 : 523], .06);
       say(`${n.name}! ${n.gold ? 'CRITICAL!' : q === 2 ? 'Perfect!' : 'Good!'}${run > 3 ? ` x${run}` : ''}`);
+    };
+    // The final blow: coil, dash in, and a spinning uppercut. The boss is thrown up, turns over, and comes down flat on its back.
+    let ko = 0, spin = null, hitIt = false, down = 0, cheer = false; const wide = H16 ? Math.round(size * H16.wide('spin', look.fem) / H16.wide('guard', look.fem)) : size, flat = H16?.hasFoe(stage.boss[0]) ? big * .24 : 0, from = mx - (ally ? W * .14 : 0), to = W - big - 4 - wide * .3, AIR = 1.15;
+    const lift = Math.max(24, Math.min(top * .36, top - wide - 2)), toss = Math.min(top * .72, top - big * .7), blaze = H16 ? node([0, 1, 2, 3].map(i => prop(`blaze:${i}`, null, Math.round(wide * .44))).join(''), 'bolt fire') : null; if (blaze) { blaze.hidden = true; st.insertBefore(blaze, me); }
+    const dust = () => { for (let i = 0; i < 8; i++) { const d = node('', 'dust'); d.style.cssText = `left:${W - big / 2 - 8}px;top:${top - 16}px;--x:${(i - 3.5) * big * .16}px;--y:${-10 - (i % 3) * 12}px`; setTimeout(() => d.remove(), 600); } };
+    const finale = dt => {
+      const was = ko; ko += dt; const at = s => was < s && ko >= s, ground = top - wide - 6; let x = from, y = 0, shake = 0;
+      if (ko < .35) x += Math.floor(ko / .05) % 2 * 2; else if (ko < .52) x = from + (to - from) * (ko - .35) / .17; else x = to + (from - to) * .7 * Math.max(0, Math.min(1, (ko - 1) / .48));
+      if (ko >= .52 && !hitIt) { hitIt = true; hp = 0; bar(0); thump(audio, 'big'); buzz(90); flash(to + wide * .62, top - wide * .55); say('FINAL BLOW!'); }
+      if (ko < .52) spin(0); else if (ko < .6) spin(1); else if (ko < 1.3) { spin(2 + Math.floor((ko - .6) / .065) % 6); } else if (ko < 1.48) spin(8); else if (ko < 1.75) spin(0);
+      if (ko >= .6 && ko < 1.48) y = Math.sin((ko - .6) / .88 * Math.PI) * lift;
+      if (ko >= 1.75 && !cheer) { cheer = true; me.classList.remove('still'); me.innerHTML = sprite('hooray', 'upperA', look, size); if (ally) ally.innerHTML = sprite('hooray', 'upperB', partner[0], size, true); } put(me, x, cheer ? top - size - 6 : ground - y);
+      if (blaze) { blaze.hidden = ko < .52 || ko > 1.25; const back = Math.floor((ko - .6) / .065) % 6; const left = back === 2 || back === 3; put(blaze, x + wide * (left ? .16 : .44), Math.max(0, ground - y + wide * .02), left ? 'scaleX(-1)' : ''); }
+      if (hitIt) { // up, over and down, then one small bounce
+        const u = Math.min(1, (ko - .52) / AIR), v = Math.max(0, Math.min(1, (ko - .52 - AIR) / .3)), h = 4 * u * (1 - u) * toss + 4 * v * (1 - v) * 18, turn = Math.round(u * 450 / 15) * 15; foe.classList.toggle('ouch', true);
+        if (u >= 1 && !down) { down = 1; thump(audio, 'big'); buzz([60, 30, 60]); dust(); } put(foe, W - big - 4, top - big - 6 + flat * u - h, `rotate(${turn}deg)`); if (u >= 1 && v < 1) shake = 4;
+      }
+      if (ko < .75 && hitIt) shake = 3; st.style.translate = shake ? `${Math.round(rand(-shake, shake))}px ${Math.round(rand(-shake, shake))}px` : '';
+      if (ko > 2.5) { st.style.translate = ''; finish(good / (notes.length * .9), `FINAL BLOW! ${stage.boss[0]} is beaten!`); }
     };
     const press = i => { if (over()) return; const b = tap[i]; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 110); const n = notes.find(x => !x.over && x.lane === i && Math.abs(x.at - pos) * len < .24); if (n) judge(n, Math.abs(n.at - pos) * len < .11 ? 2 : 1); };
     tap.forEach((b, i) => { on(b, 'pointerdown', e => { e.preventDefault(); press(i); }); on(b, 'click', e => { if (!e.detail) press(i); }); });
@@ -162,9 +181,10 @@ const PLAY = {
         n.el ||= Object.assign(node(sprite(n.pose, 'upperA', look, face), `note ${n.gold ? 'gold' : ''}`), { }); n.el.style.setProperty('--l', LANES[n.lane][1]); n.el.dataset.lane = n.lane; n.el.dataset.away = away.toFixed(3); put(n.el, lw * n.lane + (lw - face) / 2 - 3, top - 30 + (hit - top + 30) * (1 - away / SEE) - face / 2 - 3);
         if (away < -.24) judge(n, 0);
       }
-      pose -= dt; fly -= dt; zap -= dt; if (pose <= 0) stand(null);
-      put(me, mx - (ally ? W * .14 : 0), top - size - 6); if (ally) put(ally, mx + W * .06, top - size - 2); if (reel) foe.classList.toggle('ouch', fly > 0 || pose > 1); put(foe, W - big - 4 + (fly > 0 ? rand(-6, 8) : 0), top - big - 6); bolt.hidden = zap <= 0; put(bolt, mx + size * .7 + (W - big - mx - size * .7) * (1 - zap / .22), top - size * .55);
-      if (done === notes.length) { end += dt; if (end > .2 && !over()) { const m = notes.find(n => n.gold) || notes[0]; stand(m); pose = 9; hp = 0; bar(0); fly = 1; zap = .22; foe.classList.add('gone'); finish(good / (notes.length * .9), `FINAL BLOW! ${stage.boss[0]} is beaten!`); } }
+      if (ko > 0) return finale(dt);
+      pose -= dt; fly -= dt; if (zap > 0 && (zap -= dt) <= 0) { fly = .28; flash(W - big + big * .2, top - size * .5); } if (pose <= 0) stand(null);
+      put(me, mx - (ally ? W * .14 : 0), top - size - 6); if (ally) put(ally, mx + W * .06, top - size - 2); if (reel) foe.classList.toggle('ouch', fly > 0 || pose > 1); put(foe, W - big - 4 + (fly > 0 ? rand(-6, 8) : 0), top - big - 6); bolt.hidden = zap <= 0; put(bolt, mx + size * (H16 ? .45 : .7) + (W - big - mx - size * .7) * (1 - zap / FLY), top - size * (H16 ? .72 : .55));
+      if (done === notes.length && !over()) { end += dt; if (end > .35) { ko = .001; bolt.hidden = true; say('Now for the final blow...'); me.innerHTML = sprite('spin', 'upperA', look, wide); me.classList.add('still'); spin = flick(me); spin(0); foe.classList.add('ko'); } }
     };
   },
   dash({ pet, st, W, H, look, partner, say, bar, finish, stage, sound, on }) {

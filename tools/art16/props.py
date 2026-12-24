@@ -170,6 +170,23 @@ for i in range(3): # punch bag: at rest, dented where a straight lands, dented l
         else: c.p('14,84 37,84 37,90 12,90','ink',puff=3)
         x=22+(2 if i else 0);c.p(' '.join(f'{x+(8.4 if k%2==0 else 3.7)*np.sin(k*np.pi/5)},{58-(8.4 if k%2==0 else 3.7)*np.cos(k*np.pi/5)}' for k in range(10)),'gold',puff=3)
         c.b(29,26,2.2,20,'white',tone=3)
+for i in range(4): # fireball flying right, with a tail that licks up and down
+    @T(f'fire:{i}',64,38)
+    def _(c):
+        w=[0,2.6,0,-2.6][i];v=[2.2,0,-2.2,0][i];y=19
+        c.p(f'{4-v},{y+w} 16,{y-5+v} 8,{y-11-w} 24,{y-10+v*.6} 21,{y-17+abs(w)} 38,{y-14} 52,{y-12} 60,{y-4} 60,{y+5} 52,{y+12} 38,{y+14} 20,{y+16-abs(w)} 25,{y+10+v*.6} 7,{y+11-w} 17,{y+5+v}','red',smooth=1,tone=3)
+        c.p(f'{12+v},{y-w} 23,{y-4} 18,{y-9+v} 31,{y-8} 42,{y-11} 53,{y-8} 57,{y} 53,{y+8} 42,{y+11} 29,{y+9} 17,{y+8+v} 24,{y+4}','orange',smooth=1,tone=3)
+        c.p(f'{22-v},{y+w*.6} 32,{y-5} 43,{y-8} 52,{y-5} 54,{y} 52,{y+5} 43,{y+8} 32,{y+6}','gold',smooth=1,tone=4)
+        c.e(44+v*.5,y,6.6,5,'white',tone=5)
+        for x,q in((2+i*2,-9),(9-i,12),(1+i*3,3)): c.b(x,y+q,2.4,2.4,'orange',tone=4)
+for i in range(4): # the flame that follows the fist round in the final blow
+    @T(f'blaze:{i}',44,60)
+    def _(c):
+        w=[0,2,0,-2][i];v=[2,0,-2,0][i]
+        c.p(f'8,7 {15+w},2 26,3 {35+v},9 {41+w},19 {42+v},31 {38+w},43 {31+v},51 {20+w},58 {25+v},47 {21+w},45 {29+v},37 30,27 27,18 19,13 {11+v},14','red',smooth=1,tone=3)
+        c.p(f'12,8 21,5 30,9 {36+w*.5},19 {37+v*.5},30 {33+w},41 {27+v},48 {31+w*.5},36 33,27 29,16 21,11','orange',smooth=1,tone=3)
+        c.p(f'15,8 23,8 31,15 {34+w*.4},26 {32+v*.5},36 32,25 27,15 20,11','gold',smooth=1,tone=4)
+        for x,q in((14+i*2,50-i*3),(38-i,52+w),(6+i,20-i)): c.b(x,q,2.4,2.4,'orange',tone=4)
 @T('pow',44,44)
 def _(c):
     pts=lambda R,r,n=9:' '.join(f'{22+(R if k%2==0 else r)*np.sin(k*np.pi/n+.2)},{22-(R if k%2==0 else r)*np.cos(k*np.pi/n+.2)}' for k in range(2*n))

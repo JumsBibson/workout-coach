@@ -7,7 +7,7 @@ const ROOM = { city: 'city', beach: 'beach', dojo: 'temple', castle: 'castle', m
 export async function loadHd() {
   if (!art) { const r = await fetch('hd/art.json'); if (!r.ok) throw new Error('no art'); art = await r.json(); }
   if (globalThis.document) for (const f of [...BACK, 'gym', 'city', 'kitchen', ...BACK.map((_, i) => `map${i}`)]) fetch(`hd/${f}.png`).catch(() => {}); // so they are there offline too
-  return { sprite: hdSprite, foe, hasFoe, prop, back: BACK, hands };
+  return { sprite: hdSprite, foe, hasFoe, prop, back: BACK, hands, wide: (id, fem) => (fem ? art.fem : art.man)[id].w };
 }
 // Where both hands are in one picture of a pose, as parts of its width.
 const hands = (id, i, fem) => { const p = (fem ? art.fem : art.man)[id]; return p.f[i].W.map(([x, y]) => [x / p.w, y / p.w]); };
@@ -174,11 +174,12 @@ function hats(look, front, put, chef) {
   }
   return g.size;
 }
-function headOf(o, front) {
+function headOf(o, front, away) {
   const g = new Map(), put = (x, y, m, t) => g.set(at(x, y), [m, t]);
   const f = o.boss ? BOSS : o.fem ? FEM[front ? 'front' : 'side'] : front ? FRONT : SIDE;
   f.rows.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') put(f.x + i, f.y + j, ...K[c]); }));
   if (o.beard) for (const [k, [m]] of g) { const [x, y] = xy(k); if (m === 'skin' && (y > 4 || (y > 1 && (front ? Math.abs(x + .5) > 4 : x < -2 && x > -6)))) g.set(k, ['hair', y > 6 ? 1 : 2]); }
+  if (away) for (const [k] of g) { const [, y] = xy(k); g.set(k, y > 6 || o.style === 'bald' ? ['skin', 2] : ['hair', o.style === 'buzz' ? 2 : 3]); } // the back of the head
   const covered = o.hat || (o.top && !['phones', 'flower', 'halo'].includes(o.top)) || ['crown', 'ninja', 'space'].includes(o.fit) || o.chef, cut = CUT[o.style] || (o.boss ? CUT.spiky : CUT.short), [shape, lights] = cut[front ? 'front' : 'side'] || cut.side;
   const hair = o.hairAs || 'hair', wave = (x, y) => x + (y < -10 ? o.sway || 0 : 0), hairAt = t => (x, y) => { if (covered && (y < -5 || Math.abs(x) > (['tail', 'long', 'pigtails', 'dreads', 'mullet', 'braids', 'bob'].includes(o.style) ? 22 : 10))) return; const k = at(wave(x, y), y); if (t < 4 || g.get(k)?.[0] === hair) g.set(k, [hair, Math.floor(t)]); };
   if (o.style === 'spiky' && !o.boss) {
@@ -188,7 +189,7 @@ function headOf(o, front) {
     const own = [...g].filter(([, c]) => c[0] === hair); for (const [k] of own) { const [x, y] = xy(k); if (o.style !== 'buzz' && g.get(at(x, y + 1))?.[0] !== hair && g.get(k)[1] === 3) g.set(k, [hair, 2]); }
     for (const [X, Y, r, tie] of cut.balls?.(front) || []) for (let x = Math.floor(X - r); x <= X + r; x++) for (let y = Math.floor(Y - r); y <= Y + r; y++) { // a curl, bead or knot
       const d = Math.hypot(x - X, y - Y); if (d > r) continue; const t = d > r - 1 ? (x - X + y - Y > 0 ? 1 : 2) : x - X + y - Y < -r * .35 ? 4 : 3; if (tie) put(x, y, tie, t); else hairAt(Math.min(t, 3.9))(x, y), t === 4 && g.get(at(wave(x, y), y))?.[0] === hair && g.set(at(wave(x, y), y), [hair, 4]); } }
-  if (o.glasses) { const row = o.fem ? 2 : 1; for (const [a, b] of front ? [[-6, -2], [1, 5]] : [[-4, 1], [3, 6]]) for (let x = a; x <= b; x++) for (let y = row - 1; y <= row + 3; y++) if (x === a || x === b || y === row - 1 || y === row + 3) put(x, y, 'dark', 1); if (front) { put(-1, row, 'dark', 1); put(0, row, 'dark', 1); } else { put(2, row, 'dark', 1); for (let x = -7; x < -4; x++) put(x, row, 'dark', 1); } }
+  if (o.glasses && !away) { const row = o.fem ? 2 : 1; for (const [a, b] of front ? [[-6, -2], [1, 5]] : [[-4, 1], [3, 6]]) for (let x = a; x <= b; x++) for (let y = row - 1; y <= row + 3; y++) if (x === a || x === b || y === row - 1 || y === row + 3) put(x, y, 'dark', 1); if (front) { put(-1, row, 'dark', 1); put(0, row, 'dark', 1); } else { put(2, row, 'dark', 1); for (let x = -7; x < -4; x++) put(x, row, 'dark', 1); } }
   hats(o, front, put, o.chef); o.extra?.(put);
   for (const k of [...g.keys()]) { const [x, y] = xy(k); for (const [a, b] of NEAR) if (!g.has(at(x + a, y + b))) g.set(at(x + a, y + b), ['dark', 0]); }
   return g;
@@ -219,7 +220,8 @@ function cape(f, i, front) { // hangs from the shoulders and swings a little
 }
 function frames(id, p, pal, head, opt = {}) {
   const pic = paint(pal), colour = ([m, t]) => hex((pal[m] || FIXED[m] || FIXED.dark)[t]), order = p.pp ? [0, 1, 2, 1] : p.f.map((_, i) => i), n = order.length;
-  const heads = new Map(), draw = f => { const key = `${f.r}${f.m}${f.b || 0}`; if (!heads.has(key)) { const g = headOf({ ...head, sway: f.b }, f.r), t = new Map(), turn = TURN[f.m]; for (const [k, c] of g) { const [x, y] = xy(k), [a, b] = turn(p.flip ? x : x, y); t.set(at(p.flip ? -a : a, b), c); } heads.set(key, runs(t, colour)); } return `<g transform="translate(${f.h[0]} ${f.h[1]})">${heads.get(key)}</g>`; };
+  const heads = new Map(), draw = f => { const key = `${f.r}${f.m}${f.b || 0}`; if (!heads.has(key)) { const g = headOf({ ...head, sway: f.b }, f.r === 1 || f.r === 2, f.r === 2), t = new Map(), turn = TURN[f.m], flip = p.flip ? f.r !== 3 : f.r === 3; // 0 looks right, 1 at us, 2 away and 3 left
+    for (const [k, c] of g) { const [x, y] = xy(k), [a, b] = turn(x, y); t.set(at(flip ? -a : a, b), c); } heads.set(key, runs(t, colour)); } return `<g transform="translate(${f.h[0]} ${f.h[1]})">${heads.get(key)}</g>`; };
   return p.f.map((f, i) => { const back = opt.cape ? `<g transform="translate(60 60)">${runs(cape(f, i, f.r), colour)}</g>` : ''; return order.map((o, j) => o === i ? j : -1).filter(j => j >= 0).map((j, copy) => copy ? `<g class="hf h${n}" style="--i:${j}"><use href="#${opt.uid}-${i}"/></g>` : `<g class="hf h${n} ${j ? '' : 'first'}" style="--i:${j}"><g id="${opt.uid}-${i}">${back}${img(p, pic(p.w, p.h, f.d))}${draw(f)}${f.o ? img(p, pic(p.w, p.h, f.o)) : ''}</g></g>`).join(''); }).join('');
 }
 let uid = 0; const cache = new Map();

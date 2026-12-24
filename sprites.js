@@ -103,12 +103,11 @@ function raster(f, look, front) {
   else line(f.S, f.H, 'shirt', look.fem ? 3 : 4);
   if (look.fit === 'stripe') { if (front) for (let y = f.S[1] + 1; y < f.H[1]; y += 3) rect(f.S[0] + 2, y, f.S2[0] - f.S[0] - 3, 1, 'extra'); else line([f.S[0], f.S[1] + 1], f.H, 'extra', 1); }
   const turn = HEADS[f.face || 'up'], at = (u, v, c) => { const [x, y] = turn(u, v); px(f.D[0] + x, f.D[1] + y, c); };
-  drawFace(at, look, front); drawGear(at, look, front); drawEyes(at, look, front);
+  const looks = front || !!f.turned; drawFace(at, look, looks); if (f.turned === 'away') for (let u = -3; u <= 2; u++) for (let v = -3; v <= 1; v++) at(u, v, look.style === 'bald' ? 'skin' : 'hair'); drawGear(at, look, looks); if (f.turned !== 'away') drawEyes(at, look, looks);
   arm(f.S, f.E, f.W);
   if (f.E2) arm(f.S2 || f.S, f.E2, f.W2);
   kit(f.kit);
-
-  return g;
+  return f.flip ? new Map([...g].map(([k, c]) => [k - k % N + N - 1 - k % N, c])) : g;
 }
 
 /* ---------- pose helpers ---------- */
@@ -372,6 +371,11 @@ POSES.box = [boxer(), boxer({ S: [12, 13], D: [14, 8], E: [13, 18], W: [16, 13],
   boxer({ S: [11, 12], D: [13, 7], E: [6, 12], W: [8, 9] }), boxer({ S: [15, 12], D: [16, 7], H: [12, 19], E: [21, 9], W: [27, 12], E2: [18, 16], W2: [20, 13], K: [16, 24], F: [17, 29] }),
   boxer({ S: [13, 15], D: [16, 10], H: [11, 21], K: [15, 25], E: [12, 20], W: [16, 22], W2: [20, 13] }), boxer({ S: [14, 11], D: [15, 6], H: [12, 18], E: [20, 14], W: [23, 6], W2: [18, 11] }),
   boxer({ S: [13, 15], D: [15, 10], H: [11, 21], K: [16, 25], E: [13, 20], W: [17, 15], E2: [17, 19], W2: [20, 14] }), boxer({ S: [13, 20], D: [15, 15], H: [10, 24], K: [17, 26], F: [17, 29], K2: [8, 27], F2: [5, 29], E: [13, 24], W: [17, 20], E2: [17, 24], W2: [20, 19] })];
+POSES.guard = POSES.box.slice(0, 2);
+// The final blow: coil down, launch, turn all the way round on the way up, and come back down.
+const rise = { S: [14, 13], H: [14, 20], D: [15, 8], K: [13, 25], F: [12, 29], K2: [18, 22], F2: [16, 26], E: [18, 9], W: [18, 3], E2: [12, 17], W2: [16, 18], bare: true };
+POSES.spin = [{ ...rise, S: [14, 20], H: [11, 24], D: [16, 15], K: [17, 26], F: [18, 29], K2: [8, 26], F2: [5, 29], E: [10, 23], W: [8, 27], E2: [18, 23], W2: [21, 19] }, { ...rise, S: [14, 15], H: [12, 21], D: [16, 10], K: [16, 25], F: [18, 29], K2: [9, 24], F2: [6, 29], E: [17, 19], W: [21, 15], E2: [16, 20], W2: [19, 17] },
+  rise, { ...rise, turned: 'us' }, { ...rise, flip: true }, { ...rise, flip: true, E2: [11, 16], W2: [13, 19] }, { ...rise, turned: 'away' }, { ...rise, E2: [11, 16], W2: [13, 19] }, { ...rise, K: [12, 24], F: [10, 28], F2: [18, 28], E: [12, 17], W: [15, 13], E2: [19, 16], W2: [22, 13] }];
 // Running with both hands up to catch.
 const reach = { E: [18, 8], W: [20, 4], E2: [21, 9], W2: [24, 5], bare: true };
 POSES.catch = [{ ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [18, 22], F: [19, 28], K2: [11, 23], F2: [6, 24] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [14, 24], F: [13, 29], K2: [16, 23], F2: [11, 25] },

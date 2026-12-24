@@ -36,7 +36,7 @@ test('a full week earns one stage, and an opened chest is kept and survives sync
 });
 test('every game and boss has its own tune, and each one is written correctly', async () => {
   const { TUNES } = await import('../music.js'), ids = [...L.GAMES, L.DASH].map(g => g[0]).concat(L.BOSSES.map((_, i) => `boss${i}`)); assert.deepEqual(Object.keys(TUNES).sort(), ids.sort());
-  for (const [id, t] of Object.entries(TUNES)) { const boss = /boss/.test(id); assert.equal(t.lead.length, boss ? 16 : 8, id); assert.equal(t.chords.length, t.lead.length, id); if (boss) assert.ok(t.bpm >= 148 && t.key > 40, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[0-9abc.-]+$/); assert.notEqual(r[0], '-'); } }
+  for (const [id, t] of Object.entries(TUNES)) { const boss = /bo(ss|x)/.test(id); assert.equal(t.lead.length, boss ? 16 : 8, id); assert.equal(t.chords.length, t.lead.length, id); if (boss) assert.ok(t.bpm >= (id === 'box' ? 130 : 148) && t.key > 40, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[0-9abc.-]+$/); assert.notEqual(r[0], '-'); } }
   assert.equal(new Set(Object.values(TUNES).map(t => t.lead.join())).size, 12);
 });
 test('exercises done that week become attacks in the right lanes, and new bests are gold', async () => {
@@ -55,7 +55,7 @@ test('both partners wear down the team boss, and each gets one chest for it', ()
 });
 test('the fight chart uses every exercise and leaves time to react', async () => {
   const { chart } = await import('../game.js'), mk = n => [...Array(n)].map((_, i) => ({ name: 'm' + i, lane: i % 4 }));
-  for (const [n, len, bar] of [[1, .21, 8], [5, .165, 8], [24, .19, 8], [60, .2, 8]]) { const c = chart(mk(n), len, bar, 9); assert.ok(c.length <= 30); assert.ok(c.at(-1).at * len < 20); assert.equal(new Set(c.map(x => x.name)).size, Math.min(n, 30)); assert.ok(c.every((x, i) => !i || (x.at - c[i - 1].at) * len > .3)); assert.ok(c[0].at * len >= 1.55); }
+  for (const [n, len, bar] of [[1, .21, 8], [5, .165, 8], [24, .19, 8], [60, .2, 8]]) { const c = chart(mk(n), len, bar, 9); assert.ok(c.length <= 60); assert.ok(c.at(-1).at * len > 16 && c.at(-1).at * len < 36); assert.equal(new Set(c.map(x => x.name)).size, Math.min(n, 60)); assert.ok(c.every((x, i) => !i || (x.at - c[i - 1].at) * len > .3)); assert.ok(c[0].at * len >= 1.55); }
 });
 test('the companion hatches after one full week and only ever grows', () => { const names = [0, 1, 4, 8, 16].map(w => L.stageOf(w)[1]); assert.equal(new Set(names).size, 5); const w = [...Array(20)].map((_, i) => +L.buddy(i, 1, 48).match(/width="(\d+)"/)[1]); assert.ok(w.slice(1).every((x, i) => i < 1 || x >= w[i])); assert.equal(L.areaOf(4).name, 'Sunny Beach'); });
 test('real team damage reaches the partner', async () => {

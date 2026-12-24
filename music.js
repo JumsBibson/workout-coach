@@ -8,7 +8,8 @@ const B = (bpm, key, scale, wave, bass, drums, chords, riffs) => { const r = rif
 export const TUNES = {
   catch: T(132, 60, 'major', 'square', 'bounce', 'k.h.s.h.', '15641541', '3.5.8.5. 7.5.9.7. 8.6.a.8. 6.4.8-6. 5.3.8.a. 9.7.5.7. 6.8.6.4. 5.3.1--.'),
   rope: T(120, 55, 'major', 'square', 'half', 'k.hhs.hh', '11415415', '1.35.3.1 5.53.1.. 4.68.6.4 3.53.1.. 2.57.5.2 4.64.6.8 5.35.8.5 7.5.2.5.'),
-  box: T(150, 52, 'minor', 'sawtooth', 'pump', 'k.s.k.s.', '11671145', '1.11.3.1 5.55.4.3 6.66.8.6 7.77.9.7 8.88.a.8 5.55.3.1 4.66.8.6 5.77.9.7'),
+  // Club music for the boxing: a kick on every beat, claps, and a bass that jumps around between them.
+  box: B(130, 52, 'dorian', 'sawtooth', 'club', 'k.x.k.xk', '1111446611774677', '0.47.4.2 .2.4-.70 4.4.27-. .4.6.7.9 7.7b.9.7 9--.7.4. .7.79.b- b.9.7.6.'),
   dash: T(138, 55, 'dorian', 'square', 'walk', 'k.hsk.hs', '14147414', '1.3.5.85 6.4.6.8. 5.3.1.35 6-6.4.2. 7.9.7.42 6.8.6.46 5.8.a.85 4.2.1-..'),
   boss0: B(152, 50, 'minor', 'square', 'gallop', 'k.s.kks.', '1167114567116755', '0.04.3.2 4-2.0.2. 4.5.6.7- 7-6.4.2. 7--6.4-- 7.8.9-7. 4.6.7--. 9.8.7.6.'),
   boss1: B(160, 52, 'dorian', 'square', 'octave', 'k.s.k.sk', '1414114747471155', '0.2.4.42 .4.2.0.- 5.4.2.4. 7.7-4.2. 4--4.5.7 7--5.4-- 9--7.5.4 7.6.5.4.'),
@@ -19,7 +20,7 @@ export const TUNES = {
   boss6: B(150, 47, 'harmonic', 'sawtooth', 'octave', 'k.skk.s.', '1161145567451655', '0-0.3-2. 0-2.4--. 7-6.4-2. 6-7.9--. 7--.9-7. 4--.7-4. b--.9-7. 9.7.6.7.'),
   boss7: B(166, 53, 'minor', 'square', 'drive', 'kxs.k.sk', '6711671167154475', '4.2.4.7. 7-.46-4. 9.7.6.4. 7-.9b-9. 7.9.b.9. 7.6.4.6. b-.97-9. 7.7.9.b.'),
 };
-const BASS = { pump: [0, 0, 0, 0, 0, 0, 0, 0], octave: [0, 7, 0, 7, 0, 7, 0, 7], bounce: [0, , 4, , 0, , 4,], half: [0, , , 0, , , 4,], walk: [0, , 2, , 4, , 5,], gallop: [0, [0, 0], 0, [0, 0], 0, [0, 0], 7, [4, 2]], drive: [0, 0, 7, 0, 0, 7, 0, [7, 4]] };
+const BASS = { club: [[0, null], [null, 0], [7, null], [0, null], [null, 0], [7, 0], [null, 4], [6, 7]], pump: [0, 0, 0, 0, 0, 0, 0, 0], octave: [0, 7, 0, 7, 0, 7, 0, 7], bounce: [0, , 4, , 0, , 4,], half: [0, , , 0, , , 4,], walk: [0, , 2, , 4, , 5,], gallop: [0, [0, 0], 0, [0, 0], 0, [0, 0], 7, [4, 2]], drive: [0, 0, 7, 0, 0, 7, 0, [7, 4]] };
 const hz = (t, step, octave = 0) => 440 * 2 ** ((t.key + octave * 12 + SCALE[t.scale][(step % 7 + 7) % 7] + 12 * Math.floor(step / 7) - 69) / 12);
 
 let hiss = null;
@@ -57,7 +58,7 @@ export function step(ctx, out, t, n, at, len, style = 8, echo = out) {
     if (big) { const l = [fm(ctx, echo, f, at, long, .15, 1, 2.6, .45), fm(ctx, out, f, at, long, .07, 2, 1.6, .4, 9)]; if (hold > 2) l.forEach(o => { for (let k = 0; k < 6; k++) o.frequency.setValueAtTime(f * (k % 2 ? 1.006 : .995), at + long * (.35 + k * .1)); }); if (t.boss && late) fm(ctx, out, hz(t, s - 2, up), at, long, .06, 1, 2, .4, -7); }
     else { voice(ctx, out, t.wave, f, at, long, t.wave === 'triangle' ? .2 : t.boss ? .085 : .07); if (t.boss && late) voice(ctx, out, 'square', hz(t, s - 2, up), at, long, .03); }
   }
-  low.forEach((x, k) => { if (x === undefined) return; const f = hz(t, chord + x, t.key > 54 ? -2 : -1), when = at + k * beat; if (big) { fm(ctx, out, f, when, beat * .82, .3, 1, 3.4, .12); voice(ctx, out, 'sine', f, when, beat * .9, .14); } else voice(ctx, out, 'triangle', f, when, beat * .9, .24); });
+  low.forEach((x, k) => { if (x == null) return; const f = hz(t, chord + x, t.key > 54 ? -2 : -1), when = at + k * beat; if (big) { fm(ctx, out, f, when, beat * .82, .3, 1, 3.4, .12); voice(ctx, out, 'sine', f, when, beat * .9, .14); } else voice(ctx, out, 'triangle', f, when, beat * .9, .24); });
   // The chord: a quick run of notes in 8-bit, and in 16-bit a held brass chord with a bell pattern over it.
   if (!t.boss && !big) voice(ctx, out, 'square', hz(t, chord + [0, 2, 4, 2][n % 4], 1), at + len / 2, len * .4, .014);
   else if (!big) for (const k of [0, 1]) voice(ctx, out, 'square', hz(t, chord + [0, 2, 4, 7][(n * 2 + k) % 4], 1), at + k * len / 2, len * .42, .024);
