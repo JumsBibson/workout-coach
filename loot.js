@@ -71,7 +71,8 @@ export const HATS = {
   cap: ['Red cap', 'Rare'], beanie: ['Bobble hat', 'Rare'], phones: ['Headset', 'Rare'], cowboy: ['Cowboy hat', 'Rare'], flower: ['Flower crown', 'Rare'],
   top: ['Top hat', 'Epic'], pirate: ['Pirate hat', 'Epic'], viking: ['Viking helmet', 'Epic'], wizard: ['Wizard hat', 'Legendary'], halo: ['Halo', 'Legendary'],
 };
-export const LOOT = { ...Object.fromEntries(Object.entries(HATS).map(([k, v]) => ['hat:' + k, v])), ...Object.fromEntries(Object.entries(PETS).map(([k, v]) => ['pet:' + k, v])), ...Object.fromEntries(Object.entries(DECOR).map(([k, v]) => ['room:' + k, v])) };
+export const LOOT = { ...Object.fromEntries(Object.entries(HATS).map(([k, v]) => ['hat:' + k, v])), ...Object.fromEntries(Object.entries(PETS).map(([k, v]) => ['pet:' + k, v])), ...Object.fromEntries(Object.entries(DECOR).map(([k, v]) => ['room:' + k, v])), 'pet:buddy': ['Dragon egg', 'Very rare'] };
+export const EGG = 'pet:buddy';
 export const PRICE = { Rare: 300, Epic: 500, Legendary: 900 };
 export const pet = (id, size = 48) => Object.hasOwn(PETS, id) ? prop(`pet:${id}`, PETS[id][2], size, 'pet') : '';
 const CHEST = [M('........ ........ ..nnnnnn .nNNNNNN nNnnnnnn nNnnnnnn yyyyyyyy nNnnnnyy nNnnnnyk nNnnnnyy nNnnnnnn nNnnnnnn yyyyyyyy'), M('.nnnnnnn nNNNNNNN nNnnnnnn yyyyyyyy kkkkkyyy kkkyywww kyywwwww yyyyyyyy nNnnnnyy nNnnnnyy nNnnnnnn nNnnnnnn yyyyyyyy')];
@@ -107,8 +108,11 @@ export const bossOf = s => ({ ...s, id: 'boss', title: s.foe, how: 'Your own exe
 // Coins always, and sometimes something to wear or a pet. Never a repeat, and never a third empty chest in a row.
 export const CHANCE = .4;
 const WEIGHT = { Rare: 6, Epic: 3, Legendary: 1 };
-export function openChest(score, owned, empties, rnd = Math.random) {
-  const left = Object.keys(LOOT).filter(k => !owned.includes(k)), coins = 50 + Math.round(Math.max(0, Math.min(1, score)) * 10) * 10;
+// The dragon egg only comes from a weekly chest. It starts out rare, and every chest without it makes the next one a little likelier.
+export const eggChance = opened => Math.min(.5, .08 + opened * .02);
+export function openChest(score, owned, empties, rnd = Math.random, egg = 0) {
+  const left = Object.keys(LOOT).filter(k => !owned.includes(k) && k !== EGG), coins = 50 + Math.round(Math.max(0, Math.min(1, score)) * 10) * 10;
+  if (egg && !owned.includes(EGG) && rnd() < egg) return { coins, item: EGG };
   if (!left.length || !(empties >= 2 || rnd() < CHANCE)) return { coins, item: null };
   const w = left.map(k => WEIGHT[LOOT[k][1]]); let r = rnd() * w.reduce((a, b) => a + b, 0);
   return { coins, item: left[Math.max(0, w.findIndex(x => (r -= x) < 0))] };

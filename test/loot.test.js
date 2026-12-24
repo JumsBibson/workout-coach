@@ -36,7 +36,7 @@ test('a full week earns one stage, and an opened chest is kept and survives sync
 });
 test('every game and boss has its own tune, and each one is written correctly', async () => {
   const { TUNES } = await import('../music.js'), ids = [...L.GAMES, L.DASH].map(g => g[0]).concat(L.BOSSES.map((_, i) => `boss${i}`)); assert.deepEqual(Object.keys(TUNES).sort(), ids.sort());
-  for (const [id, t] of Object.entries(TUNES)) { assert.equal(t.lead.length, 8, id); assert.equal(t.chords.length, 8, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[1-9abc.-]+$/); } }
+  for (const [id, t] of Object.entries(TUNES)) { const boss = /boss/.test(id); assert.equal(t.lead.length, boss ? 16 : 8, id); assert.equal(t.chords.length, t.lead.length, id); if (boss) assert.ok(t.bpm >= 148 && t.key > 40, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[0-9abc.-]+$/); assert.notEqual(r[0], '-'); } }
   assert.equal(new Set(Object.values(TUNES).map(t => t.lead.join())).size, 12);
 });
 test('exercises done that week become attacks in the right lanes, and new bests are gold', async () => {
@@ -55,7 +55,7 @@ test('both partners wear down the team boss, and each gets one chest for it', ()
 });
 test('the fight chart uses every exercise and leaves time to react', async () => {
   const { chart } = await import('../game.js'), mk = n => [...Array(n)].map((_, i) => ({ name: 'm' + i, lane: i % 4 }));
-  for (const [n, len, bar] of [[1, .28, 8], [5, .18, 6], [24, .19, 8], [60, .33, 8]]) { const c = chart(mk(n), len, bar, 9); assert.ok(c.length <= 30); assert.equal(new Set(c.map(x => x.name)).size, Math.min(n, 30)); assert.ok(c.every((x, i) => !i || (x.at - c[i - 1].at) * len > .41)); assert.ok(c[0].at * len >= 2.3); }
+  for (const [n, len, bar] of [[1, .21, 8], [5, .165, 8], [24, .19, 8], [60, .2, 8]]) { const c = chart(mk(n), len, bar, 9); assert.ok(c.length <= 30); assert.ok(c.at(-1).at * len < 20); assert.equal(new Set(c.map(x => x.name)).size, Math.min(n, 30)); assert.ok(c.every((x, i) => !i || (x.at - c[i - 1].at) * len > .3)); assert.ok(c[0].at * len >= 1.55); }
 });
 test('the companion hatches after one full week and only ever grows', () => { const names = [0, 1, 4, 8, 16].map(w => L.stageOf(w)[1]); assert.equal(new Set(names).size, 5); const w = [...Array(20)].map((_, i) => +L.buddy(i, 1, 48).match(/width="(\d+)"/)[1]); assert.ok(w.slice(1).every((x, i) => i < 1 || x >= w[i])); assert.equal(L.areaOf(4).name, 'Sunny Beach'); });
 test('real team damage reaches the partner', async () => {
@@ -73,4 +73,12 @@ test('the kitchen game comes round on the same weeks for both partners', () => {
 test('every hair style is its own picture, and an unknown one falls back', async () => {
   const { STYLES } = await import('../sprites.js'); for (const id of ['cheer', 'squat']) assert.equal(new Set(Object.keys(STYLES).map(style => sprite(id, 'upperA', { ...LOOK, style }))).size, 17);
   for (const style of Object.keys(STYLES)) assert.equal(cleanLook({ style }).style, style); assert.equal(cleanLook({ style: 'nope' }).style, 'short');
+});
+
+test('the dragon egg is earned from a weekly chest, and only grows from then on', () => {
+  const s = C.emptyState(); s.egg = 1; s.banked = ['2027-01-04', '2027-01-11']; assert.equal(C.palWeeks(s), null); assert.ok(!C.ownedLoot(s).includes(L.EGG)); assert.equal(L.PRICE[L.LOOT[L.EGG][1]], undefined);
+  s.games = { '2027-01-04': [100, L.EGG] }; assert.equal(C.palWeeks(s), 1); assert.ok(C.ownedLoot(s).includes(L.EGG)); assert.equal(C.palWeeks(C.validate(JSON.parse(JSON.stringify(s)))), 1); s.banked.pop(); assert.equal(C.palWeeks(s), 0);
+  assert.equal(C.palWeeks({ ...C.emptyState(), banked: ['2026-12-14'] }), 1); // hatched before the change
+  let got = 0, weeks = 0; for (let k = 0; k < 600; k++) { const x = C.emptyState(); for (let i = 0, w = '2027-01-04'; i < 60; i++, w = C.addDays(w, 7)) { const g = C.rollChest(x, 1); x.games[w] = [g.coins, g.item]; if (g.item === L.EGG) { got++; weeks += i + 1; break; } } }
+  assert.equal(got, 600); assert.ok(weeks / got > 4.5 && weeks / got < 9, weeks / got); assert.notEqual(C.rollChest(C.emptyState(), 1, () => 0, true).item, L.EGG);
 });

@@ -1,7 +1,7 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
 import { SPORTS, poseOf, addOwn, calories, cleanAnswers } from './plan.js';
-import { LOOT, PRICE, TEAM, EGGS, stageFor, kitchen, openChest } from './loot.js';
+import { LOOT, PRICE, TEAM, EGGS, EGG, eggChance, stageFor, kitchen, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
 import { baseTargets, cleanFood, cleanMate, okLink } from './meals.js';
 
@@ -176,7 +176,13 @@ export const fullWeeks = state => [...new Set([...(state.banked || []), ...[...n
 /* ---------- bonus stages: one for each full week, played whenever you like ---------- */
 // state.games is { Monday: [coins, thing found or null] }, state.prizes is the same for team bosses, and state.bought is { thing: price }. A chest that has been opened is never taken back.
 const chests = state => [...Object.values(state.games || {}), ...(state.prizes || [])];
-export const ownedLoot = state => [...new Set([...chests(state).map(g => g[1]).filter(Boolean), ...Object.keys(state.bought || {})])];
+export const ownedLoot = state => [...new Set([...chests(state).map(g => g[1]).filter(Boolean), ...Object.keys(state.bought || {}), ...(palWeeks(state) === null ? [] : [EGG])])];
+// How many full weeks the dragon has had since its egg was found, or null without one. Anyone whose egg had hatched before eggs moved into chests keeps it.
+const EGG_MOVED = '2026-12-21';
+export function palWeeks(state) {
+  const full = fullWeeks(state), found = Object.keys(state.games || {}).filter(w => state.games[w][1] === EGG).sort()[0];
+  if (full.some(w => w < EGG_MOVED)) return full.length; return found ? full.filter(w => w > found).length : null;
+}
 export const coins = state => Math.max(0, chests(state).reduce((n, g) => n + g[0], 0) - Object.values(state.bought || {}).reduce((n, p) => n + p, 0));
 export function buy(state, item) {
   const price = PRICE[LOOT[item]?.[1]]; if (!price || ownedLoot(state).includes(item) || coins(state) < price) return false;
@@ -188,7 +194,7 @@ export function nextStage(state, today) {
 }
 export function rollChest(state, score, rnd, sure) {
   let empties = sure ? 2 : 0; for (const w of Object.keys(state.games).sort().reverse()) { if (state.games[w][1]) break; empties++; }
-  return openChest(score, ownedLoot(state), empties, rnd);
+  return openChest(score, ownedLoot(state), empties, rnd, sure ? 0 : eggChance(Object.keys(state.games).length));
 }
 // A boss is fought with what you actually trained that week. Each exercise is an attack in one of four lanes: push, pull, legs, or core and activities. New bests are critical hits.
 const LANE = [new Set('bench db-bench chest-press decline dips incline-db pushup inc-pushup close-pushup ohp db-press pike lateral band-lateral pushdown db-tri incline-bar pec-fly db-fly machine-press cable-lateral cable-tri skull'.split(' ')), new Set('cs-row cable-row db-row band-row superman pullup pulldown band-pulldown curl band-curl face-pull rear-fly pull-apart bar-row machine-row chinup close-pulldown rev-fly hammer bar-curl cable-curl'.split(' ')), null, new Set('crunch knee-raise dead-bug floor-crunch leg-raise'.split(' '))];

@@ -313,16 +313,16 @@ const wardrobe = level => { const opt = (k, set) => Object.entries(set).map(([v,
   return `<p class="dim">${nx ? `Next: ${nx[0]} at level ${nx[1]}.` : 'You have unlocked everything.'}</p><p>Outfit</p><div class="chips two-up">${opt('fit', FITS)}</div><p>Background</p><div class="chips two-up">${opt('room', ROOMS)}</div>`; };
 function lootBox() {
   const mine = C.ownedLoot(state), have = k => ui.unlock || mine.includes(k), l = state.look, chip = (item, on, art, name, rare) => `<button class="chip" data-act="use" data-v="${item}" aria-pressed="${on}">${art}<span>${name}${rare ? `<small>${rare}</small>` : ''}</span></button>`;
-  const set = (kind, all) => Object.keys(all).filter(id => have(`${kind}:${id}`)), none = t => `<p class="dim">${t}</p>`, weeks = C.fullWeeks(state).length, hats = set('hat', HATS), room = set('room', DECOR);
+  const set = (kind, all) => Object.keys(all).filter(id => have(`${kind}:${id}`)), none = t => `<p class="dim">${t}</p>`, weeks = C.palWeeks(state), hats = set('hat', HATS), room = set('room', DECOR);
   return `<p>Hats</p>${hats.length ? `<div class="chips two-up">${chip('hat:none', !l.top, sprite('cheer', 'upperA', { ...l, top: undefined, trying: true }, 48), 'None')}${hats.map(id => chip(`hat:${id}`, l.top === id, sprite('cheer', 'upperA', { ...l, top: id, trying: true }, 48), ...HATS[id])).join('')}</div>` : none('None yet.')}
-    <p>Pets</p><div class="chips two-up">${chip('pet:buddy', !l.pet, petArt(40, 'buddy'), stageOf(weeks)[1], 'Yours')}${set('pet', PETS).map(id => chip(`pet:${id}`, l.pet === id, pet(id, 44), ...PETS[id])).join('')}${chip('pet:none', l.pet === 'none', '', 'None')}</div>
+    <p>Pets</p><div class="chips two-up">${weeks === null ? '' : chip('pet:buddy', !l.pet, petArt(40, 'buddy'), stageOf(weeks)[1], 'Yours')}${set('pet', PETS).map(id => chip(`pet:${id}`, l.pet === id, pet(id, 44), ...PETS[id])).join('')}${chip('pet:none', l.pet === 'none', '', 'None')}</div>
     <p>Room</p>${room.length ? `<div class="chips two-up">${room.map(id => chip(`room:${id}`, l.den?.[DECOR[id][3]] === id, decor(id, 44), ...DECOR[id])).join('')}</div>` : none('None yet.')}`;
 }
 function shopBox() {
-  const mine = C.ownedLoot(state), purse = C.coins(state), l = Object.keys(LOOT).filter(k => !mine.includes(k)).sort((a, b) => PRICE[LOOT[a][1]] - PRICE[LOOT[b][1]]);
+  const mine = C.ownedLoot(state), purse = C.coins(state), l = Object.keys(LOOT).filter(k => !mine.includes(k) && PRICE[LOOT[k][1]]).sort((a, b) => PRICE[LOOT[a][1]] - PRICE[LOOT[b][1]]);
   return `<p class="dim">Win coins in the games at the end of each week, then pick what you want.</p>${l.length ? `<div class="chips two-up">${l.map(k => { const [kind, id] = k.split(':'), p = PRICE[LOOT[k][1]]; return `<button class="chip" data-act="buy" data-v="${k}" ${purse >= p ? '' : 'disabled'}>${kind === 'hat' ? sprite('cheer', 'upperA', { ...state.look, top: id, trying: true }, 48) : kind === 'pet' ? pet(id, 44) : decor(id, 44)}<span>${LOOT[k][0]}<small>${p} coins</small></span></button>`; }).join('')}</div>` : '<p>You own everything.</p>'}`;
 }
-const growLine = () => { const w = C.fullWeeks(state).length, nx = nextGrow(w); return w === 0 ? 'Your egg hatches after your first full week.' : nx ? `Your ${stageOf(w)[1].toLowerCase()} grows up again in ${nx[0] - w} full week${nx[0] - w === 1 ? '' : 's'}.` : 'Your dragon is fully grown.'; };
+const growLine = () => { const w = C.palWeeks(state), nx = nextGrow(w); return w === null ? 'A dragon egg is hiding in one of the weekly chests.' : w === 0 ? 'Your egg hatches after your next full week.' : nx ? `Your ${stageOf(w)[1].toLowerCase()} grows up again in ${nx[0] - w} full week${nx[0] - w === 1 ? '' : 's'}.` : 'Your dragon is fully grown.'; };
 function badgeCard() {
   const s = C.streak(state, today()), l = C.badges(state, today()), weeks = n => `${n} week${n === 1 ? '' : 's'}`;
   return `<div class="card"><h2>Streak</h2><p><b>${s.now ? `${weeks(s.now)} in a row` : 'No streak yet'}</b></p><p class="dim">${s.now ? `Best: ${weeks(s.best)}. ` : ''}Finish every ${C.noLifts() ? 'activity' : 'exercise'} in a week to keep it going. Lighter weeks count too.</p></div>
@@ -537,7 +537,7 @@ function levelUp(test) {
 // Every exercise done: a bonus stage and a chest come before the level up. It can wait, and the level counts either way.
 const lookWithPet = (id, size, look = state.look) => `<div class="withpet">${sprite(id, 'upperA', look, size)}${petArt(Math.round(size * .34), look.pet)}</div>`;
 // The companion hatches and grows with full weeks. Pets from chests can take its place.
-const petArt = (size, id = state.look.pet) => id === 'none' ? '' : PETS[id] ? pet(id, size) : buddy(C.fullWeeks(state).length, state.egg ?? 0, size);
+const petArt = (size, id = state.look.pet) => { if (id === 'none') return ''; if (PETS[id]) return pet(id, size); const w = C.palWeeks(state); return w === null ? '' : buddy(w, state.egg ?? 0, size); };
 // Their room, with whatever they have put in it
 function den() {
   const d = state.look.den || {}, at = (k, size) => d[k] ? `<span class="d-${k}">${decor(d[k], Math.round(DECOR[d[k]][2][0].length * size))}</span>` : '';
@@ -582,14 +582,14 @@ function openIt() {
   const { s, score } = ui.chest, got = C.rollChest(state, score, undefined, s.team), [kind, id] = (got.item || '').split(':'), p = $('#party'), next = test ? false : ui.levelNext, what = got.item && LOOT[got.item]; ui.chest = null;
   if (s.team) got.coins *= 2;
   if (!test) { if (s.team) { state.prizes.push([got.coins, got.item]); state.team.won++; } else { state.games[s.week] = [got.coins, got.item]; ui.walk = true; } save(); render(); }
-  const art = !what ? '' : kind === 'pet' ? pet(id, 84).replace('"pix pet"', '"pix pet bob"') : kind === 'room' ? decor(id, 96, 'bob') : '', jumper = sprite('hooray', 'upperA', kind === 'hat' ? { ...state.look, top: id, trying: true } : state.look, 130), noun = { pet: 'pet', room: 'room item', hat: 'hat' }[kind];
-  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest opened"><div class="chestbox">${chest(true, 120)}</div><h1>+${got.coins} COINS</h1><div class="jumper">${jumper}${art}</div>${what ? `<p class="rare">${what[1]} ${noun}!</p><h2>${what[0]}</h2>` : '<p>Just coins in this one. Spend them in the shop on the You page.</p>'}${s.team && !test ? `<p>${esc(state.mate?.name || 'Your partner')} gets a chest too.</p>` : ''}${test ? '<p>Just a test. Nothing was saved.</p>' : ''}
+  const art = !what ? '' : kind === 'pet' ? (id === 'buddy' ? buddy(0, state.egg ?? 0, 100) : pet(id, 84)).replace('"pix pet"', '"pix pet bob"') : kind === 'room' ? decor(id, 96, 'bob') : '', jumper = sprite('hooray', 'upperA', kind === 'hat' ? { ...state.look, top: id, trying: true } : state.look, 130), noun = { pet: 'pet', room: 'room item', hat: 'hat' }[kind];
+  p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Chest opened"><div class="chestbox">${chest(true, 120)}</div><h1>+${got.coins} COINS</h1><div class="jumper">${jumper}${art}</div>${what ? `<p class="rare">${what[1]} ${id === 'buddy' ? 'find' : noun}!</p><h2>${what[0]}</h2>` : '<p>Just coins in this one. Spend them in the shop on the You page.</p>'}${s.team && !test ? `<p>${esc(state.mate?.name || 'Your partner')} gets a chest too.</p>` : ''}${test ? '<p>Just a test. Nothing was saved.</p>' : ''}
     ${what && !test ? `<button class="btn main" data-act="wearloot" data-v="${got.item}">${{ pet: 'Take it with me', room: 'Put it in my room', hat: 'Put it on' }[kind]}</button><button class="link center" data-act="chestdone">Not now</button>` : `<button class="btn main" data-act="chestdone">${next ? 'Level up' : 'Continue'}</button>`}</div>${coinBurst()}`;
   // Someone still tapping fast shouldn't press a button they haven't seen yet.
   const bs = p.querySelectorAll('.btn, .link'); bs.forEach(b => { b.disabled = true; }); setTimeout(() => { bs.forEach(b => { b.disabled = false; }); bs[0].focus({ preventScroll: true }); }, 1100);
   navigator.vibrate?.([60, 40, 120]); jingle(what ? [523, 659, 784, 1047, 1319] : [659, 784, 1047], .1); fireworks();
 }
-const useItem = (item, on = true) => { const [kind, id] = item.split(':'), l = state.look; if (kind === 'pet') l.pet = id; else if (kind === 'hat') l.top = id; else { const at = DECOR[id][3]; l.den = { ...l.den }; if (on) l.den[at] = id; else delete l.den[at]; } };
+const useItem = (item, on = true) => { const [kind, id] = item.split(':'), l = state.look; if (item === 'pet:buddy') delete l.pet; else if (kind === 'pet') l.pet = id; else if (kind === 'hat') l.top = id; else { const at = DECOR[id][3]; l.den = { ...l.den }; if (on) l.den[at] = id; else delete l.den[at]; } };
 
 /* ---------- world map: one stop for each boss beaten, a new area every four ---------- */
 function viewMap() {
