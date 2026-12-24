@@ -23,6 +23,7 @@ function drawFace(at, look, front) {
     if (st === 'long') for (let v = -2; v <= 4; v++) { at(front ? -4 : -4, v, h); at(-3, v, h); if (front) { at(3, v, h); at(2, v, h); } }
     if (st === 'tail') { if (front) { at(3, -3, h); at(4, -2, h); at(4, -1, h); at(4, 0, h); } else { at(-4, -2, h); at(-5, -1, h); at(-5, 0, h); at(-5, 1, h); } }
     const col = (us, a, b) => { for (const u of us) for (let v = a; v <= b; v++) at(u, v, h); };
+    if (st === 'spiky') { for (const [u, v] of [[-3, -5], [-1, -5], [-1, -6], [1, -5], [front ? 3 : 2, -5], [-4, -3], [-4, -1], ...(front ? [[3, -3], [3, -1]] : [[3, -4], [-5, -4]])]) at(u, v, h); }
     if (st === 'part') { for (let u = -2; u <= 1; u++) at(u, -5, h); if (front) { at(-1, -2, h); at(-3, 0, h); at(1, -2, 'skin'); } else { at(1, -2, h); at(-4, -3, h); } }
     if (st === 'quiff') { for (let u = front ? -3 : -1; u <= 3; u++) at(u, -5, h); for (let u = front ? -2 : 1; u <= (front ? 2 : 3); u++) at(u, -6, h); at(3, -4, h); }
     if (st === 'mullet') { if (front) col([-4, 3], 0, 4); else { col([-4], -2, 4); col([-3], 1, 3); col([-5], 2, 4); } }
@@ -408,7 +409,7 @@ export function sprite(id, session, look, size = 64, own = false) {
 
 export const SKINS = ['#ffe0c4', '#f2c29a', '#d99e6c', '#b0743f', '#7d4c28', '#55321c'];
 export const HAIRS = ['#1d1a22', '#4b2e1e', '#87552b', '#d8a84a', '#c4532a', '#a9adb8'];
-export const STYLES = { short: 'Short', buzz: 'Buzz cut', part: 'Side part', quiff: 'Quiff', curly: 'Curly', afro: 'Afro', dreads: 'Dreads', mullet: 'Mullet', hawk: 'Mohawk', bob: 'Bob', long: 'Long', tail: 'Ponytail', bun: 'Bun', braids: 'Braids', pigtails: 'Pigtails', bald: 'Bald' };
+export const STYLES = { short: 'Short', spiky: 'Spiky', buzz: 'Buzz cut', part: 'Side part', quiff: 'Quiff', curly: 'Curly', afro: 'Afro', dreads: 'Dreads', mullet: 'Mullet', hawk: 'Mohawk', bob: 'Bob', long: 'Long', tail: 'Ponytail', bun: 'Bun', braids: 'Braids', pigtails: 'Pigtails', bald: 'Bald' };
 export const PARTNER = { skin: 1, hair: 2, style: 'tail', beard: false, glasses: false, fem: true };
 export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: false, fem: false };
 export const PARTNER_M = { ...LOOK, hair: 0 };
