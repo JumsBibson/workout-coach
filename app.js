@@ -328,7 +328,7 @@ function viewYou() {
       </details>
       <details data-keep="wear" ${ui.open?.wear ? 'open' : ''}><summary>Outfits and backgrounds</summary>${wardrobe(pr.level)}</details></div>
     ${badgeCard()}
-    <div class="card"><h2>My info</h2>${state.dob ? '' : '<p class="dim">Add your date of birth and your character wears a party hat on the day.</p>'}
+    <div class="card"><h2>My info</h2>${state.dob ? '' : '<p class="dim">Add your date of birth, so you can get a little sweet treat</p>'}
       ${Q.dobBoxes(ui.dob || Q.splitDob(state.dob, state.birthday), 'data-dob')}
       <div class="two"><label>Height (cm)<input id="ph" inputmode="decimal" autocomplete="off" value="${p.heightCm ?? ''}"></label><label>Weight today (kg)<input id="pw" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}" placeholder="${C.latestWeight(state) ?? ''}"></label></div>
       <div class="two"><label>Target weight: lowest (kg)<input id="pl" inputmode="decimal" autocomplete="off" value="${p.goalLow ?? ''}"></label><label>Target weight: highest (kg)<input id="pg" inputmode="decimal" autocomplete="off" value="${p.goalHigh ?? ''}"></label></div>
