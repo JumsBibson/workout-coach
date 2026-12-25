@@ -203,7 +203,7 @@ test('notes on exercises and activities are kept, listed, exported, merged and c
 test('reminders come on training days that still have something to do', () => {
   const s = c.emptyState(); s.sports = ['pilates']; s.sportDays = { pilates: [3] }; // the built-in week: Mon, Tue, Thu, Fri
   const now = new Date(2027, 1, 1, 6, 0), go = (at = '07:00', from = now) => c.remindersFor(s, from, at, 7), days = l => l.map(x => x.date.slice(-2)).join();
-  assert.equal(days(go()), '01,02,03,04,05'); const l = go(); assert.match(l[0].title, /today$/); assert.equal(l[0].body, 'Ready, player one?'); assert.match(l[2].body, /^Tick it off/); assert.equal(l[2].title, 'Pilates today'); assert.equal(l[0].at, new Date(2027, 1, 1, 7) / 1000);
+  assert.equal(days(go()), '01,02,03,04,05'); const l = go(); assert.match(l[0].title, /today$/); assert.match(l[2].body, /^Tick it off/); assert.equal(l[2].title, 'Pilates today'); assert.equal(l[0].at, new Date(2027, 1, 1, 7) / 1000);
   assert.equal(days(go('05:30')), '02,03,04,05', 'a time that has passed waits for the next day');
   const w = c.planFor(s, '2027-02-01'), w2 = c.planFor(s, '2027-02-02'), done = (date, workout) => ({ id: date, date, workout, done: true, entries: [] });
   s.sessions = [done('2027-02-01', w)]; assert.equal(days(go()), '02,03,04,05');
@@ -215,4 +215,14 @@ test('reminders come on training days that still have something to do', () => {
 test('the reminder sender is allowed by the page and only answers this app', async () => {
   const { readFileSync } = await import('node:fs'), { REMINDERS } = await import('../config.js'), file = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
   assert.match(REMINDERS, /^https:\/\/[a-z0-9.-]+$/); assert(file('index.html').match(/connect-src [^;]*/)[0].includes(REMINDERS)); assert(file('sw.js').includes("'remind.js'"));
+});
+
+test('workout reminders mix it up, with a line from the boss of that week', () => {
+  const s = c.emptyState(); s.sports = []; const now = new Date(2027, 1, 1, 6), l = c.remindersFor(s, now, '07:00'), weeks = {};
+  for (const x of l) (weeks[c.monday(x.date)] ||= []).push(x.body);
+  const foes = Object.values(weeks).map(w => { assert.equal(w.length, 4); assert.equal(w.filter(b => b === 'Ready, player one?').length, 2); assert.equal(new Set(w).size, 3); return w.find(b => b.endsWith('is hoping you skip this one')).split(' is ')[0]; });
+  assert.equal(foes[0], c.nextStage(s, '2027-02-01').boss[0]); assert.equal(new Set(foes).size, foes.length, 'a new boss each week');
+  assert(new Set(Object.values(weeks).map(w => w.map(b => b === 'Ready, player one?').join())).size > 1, 'not the same days every week');
+  s.games = { '2027-01-25': [100, null] }; assert.equal(c.remindersFor(s, now, '07:00').find(x => /hoping/.test(x.body)).body.split(' is ')[0], c.nextStage(s, '2027-02-01').boss[0]);
+  assert.deepEqual(c.remindersFor(s, new Date(2027, 1, 2, 6), '07:00').slice(0, 5), c.remindersFor(s, now, '07:00').slice(1, 6), 'the same from one day to the next');
 });

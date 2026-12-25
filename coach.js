@@ -24,6 +24,17 @@ export const didActivity = (state, id, date) => !!state.act?.[id]?.[date];
 export const activityInWeek = (state, id, date) => Object.keys(state.act?.[id] || {}).filter(d => monday(d) === monday(date)).length;
 export const activitiesOn = (state, date) => state.sports.filter(id => didActivity(state, id, date) || state.sportDays?.[id]?.includes(parse(date).getDay()));
 
+// What a workout reminder says. Half the week's workouts, picked at random, get something other than the usual line:
+// always one from that week's boss, then the rest of NUDGES. The same day always gives the same answer.
+const NUDGES = ['Those reps won’t do themselves', 'Your next level awaits', 'Go earn some EXP'];
+const mixed = t => { let h = 7; for (const c of t) h = Math.imul(h ^ c.charCodeAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822519); return (h ^ h >>> 13) >>> 0; };
+export function nudge(state, date, today) {
+  const m = monday(date), now = monday(today), gym = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => PROGRAM[planFor(state, d)]).sort((a, b) => mixed(a) - mixed(b)), i = gym.indexOf(date);
+  if (i < 0 || i >= Math.max(1, Math.floor(gym.length / 2))) return 'Ready, player one?';
+  if (i) return NUDGES[(mixed(m) + i) % NUDGES.length];
+  const n = Object.keys(state.games || {}).length + stagesWaiting(state).length - (weekProgress(state, today).full ? 1 : 0) + Math.round(daysBetween(now, m) / 7);
+  return `${stageFor(Math.max(0, n)).boss[0]} is hoping you skip this one`;
+}
 // Training days still to do, with what the reminder says. at is in seconds, in this phone's own time zone.
 export function remindersFor(state, now, time, days = 42) {
   const out = [], [h, m] = time.split(':').map(Number), full = {}, left = {}, first = iso(now);
@@ -35,7 +46,7 @@ export function remindersFor(state, now, time, days = 42) {
     const acts = (state.planFrom && date < state.planFrom ? [] : activitiesOn(state, date)).filter(id => !didActivity(state, id, date)).map(id => SPORTS[id].name), lift = PROGRAM[w] && !state.sessions.some(s => s.done && s.date === date) && still(date, w);
     if (!lift && !acts.length) continue;
     const title = `${[...(lift ? [NAMES[w]] : []), ...acts].join(' and ')} today`;
-    out.push({ date, at: Math.floor(at / 1000), title, body: lift ? 'Ready, player one?' : 'Tick it off when you’re done.' });
+    out.push({ date, at: Math.floor(at / 1000), title, body: lift ? nudge(state, date, first) : 'Tick it off when you’re done.' });
   }
   return out;
 }
