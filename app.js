@@ -310,7 +310,7 @@ function viewLifts() {
     <button class="btn main" data-act="tab" data-t="today">See my next session</button></div>`;
 }
 
-const lookEditor = () => `<div class="chips two-up">${[[0, false], [1, true]].map(([v, f]) => `<button class="chip" data-act="fem" data-v="${v}" aria-label="Figure ${v + 1}" aria-pressed="${state.look.fem === f}">${sprite('cheer', 'upperA', { ...state.look, fem: f }, 64)}</button>`).join('')}</div>
+const lookEditor = () => `<p class="dim">Body</p><div class="chips two-up">${[[0, false, 'Male'], [1, true, 'Female']].map(([v, f, l]) => `<button class="chip" data-act="fem" data-v="${v}" aria-pressed="${state.look.fem === f}">${sprite('flex', 'upperA', { ...state.look, fem: f }, 64)}<span>${l}</span></button>`).join('')}</div>
         <p class="dim">Pants or shorts</p><div class="chips two-up">${['Pants', 'Shorts'].map((l, i) => `<button class="chip" data-act="look" data-k="shorts" data-v="${i}" aria-pressed="${!!state.look.shorts === !!i}">${sprite('flex', 'upperA', { ...state.look, shorts: !!i }, 64)}<span>${l}</span></button>`).join('')}</div>
         <p class="dim">Skin</p><div class="sw">${SKINS.map((c, i) => `<button data-act="look" data-k="skin" data-v="${i}" aria-label="Skin tone ${i + 1}" aria-pressed="${i === state.look.skin}" style="background:${c}"></button>`).join('')}</div>
         <p class="dim">Hair colour</p><div class="sw">${HAIRS.map((c, i) => `<button data-act="look" data-k="hair" data-v="${i}" aria-label="Hair colour ${i + 1}" aria-pressed="${i === state.look.hair}" style="background:${c}"></button>`).join('')}</div>

@@ -74,3 +74,7 @@ test('pants or shorts: every pose has both, in every style, and pants is the usu
   for (const fem of [false, true]) { setHd(null); const l = { ...LOOK, fem }; assert.notEqual(sprite('squat', 'upperA', l), sprite('squat', 'upperA', { ...l, shorts: true }));
     for (const kind of ['16', 'mix']) { const h = await loadHd(kind); assert.notEqual(clean(h.sprite('squat', 'upperA', l)), clean(h.sprite('squat', 'upperA', { ...l, shorts: true }))); } }
 });
+
+test('an update never pairs new pictures with old drawing code', () => {
+  assert.match(file('sw.js'), /hd\(\\\.js\|\\\/\)\/\.test\(e\.request\.url\) \? fetch\(e\.request, \{ cache: 'no-cache' \}\)/);
+});
