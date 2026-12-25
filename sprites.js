@@ -382,13 +382,13 @@ POSES.win = [front({ ...proud, E: [8, 17], W: [8, 21] }), front({ ...proud, E: [
 // Standing and flexing both arms: open, curl in, squeeze.
 const flexed = front({ bare: true, ...both([6, 13], [8, 8]) });
 POSES.flex = [front({ bare: true, ...both([6, 13], [4, 8]) }), flexed, front({ bare: true, ...both([6, 12], [9, 7]) }), flexed];
-// Running with both hands up to catch.
-const reach = { E: [18, 8], W: [20, 4], E2: [21, 9], W2: [24, 5], bare: true };
-POSES.catch = [{ ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [18, 22], F: [19, 28], K2: [11, 23], F2: [6, 24] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [14, 24], F: [13, 29], K2: [16, 23], F2: [11, 25] },
-  { ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [11, 23], F: [6, 24], K2: [18, 22], F2: [19, 28] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [16, 23], F: [11, 25], K2: [14, 24], F2: [13, 29] },
-  // then standing ready twice, in the air, and bonked on the head
-  { ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [16, 24], F: [17, 29], K2: [12, 24], F2: [10, 29] }, { ...reach, S: [15, 13], H: [14, 20], D: [17, 8], K: [16, 24], F: [17, 29], K2: [12, 24], F2: [10, 29], W: [20, 5], W2: [24, 6] },
-  { ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [19, 21], F: [17, 26], K2: [12, 23], F2: [8, 25], W: [20, 2], W2: [23, 3] }, { bare: true, S: [15, 14], H: [13, 21], D: [16, 9], K: [17, 25], F: [17, 29], K2: [11, 25], F2: [9, 29], E: [20, 13], W: [19, 7], E2: [11, 12], W2: [13, 7] }];
+// Street run: four for the sprint, then a hurdle, a slide, winding up, a punch and a stumble
+const dashing = { S: [16, 12], H: [14, 19], D: [18, 7], bare: true }, armUp = { E: [18, 16], W: [21, 13], E2: [13, 14], W2: [11, 18] }, armBack = { E: [13, 14], W: [11, 18], E2: [18, 16], W2: [21, 13] };
+POSES.sprint = [{ ...dashing, ...armBack, K: [19, 22], F: [21, 28], K2: [11, 23], F2: [6, 24] }, { ...dashing, ...armBack, S: [16, 11], H: [14, 18], D: [18, 6], E: [14, 15], W: [14, 19], K: [14, 24], F: [13, 29], K2: [17, 22], F2: [12, 25] },
+  { ...dashing, ...armUp, K: [11, 23], F: [6, 24], K2: [19, 22], F2: [21, 28] }, { ...dashing, ...armUp, S: [16, 11], H: [14, 18], D: [18, 6], W: [19, 14], K: [17, 22], F: [12, 25], K2: [14, 24], F2: [13, 29] },
+  { ...dashing, E: [19, 15], W: [23, 13], E2: [13, 14], W2: [10, 17], K: [19, 19], F: [23, 22], K2: [11, 22], F2: [6, 22] }, { bare: true, S: [9, 22], H: [13, 27], D: [8, 17], K: [18, 25], F: [24, 28], K2: [17, 28], F2: [22, 29], E: [5, 25], W: [5, 29], E2: [13, 23], W2: [16, 20] },
+  { ...dashing, S: [15, 12], D: [17, 7], E: [10, 14], W: [13, 10], E2: [18, 16], W2: [21, 12], K: [18, 23], F: [20, 29], K2: [10, 24], F2: [6, 28] }, { ...dashing, S: [17, 12], D: [19, 7], E: [22, 12], W: [27, 12], E2: [15, 16], W2: [18, 13], K: [19, 23], F: [21, 29], K2: [10, 24], F2: [5, 28] },
+  { bare: true, S: [17, 15], H: [13, 21], D: [20, 11], E: [21, 18], W: [25, 20], E2: [19, 12], W2: [23, 10], K: [17, 25], F: [16, 29], K2: [9, 24], F2: [5, 27] }];
 // Skipping: two for turning the rope, landing, two in the air, then a hop on each foot and arms crossed. The game draws the rope.
 const turnRope = y => both([9, 17], [7, y]);
 POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ...turnRope(18) }), front({ bare: true, ...turnRope(20), S: [12, 15], S2: [19, 15], D: [16, 10], H: [14, 22], H2: [18, 22], K: [11, 26], K2: [21, 26] }),

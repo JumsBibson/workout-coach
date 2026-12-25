@@ -6,7 +6,8 @@ const T = (bpm, key, scale, wave, bass, drums, chords, lead) => ({ bpm, key, sca
 // Boss tunes are built from short riffs, a to h, counted from the chord they are played over (0 is its root). Eight bars, then a bigger eight.
 const B = (bpm, key, scale, wave, bass, drums, chords, riffs) => { const r = riffs.split(' '); return { ...T(bpm, key, scale, wave, bass, drums, chords, [...'abacabadefegefgh'].map(c => r['abcdefgh'.indexOf(c)]).join(' ')), boss: true }; };
 export const TUNES = {
-  catch: T(132, 60, 'major', 'square', 'bounce', 'k.h.s.h.', '15641541', '3.5.8.5. 7.5.9.7. 8.6.a.8. 6.4.8-6. 5.3.8.a. 9.7.5.7. 6.8.6.4. 5.3.1--.'),
+  // Street run: the boxing band again, faster and in A minor, with an octave bass that never stops running.
+  run: { ...B(268, 57, 'minor', 'square', 'club', 'k...x...k...x...', '1167136767171167', '5.'), lead: '5.5.8..7.5..3.4. 5-----..3.4.5.3. 6.6.8..6.5..3.1. 2-----..2.3.4.5. 5.5.8..7.5..8.9. a-----..9.8.7.5. 8.8.a..8.6..8.a. 7-----..4.5.7.9. a..8..6-..8.a.8. b..9..7-..9.b.9. c--.a-8.c--.a-8. b-9-7-4-7.7.9.b. 5.5.8..7.5..3.4. 5-----..8.9.a.c. a.a.8..6.8..a.8. 9-----..7.9.b.9.'.split(' '), club: true, slap: [0, null, 7, 0, 0, null, 7, null, 0, null, 7, 0, 0, 7, 7, 4] },
   rope: T(120, 55, 'major', 'square', 'half', 'k.hhs.hh', '11415415', '1.35.3.1 5.53.1.. 4.68.6.4 3.53.1.. 2.57.5.2 4.64.6.8 5.35.8.5 7.5.2.5.'),
   // The boxing: first level of an early 90s street brawler. House and techno counted in quarter beats, 128 beats a minute in G minor. club() below plays the band.
   // Here the lead is written as steps up the scale (0 is the one below the root), not counted from the chord. A hook, the hook answered, a climb, then the hook with everything on.
@@ -88,7 +89,7 @@ function club(ctx, dry, t, n, at, len, big) {
   if (c !== '.' && c !== '-') { let hold = 1; while (row[i + hold] === '-') hold++; const s = parseInt(c, 16) - 1, long = len * hold * .96, f = hz(t, s, 1);
     if (big) { brass(ctx, mid, f, at, long, .36); brass(ctx, mid, f, at, long, .16, 9); if (high || full) brass(ctx, right, hz(t, s - 2, 1), at, long, .2, -6); }
     else { shake(ctx, [voice(ctx, mid, 'square', f, at, long, .2), voice(ctx, mid, 'sawtooth', f, at, long, .1)], at, long); if (high || full) voice(ctx, right, 'square', hz(t, s - 2, 1), at, long, .08); } }
-  if (SLAP[i] !== null) { const up = SLAP[i] === 7, f = hz(t, root + SLAP[i], -1), l = len * (up ? .55 : .9); if (big) { fm(ctx, mid, f, at, l, .36, 1, up ? 7.5 : 5.4, .2); fm(ctx, mid, f, at, .045, .16, 3, 6, .2); voice(ctx, mid, 'sine', f, at, l, .07); } else { voice(ctx, mid, 'triangle', f, at, l, .34); voice(ctx, mid, 'square', f, at, l * .5, .11); } }
+  const low = (t.slap || SLAP)[i]; if (low !== null) { const up = low === 7, f = hz(t, root + low, -1), l = len * (up ? .55 : .9); if (big) { fm(ctx, mid, f, at, l, .36, 1, up ? 7.5 : 5.4, .2); fm(ctx, mid, f, at, .045, .16, 3, 6, .2); voice(ctx, mid, 'sine', f, at, l, .07); } else { voice(ctx, mid, 'triangle', f, at, l, .34); voice(ctx, mid, 'square', f, at, l * .5, .11); } }
   // House chords, thrown from one side to the other
   if (STAB[i] && !(end && i > 8)) for (const [k, x] of [0, 2, 4, 6].entries()) { const f = hz(t, root + x, big ? 0 : 1), o = STAB[i] < 0 ? left : right; if (big) { fm(ctx, o, f, at, len * .75, .24, 1, 3.4, .25, k * 6 - 9); fm(ctx, o, f, at, len * .6, .12, 2, 2.6, .2, 9 - k * 6); } else voice(ctx, o, 'square', f, at + k * len * .2, len * .3, .15); }
   // Square-wave runs, one note left and the next right

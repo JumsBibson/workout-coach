@@ -194,10 +194,6 @@ def _(c):
 @T('glove',36,34)
 def _(c):
     c.p('6,16 8,7 15,3 25,4 31,9 32,17 28,24 18,26 10,25','red',smooth=2,puff=9);c.p('9,18 15,15 21,17 22,22 16,25 10,24','red',smooth=2,puff=4);c.b(1,12,7,14,'white',puff=3);c.b(3,12,1.6,14,'red',tone=2);c.p('17,7 24,7 27,10 25,11 18,10','white',tone=5)
-for i,(a,b) in enumerate((('red','pink'),('brass','gold'))):
-    @T(f'shake:{i}',26,42)
-    def _(c):
-        c.p('6,14 20,14 18,40 8,40',b,puff=6);c.b(6,21,14,7,'white',puff=3);c.b(8,23,10,1,a,tone=2);c.b(8,25,7,1,a,tone=2);c.b(4,8,18,7,a,puff=3);c.b(8,3,7,6,a);c.b(13,1,6,3.4,'ink');c.b(8.4,16,1.4,4,'white',tone=5)
 @T('food:0',40,36)
 def _(c):
     c.p('4,27 36,27 34,34 6,34','bun',smooth=1,puff=4);c.b(3,22,34,6,'meat',puff=3);c.p('4,20 36,20 36,22 31,22 28,26 25,22 4,22','cheese',puff=1.4);c.b(4,17.4,32,3.4,'red');c.p('2,17 6,14 11,17 16,14 21,17 26,14 31,17 36,14 38,17 34,20 27,18 20,20 13,18 6,20','green',puff=2)
@@ -262,9 +258,30 @@ def _(c):
     c.e(19,19,18,18,'iron');c.e(19,19,14.4,14.4,'red',line=2);c.e(19,19,9,9,'iron');c.e(19,19,3.4,3.4,'grey')
     for x,y in((19,7),(19,31),(7,19),(31,19)): c.e(x,y,1.8,1.8,'white',line=0)
     c.b(28,8,3,3,'gold',tone=4)
-@T('balloon',30,48)
+# Street run: things to jump, slide under and smash
+@T('bin',40,46)
 def _(c):
-    c.b(14.4,34,1.2,14,'white',tone=3);c.p('12,36 18,36 15,31','red',puff=2);c.e(15,17,13,16,'red');c.e(10,11,2.6,4,'white',tone=5,rot=20)
+    c.p('6,12 34,12 31,44 9,44','grey',puff=7)
+    for x in(12,17,22,27): c.b(x,15,1.4,27,'iron',tone=2)
+    c.b(4,8,32,5,'grey');c.b(8,5,24,4,'iron');c.b(16,2,8,3.6,'iron');c.p('9,8 15,4 19,8','green',puff=2);c.b(2,18,4,8,'iron',m=40)
+@T('hydrant',34,46)
+def _(c):
+    c.b(9,14,16,28,'red',puff=6);c.p('8,15 10,7 17,3 24,7 26,15','red',smooth=1,puff=6);c.b(15,0,4,4,'gold');c.b(6,14,22,3.4,'wine');c.e(17,25,5,5,'gold');c.e(17,25,2,2,'brass');c.b(2,21,7,8,'gold');c.b(25,21,7,8,'gold');c.b(5,40,24,5,'wine')
+@T('crate',52,64)
+def _(c):
+    for y in(0,32):
+        c.b(1,y+1,50,31,'brown',puff=2)
+        for k in(8,16,24): c.b(4,y+k,44,1.2,'bark',tone=1)
+        c.b(1,y+1,50,5,'brown');c.b(1,y+27,50,5,'brown');c.b(1,y+1,6,31,'brown');c.b(45,y+1,6,31,'brown')
+        c.p(f'7,{y+8} 11,{y+6} 45,{y+24} 41,{y+27}','brown',puff=2)
+        for x in(3,47): c.px(x,y+3,'gold',4,2,2);c.px(x,y+28,'gold',4,2,2)
+@T('sign',92,44)
+def _(c):
+    c.b(1,2,90,40,'iron',puff=3);c.b(5,6,82,32,'night' if 'night' in COL else 'ink',tone=1);c.b(6,7,80,1.4,'pink',tone=4);c.b(6,35.6,80,1.4,'pink',tone=4);c.b(6,7,1.4,30,'pink',tone=4);c.b(84.6,7,1.4,30,'pink',tone=4)
+    for x0,L_ in((13,('111','100','101','101','111')),(35,('101','101','010','010','010')),(57,('10001','11011','10101','10001','10001'))):
+        for r,l in enumerate(L_):
+            for k,v in enumerate(l):
+                if v=='1': c.px(x0+k*4,12+r*4,'cyan',4,4,4)
 
 @T('shoe',44,30)
 def _(c):

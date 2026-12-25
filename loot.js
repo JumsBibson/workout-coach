@@ -77,14 +77,18 @@ export const PRICE = { Rare: 300, Epic: 500, Legendary: 900 };
 export const pet = (id, size = 48) => Object.hasOwn(PETS, id) ? prop(`pet:${id}`, PETS[id][2], size, 'pet') : '';
 const CHEST = [M('........ ........ ..nnnnnn .nNNNNNN nNnnnnnn nNnnnnnn yyyyyyyy nNnnnnyy nNnnnnyk nNnnnnyy nNnnnnnn nNnnnnnn yyyyyyyy'), M('.nnnnnnn nNNNNNNN nNnnnnnn yyyyyyyy kkkkkyyy kkkyywww kyywwwww yyyyyyyy nNnnnnyy nNnnnnyy nNnnnnnn nNnnnnnn yyyyyyyy')];
 export const chest = (open, size = 176) => prop(`chest:${open ? 1 : 0}`, CHEST[open ? 1 : 0], size, open ? '' : 'shut');
-export const SHAKE = [M('..kk .rrr rrrr .www .wii .wii .iii .iii .iii ..ii'.replace(/\S+/g, r => r.padEnd(4, '.'))), M('..kk .YYY YYYY .www .wyy .wyy .yyy .yyy .yyy ..yy'.replace(/\S+/g, r => r.padEnd(4, '.')))];
 
 // Punch bag: at rest, dented by a straight, and dented low by an uppercut
 const bag = dent => ['.......kk.......', '......k..k......', '.....k....k.....', '....k......k....', '.kkkkkkkkkkkkkk.', ...Array.from({ length: 28 }, (_, y) => { const n = dent === 1 ? [0, 0, 0, 1, 2, 4, 5, 4, 2, 1][y] || 0 : dent === 2 ? [1, 2, 4, 5, 4, 2, 1][y - 17] || 0 : 0; const star = { 12: 'y', 13: 'yyy', 14: 'yyyyyyy', 15: 'yyyyy', 16: 'yy.yy' }[y]; let row = 'b'.repeat(11 - n) + 'BBB'; if (star) { const at = Math.floor(row.length / 2 - star.length / 2); row = row.slice(0, at) + star.replace('.', 'b') + row.slice(at + star.length); } return '.'.repeat(1 + n) + row + '.'; }), '.kkkkkkkkkkkkkk.', '..BBBBBBBBBBBB..'];
 export const BAG = [bag(0), bag(1), bag(2)];
 export const BELL = ['...wwww...', '..w....w..', '..w....w..', '..wwwwww..', '.wwwwwwww.', 'wwwrrrrwww', 'wwwrwwrwww', 'wwwrrrrwww', '.wwwwwwww.', '..wwwwww..'];
 export const DISC = ['...rrrr...', '.rrrrrrrr.', '.rrwwwwrr.', 'rrw....wrr', 'rrw.ww.wrr', 'rrw.ww.wrr', 'rrw....wrr', '.rrwwwwrr.', '.rrrrrrrr.', '...rrrr...'];
-export const BALLOON = ['..rrrr..', '.rrrrrr.', 'rrwrrrrr', 'rrwrrrrr', 'rrrrrrrr', '.rrrrrr.', '..rrrr..', '...rr...', '...w....', '....w...', '...w....'];
+export const COIN = ['..yyyy..', '.yyyyyy.', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', '.yyyyyy.', '..YYYY..'];
+// Street run: things to jump over, slide under and smash
+export const BIN = ['...EEEE...', '.eeeeeeee.', 'eeeeeeeeee', '.WWWWWWWW.', '.WEWEEWEW.', '.WEWEEWEW.', '.WEWEEWEW.', '.WEWEEWEW.', '.WEWEEWEW.', '..WWWWWW..'];
+export const HYDRANT = ['...yy...', '..rrrr..', '.rrrrrr.', '.RRRRRR.', '..rrrr..', 'yyryyryy', 'yyryyryy', '..rrrr..', '..rrrr..', '.RRRRRR.'];
+export const CRATE = [...Array(2)].flatMap(() => ['nnnnnnnnnn', 'nNNNNNNNNn', 'nnnNNNNNNn', 'nNnnNNNNNn', 'nNNNnnNNNn', 'nNNNNNnnNn', 'nnnnnnnnnn']);
+export const SIGN = ['EEEEEEEEEEEEEEEEEE', 'EkkkkkkkkkkkkkkkkE', 'EkttttktktktkkktkE', 'EktkkkktktkttkttkE', 'EktkttktttktktktkE', 'EktkktkktkktkkktkE', 'EkttttkktkktkkktkE', 'EkkkkkkkkkkkkkkkkE', 'EEEEEEEEEEEEEEEEEE'];
 export const SHOE = ['wwww.......', 'rrrw.......', 'rrrrw......', 'rrrrrww....', 'rrrrrrrwww.', 'rrrrrrrrrrr', 'wwwwwwwwwww', '.kk..kk..k.'];
 export const CROSSED = ['ww.......ww', '.rr.....rr.', '..rr...rr..', '...rr.rr...', '....rrr....', '...rr.rr...', '..rr...rr..', '.rr.....rr.', 'ww.......ww'];
 export const DOUBLE = ['...w...', '..www..', '.wwwww.', 'wwwwwww', '...w...', '..www..', '.wwwww.', 'wwwwwww', '..www..', '..www..'];
@@ -95,7 +99,7 @@ export const FOODS = ['.oooo oowoo ooooo ggggg rrrrr NNNNN ooooo .oooo', '..... 
 
 // Every week ends the same way: a quick warm-up game, then a boss. The warm-ups come round in this order.
 export const GAMES = [
-  ['catch', 'Catch the shakes', 'Slide to run and catch the shakes. Gold ones count for three. Tap Jump, or swipe up, to hop over rolling plates and reach balloons. Dodge the falling weights!'],
+  ['run', 'Street run', 'Run the city streets. Tap Jump, Slide or Punch when it lights up, to clear what is in the way. Grab coins as you go. It gets faster!'],
   ['rope', 'Skipping rope', 'Tap each move as it lights up, before the rope comes round: jump, left foot, right foot, cross and double. It gets faster as you go.'],
   ['box', 'Boxing', 'Your coach calls the moves. Tap each spot when it lights up: left, right, hook, uppercut and duck.'],
 ];

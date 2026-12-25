@@ -1,6 +1,6 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
-import { pix, prop, hd16, SHAKE, FOODS, BAG, POW, GLOVE, BELL, DISC, BALLOON, SHOE, CROSSED, DOUBLE, SHIELD } from './loot.js';
+import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD } from './loot.js';
 import { TUNES, startTune, fanfare, thump, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
@@ -25,6 +25,14 @@ const buttons = (on, top, H, list, go, cls = '') => { const p = node('', `pads $
   on(b, 'pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(id); }); on(b, 'click', e => { if (!e.detail) go(id); }); return [id, b]; })); };
 const lit = (b, yes) => { b.classList.toggle('on', yes); if (yes) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); };
 const light = b => { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 180); };
+// The 8-bit street: a skyline, a row of shops and the road
+const street8 = (n, w, h) => {
+  const c = document.createElement('canvas'), x = c.getContext('2d'), box = (col, ...r) => { x.fillStyle = col; x.fillRect(...r); }; c.width = w; c.height = h;
+  if (n === 'far') { box('#1b1c3c', 0, 0, w, h); for (let i = 0; i < 26; i++) box('#a9adc6', i * 37 % w, i * 23 % 60, 1, 1); box('#f4f4e8', 66, 14, 8, 8); box('#1b1c3c', 66, 14, 3, 4); [[0, 14, 60], [14, 12, 74], [26, 16, 50], [42, 13, 68], [55, 17, 58], [72, 18, 72]].forEach(([a, b, y]) => { box('#2c2e5c', a, y, b, h - y); for (let j = y + 4; j < h; j += 5) for (let i = a + 2; i < a + b - 2; i += 4) if ((i * 7 + j * 3) % 5 < 2) box('#ffcb3d', i, j, 1, 2); }); }
+  else if (n === 'near') [[0, 28, 8, '#7a3350', '#ff5268'], [28, 24, 16, '#34508c', '#4fd6c8'], [60, 30, 4, '#54358c', '#f58ac0'], [90, 22, 14, '#2f6d4c', '#d4f04a']].forEach(([a, b, y, col, neon]) => { box(col, a, y, b, h - y); box('#12121f', a + b - 1, y, 1, h - y); box(neon, a + 3, y + 4, b - 7, 3); for (let i = 0; i < b - 2; i += 4) { box('#f4f4e8', a + i, 24, 2, 4); box(neon, a + i + 2, 24, 2, 4); } box('#ffe08a', a + 2, 30, b - 10, 12); box('#12121f', a + b - 7, 30, 5, 20); }), box('#6f7599', 55, 8, 1, 42), box('#ffcb3d', 53, 6, 5, 3), box('#6f7599', 115, 8, 1, 42), box('#ffcb3d', 113, 6, 5, 3);
+  else { box('#3d4170', 0, 0, w, 4); box('#6f7599', 0, 0, w, 1); box('#5b62a0', 0, 3, w, 1); box('#23243f', 0, 4, w, h - 4); box('#ffcb3d', 3, 8, 11, 1); }
+  return c.toDataURL();
+};
 const floorMat = (top, H) => { const m = node('', 'mat'); m.style.cssText = `top:${top - 12}px;height:${H - top + 12}px`; return m; };
 
 // o: { stage, look, partner: [look, name], pet: size => picture, moves, boost, power, sound, audio }. Gives a score from 0 to 1, or null if it was skipped.
@@ -71,51 +79,55 @@ export function chart(moves, len, bar, round) {
 }
 
 const PLAY = {
-  // Slide to run, jump for balloons and rolling plates, dodge the weights. New things join in as it goes, and it all gets quicker.
-  catch({ pet, st, W, H, on, look, say, bar, finish, stage, sound, audio, tune }) {
-    const floor = H - 92, size = hd16() ? Math.min(200, W * .54, floor * .46) : Math.min(150, W * .4), time = 30; floorMat(floor, H);
-    const me = node(`<div class="runner">${sprite('catch', 'upperA', look, size)}${pet(40)}</div>`, 'me still'), runner = me.firstChild, show = flick(runner.querySelector('.sprite')), steps = new Set([...runner.querySelectorAll('.sprite .fr, .sprite .hf')]).size - 4, reach = floor - size - 34;
-    let x = W / 2, to = x, t = 0, next = .4, got = 0, out = 0, run = 0, best = 0, left = false, stride = 0, still = 1, air = 9, dizzy = 0, jolt = 0, rush = 0, lastX = x, danger = 3, seen = {}, from = null; const things = [], keys = {};
-    const jump = () => { if (t < time && air > .62 && dizzy <= 0) { air = 0; light(zone.hop); thump(audio, 'duck'); } };
-    const zone = buttons(on, floor, H, [['hop', ARROW, 'Jump']], jump, 'one'); zone.hop.classList.add('on');
-    // The thumb leads the character. A quick flick up is a jump as well.
-    const at = e => e.clientX - st.getBoundingClientRect().left, move = e => { e.preventDefault(); if (e.pointerType === 'mouse' || from) to = at(e); if (from && e.timeStamp - from.t > 180) from = { ...from, y: e.clientY, t: e.timeStamp }; if (from && from.y - e.clientY > 38) { from = { ...from, y: -1e4 }; jump(); } };
-    on(st, 'pointerdown', e => { from = { y: e.clientY, t: e.timeStamp }; move(e); }); on(st, 'pointermove', move); for (const ev of ['pointerup', 'pointercancel']) on(document, ev, () => { from = null; });
-    on(document, 'keydown', e => { keys[e.key] = 1; if ((e.key === 'ArrowUp' || e.key === ' ') && !e.repeat && !e.target.closest?.('button')) { e.preventDefault(); jump(); } }); on(document, 'keyup', e => { keys[e.key] = 0; });
-    const add = (kind, o) => { const pic = { shake: () => prop('shake:0', SHAKE[0], 32), gold: () => prop('shake:1', SHAKE[1], 32), bell: () => prop('bell', BELL, 38), disc: () => prop('disc', DISC, 40), float: () => prop('balloon', BALLOON, 34) + prop('shake:1', SHAKE[1], 28) }[kind]; const f = { kind, el: node(pic(), `fall f-${kind}`), y: -48, ...o }; if (kind !== 'disc' && kind !== 'float') { f.mark = node('', `mark${kind === 'bell' ? ' bad' : ''}`); put(f.mark, f.x - 20, floor - 6); } things.push(f); return f; };
-    const drop = f => { f.gone = true; f.el.remove(); f.mark?.remove(); }, pop = (x, y, text, cls = '') => { const p = node(text, `pop ${cls}`); p.style.left = `${Math.round(x - 40)}px`; p.style.top = `${Math.round(y)}px`; setTimeout(() => p.remove(), 600); };
-    const first = (kind, text) => { if (!seen[kind]) { seen[kind] = 1; say(text); } };
-    const good = (f, n) => { drop(f); got += n; run++; best = Math.max(best, run); buzz(n > 1 ? 25 : 10); sound([Math.min(1568, 784 * 2 ** (Math.min(run, 12) / 12)) * (n > 1 ? 1.26 : 1)], .06); pop(f.x, f.y - 8, `+${n}`, n > 1 ? 'gold' : '');
-      if (run % 10 === 0) { rush = 3; next = 0; say('SHAKE RUSH!'); sound([784, 988, 1175, 1568], .06); for (const h of things) if (h.kind === 'bell' || h.kind === 'disc') drop(h); } else if (rush <= 0) say(run % 5 === 0 ? `${run} in a row!` : n > 1 ? 'Gold!' : pick(['Got it!', 'Nice!', 'Yes!', 'Gulp!'])); };
-    const bonk = f => { drop(f); run = 0; dizzy = .55; jolt = .2; air = 9; buzz(40); thump(audio, 'big'); say(pick(['Bonk! Shake it off', 'Oof! Keep going', 'Clang! Back at it'])); pop(x, floor - size, 'BONK!', 'bad'); };
-    say('Slide to catch them');
+  // A sprint through the city at night. Things come at you: jump over them, slide under them or punch through them. It never stops speeding up.
+  run({ pet, st, W, H, look, on, say, bar, finish, stage, sound, audio, tune }) {
+    const ring = H - 112, size = Math.min(190, W * .5, ring * .46), hd = hd16(), time = 30, meX = W * .06, cx = meX + size * .5;
+    // Three strips slide past at different speeds. In 8-bit they are drawn here, in 16-bit they are pictures.
+    const strips = [['far', .1], ['near', .42], ['road', 1]].map(([n, pace]) => { const el = node('', `strip s-${n}`), px = hd ? 2 : 4, [w, h] = hd ? { far: [320, 240], near: [480, 130], road: [96, 60] }[n] : { far: [90, 120], near: [120, 50], road: [24, 12] }[n]; el.style.cssText = n === 'far' ? `top:0;height:${ring}px` : n === 'near' ? `top:${ring - 14 - h * px}px;height:${h * px}px` : `top:${ring - 14}px;height:${H - ring + 14}px`; el.style.backgroundImage = `url(${hd ? `hd/run-${n}.png` : street8(n, w, h)})`; el.style.backgroundSize = `${w * px}px ${h * px}px`; return { el, pace, px }; });
+    const me = node(sprite('sprint', 'upperA', look, size), 'me still'), show = flick(me), steps = new Set(me.querySelectorAll('.fr, .hf')).size - 5, buddy = pet(38) ? node(pet(38), 'me') : null; if (buddy) st.insertBefore(buddy, me);
+    const MOVES = { jump: ['Jump', ARROW], slide: ['Slide', `<span class="pad-art">${ARROW}</span>`], punch: ['Punch', prop('glove', GLOVE, 36)] }, things = [], coins = [], line = ['jump', 'jump', 'slide', 'slide', 'punch', 'punch', 'jump', 'slide', 'punch'], seen = {};
+    let t = 0, gone = 0, stride = 0, next = .5, n = 0, cleared = 0, run = 0, best = 0, got = 0, out = 0, act = null, stun = 0, turbo = 0, drip = 0, jolt = 0, target = null, last = ['', ''], ups = [];
+    const pop = (x, y, text, cls = '') => { const p = node(text, `pop ${cls}`); p.style.left = `${Math.round(x - 40)}px`; p.style.top = `${Math.round(y)}px`; setTimeout(() => p.remove(), 600); };
+    const bits = (x, y, col) => { for (let i = 0; i < 9; i++) { const d = node('', 'dust'); d.style.cssText = `left:${x}px;top:${y}px;background:${col};box-shadow:none;--x:${rand(-20, 110)}px;--y:${rand(-90, 50)}px`; setTimeout(() => d.remove(), 600); } };
+    const eta = (o, v) => (o.x + o.w / 2 - (o.kind === 'punch' ? cx + size * .42 : cx)) / v; let speed = W * .6;
+    const start = (kind, long) => { act = { kind, t: 0, long }; light(zone[kind]); buzz(12); thump(audio, 'duck'); };
+    const go = k => { if (t >= time || stun > 0) return; if (target?.kind === k) { const e = Math.max(0, eta(target, speed)); target.ok = true; lit(zone[k], false); start(k, k === 'punch' ? e + .16 : Math.max(.6, e + .28)); target = null; } else if (!act) start(k, { jump: .6, slide: .5, punch: .3 }[k]); };
+    const zone = buttons(on, ring + 2, H, Object.entries(MOVES).map(([id, [label, icon]]) => [id, icon, label]), go, 'three tall');
+    // A flick up or down on the street works too
+    let from = null; on(st, 'pointerdown', e => { e.preventDefault(); from = e.clientY; }); on(st, 'pointermove', e => { if (from === null) return; const d = e.clientY - from; if (Math.abs(d) > 32) { from = null; go(d < 0 ? 'jump' : 'slide'); } }); on(document, 'pointerup', () => { from = null; });
+    on(document, 'keydown', e => { const id = { ArrowUp: 'jump', ArrowDown: 'slide', ArrowRight: 'punch', ' ': 'jump' }[e.key]; if (id && !e.repeat && !(e.key === ' ' && e.target.closest?.('button'))) { e.preventDefault(); go(id); } });
+    const coin = (x, y, free) => { const el = node(prop('coin', COIN, 22), 'grab'); st.insertBefore(el, me); coins.push({ el, x, y, free }); if (!free) out++; };
+    const add = kind => {
+      const pic = kind === 'jump' ? pick([['bin', BIN, .36], ['hydrant', HYDRANT, .3]]) : kind === 'slide' ? ['sign', SIGN, .82] : ['crate', CRATE, .4], w = Math.round(size * pic[2]), el = node(prop(pic[0], pic[1], w), `thing t-${kind}`); st.insertBefore(el, me); const x = W + 10; n++;
+      if (kind === 'slide') { const h = Math.round(ring - size * .6); el.style.height = `${h}px`; for (const i of [-1, 0, 1]) coin(x + w / 2 + i * 26 - 11, ring - 34); } else if (kind === 'jump') for (const [i, y] of [[-1, 1.02], [0, 1.16], [1, 1.02]]) coin(x + w / 2 + i * 30 - 11, ring - size * y);
+      things.push({ kind, el, x, w, pic: pic[0] }); if (!seen[kind]) { seen[kind] = 1; say({ jump: 'Jump over it!', slide: 'Slide under the sign!', punch: 'Punch through the crates!' }[kind]); }
+    };
+    say('Go, go, go!');
     return dt => {
-      const k = Math.min(1, t / time), fall = floor / Math.max(1.35, 2.3 - stage.round * .06) * (1 + k * .75); t += dt; next -= dt; danger -= dt; air += dt; dizzy -= dt; jolt -= dt; rush -= dt; tune.speed(1 + Math.round(k * 9) / 50);
-      // Running. The legs only go when the ground is moving under them, and they keep pace with it.
-      to += ((keys.ArrowRight || 0) - (keys.ArrowLeft || 0)) * W * 1.5 * dt; to = Math.max(30, Math.min(W - 30, to)); const most = dizzy > 0 ? 0 : W * 2.4 * dt, go = Math.abs(to - x) < 2 ? 0 : Math.max(-most, Math.min(most, to - x)); x += go; still = go ? 0 : still + dt; stride += Math.min(Math.abs(go) / (size * .8), dt * 2.8);
-      if (Math.abs(go) > .6 && go < 0 !== left) { left = go < 0; runner.classList.toggle('left', left); }
-      const up = air < .62 ? Math.sin(air / .62 * Math.PI) * 88 : 0; show(dizzy > 0 ? steps + 3 : up ? steps + 2 : still < .07 ? Math.floor(stride * steps) % steps : steps + Math.floor(t / .4) % 2); put(me, x - size / 2, floor - size - up);
-      // What comes next: shakes all the way through, then weights, rolling plates and balloons
-      if (next <= 0 && t < time - 1.4) {
-        if (rush > 0) { add('shake', { x: rand(24, W - 24), free: true }); next = .2; }
-        else { const gold = Math.random() < .12, X = Math.max(24, Math.min(W - 24, lastX + rand(-.55, .55) * W)); lastX = X; add(gold ? 'gold' : 'shake', { x: X }); out += gold ? 3 : 1; next = .95 - k * .45 - Math.min(.1, stage.round * .01); }
+      const k = Math.min(1, t / time); t += dt; stun -= dt; jolt -= dt; turbo -= dt; speed = W * (.62 + k * .44 + Math.min(.06, stage.round * .008)) * (turbo > 0 ? 1.7 : 1) * (stun > 0 ? .35 : 1); gone += speed * dt; tune.speed(1 + Math.round(k * 9) / 50);
+      for (const s of strips) s.el.style.backgroundPositionX = `${-Math.round(gone * s.pace / s.px) * s.px}px`;
+      next -= dt; if (next <= 0 && t < time - 1.9 && turbo <= 0) { let kind = line.shift(); if (!kind) do kind = pick(['jump', 'slide', 'punch']); while (kind === last[0] && kind === last[1]); last = [last[1], kind]; add(kind); next = Math.max(.74, 1.5 - k * .85); }
+      if (turbo > 0 && (drip -= dt) <= 0) { drip = .09; coin(W + 10, ring - size * (.45 + .3 * Math.sin(t * 5)), true); }
+      // One button at a time: the nearest thing that still needs dealing with
+      const busy = things.some(o => o.ok && !o.done), near = !busy && stun <= 0 && things.find(o => !o.ok && !o.done && eta(o, speed) < .82) || null; if (near !== target) { for (const id in zone) lit(zone[id], near?.kind === id); target = near; } if (target) zone[target.kind].style.setProperty('--left', Math.max(0, eta(target, speed) / .82));
+      if (act && (act.t += dt) >= act.long) { if (act.kind === 'jump') thump(audio); act = null; }
+      const up = act?.kind === 'jump' ? Math.sin(act.t / act.long * Math.PI) * Math.min(118, 66 + act.long * 52) : 0, rest = act ? act.long - act.t : 0;
+      for (const o of things) {
+        o.x -= speed * dt; put(o.el, o.x, o.kind === 'slide' ? 0 : ring - o.el.offsetHeight); if (o.x < -o.w - 20) { o.el.remove(); o.off = true; }
+        if (o.done || eta(o, speed) > 0) continue; o.done = true;
+        if (o.ok || act?.kind === o.kind) {
+          cleared++; run++; best = Math.max(best, run); sound([523 * 2 ** (Math.min(run, 14) / 12)], .06); say(run % 5 === 0 ? `${run} in a row!` : { jump: pick(['Up and over!', 'Nice jump!']), slide: pick(['Smooth!', 'Low and fast!']), punch: pick(['SMASH!', 'KA-POW!']) }[o.kind]);
+          if (o.kind === 'punch') { o.el.remove(); o.off = true; bits(o.x + 10, ring - size * .4, '#a8713f'); thump(audio, 'big'); buzz(35); jolt = .12; got += 2; out += 2; pop(o.x + o.w / 2, ring - size * .75, '+2', 'gold'); }
+          if (run % 10 === 0) { turbo = 2.6; next = .5; act = null; say('TURBO!'); sound([784, 988, 1175, 1568], .06); for (const x of things) if (!x.done) { n--; x.done = x.off = true; x.el.remove(); bits(x.x, ring - 40, '#ffcb3d'); } for (const id in zone) lit(zone[id], false); target = null; }
+        } else { run = 0; stun = .5; act = null; jolt = .2; buzz(40); thump(audio, 'big'); o.el.classList.add('knock'); if (o.kind === 'punch') { o.el.remove(); o.off = true; bits(o.x, ring - size * .4, '#a8713f'); } say(pick(['Whoops! Keep running', 'Ouch! On you go', 'Bump! Back up to speed'])); pop(cx, ring - size, 'BONK!', 'bad'); }
       }
-      if (danger <= 0 && rush <= 0 && t < time - 2.5) {
-        const kind = !seen.bell ? 'bell' : t > 8 && !seen.disc ? 'disc' : t > 13 && !seen.float ? 'float' : pick(['bell', 'bell', ...(t > 8 ? ['disc', 'disc'] : []), ...(t > 13 ? ['float', 'float'] : [])]); danger = 2.7 - k * 1.2;
-        if (kind === 'bell') { let X = x + rand(-50, 50); if (Math.abs(X - lastX) < 72) X = lastX + (lastX > W / 2 ? -96 : 96); add('bell', { x: Math.max(24, Math.min(W - 24, X)) }); first('bell', 'Dodge the weights!'); }
-        else { const d = x > W / 2 ? 1 : -1; add(kind, { x: d > 0 ? -30 : W + 30, d, y: kind === 'disc' ? floor - 40 : reach - 40 }); if (kind === 'float') out += 3; first(kind, kind === 'disc' ? 'Jump the plate!' : 'Jump for the balloon!'); }
-      }
-      for (const f of things) {
-        if (f.gone) continue; const near = Math.abs(f.x - x);
-        if (f.kind === 'disc') { f.x += f.d * W * (.42 + k * .22) * dt; put(f.el, f.x - 20, f.y, `rotate(${Math.round(f.x * 2.9 / 15) * 15}deg)`); if (near < 24 && up < 24) bonk(f); else if (!f.over && (f.x - x) * f.d > 24 && near < 90) { f.over = true; run++; got++; out++; pop(f.x, f.y - 30, '+1'); say('Over it!'); sound([880], .06); } if (f.x < -50 || f.x > W + 50) drop(f); continue; }
-        if (f.kind === 'float') { f.x += f.d * W * (.3 + k * .12) * dt; put(f.el, f.x - 17, f.y + Math.round(Math.sin(t * 5) * 4)); if (near < 46 && up > 34) good(f, 3); else if (f.x < -50 || f.x > W + 50) { drop(f); } continue; }
-        f.y += fall * (f.kind === 'bell' ? 1.12 : 1) * dt; put(f.el, f.x - 16, f.y); f.mark.style.opacity = Math.max(.25, Math.min(1, f.y / floor)); const top = floor - size - up;
-        if (f.kind === 'bell') { if (f.y > top + 6 && f.y < floor - 40 && near < 30 && dizzy <= 0) bonk(f); else if (f.y > floor - 36) { drop(f); jolt = .1; thump(audio); } }
-        else if (f.y > top - 14 && f.y < floor - 30 && near < 46 && dizzy <= 0) good(f, f.kind === 'gold' ? 3 : 1); else if (f.y > floor - 34) { drop(f); if (!f.free) run = 0; pop(f.x, floor - 30, 'Splat', 'dim'); }
-      }
-      for (let i = things.length; i--;) if (things[i].gone) things.splice(i, 1);
-      st.classList.toggle('rush', rush > 0); st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : '';
-      bar(1 - t / time); if (t >= time) { things.forEach(drop); st.style.translate = ''; st.classList.remove('rush'); zone.hop.classList.remove('on'); runner.classList.remove('left'); bow(me, 'catch', look, size, Math.max(0, Math.min(W - size, x - size / 2)), floor); finish(got / Math.max(1, out * .85), `${got} shakes! Best run: ${best}`); }
+      const mid = act?.kind === 'slide' ? ring - size * .22 : ring - up - size * .55, tall = act?.kind === 'slide' ? size * .26 : size * .62;
+      for (const c of coins) { c.x -= speed * dt; put(c.el, c.x, c.y + Math.round(Math.sin(t * 6 + c.x * .02) * 2)); if (Math.abs(c.x + 11 - cx) < size * .28 && Math.abs(c.y + 11 - mid) < tall) { got++; if (c.free) out++; c.off = true; sound([1319 + (got % 4) * 110], .03); } else if (c.x < -30) c.off = true; if (c.off) c.el.remove(); }
+      for (const l of [things, coins]) for (let i = l.length; i--;) if (l[i].off) l.splice(i, 1);
+      stride += dt * (2.1 + k * .9) * (turbo > 0 ? 1.4 : 1); const pose = stun > 0 ? steps + 4 : up ? steps : act?.kind === 'slide' ? steps + 1 : act?.kind === 'punch' && rest < .4 ? rest < .2 ? steps + 3 : steps + 2 : Math.floor(stride * steps) % steps; show(pose); put(me, meX, ring - size - up);
+      if (buddy) { ups.push([t, up]); while (ups.length > 1 && ups[0][0] < t - .14) ups.shift(); put(buddy, Math.max(0, meX - 26), ring - 40 - ups[0][1] * .8 - (ups[0][1] ? 0 : Math.abs(Math.sin(t * 11)) * 6)); }
+      st.classList.toggle('rush', turbo > 0); st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : '';
+      bar(1 - t / time); if (t >= time && !act) { for (const o of [...things, ...coins]) o.el.remove(); for (const id in zone) lit(zone[id], false); st.style.translate = ''; st.classList.remove('rush'); bow(me, 'sprint', look, size, meX, ring); finish((cleared * 3 + got) / Math.max(1, (n * 3 + out) * .86), `${cleared} cleared! Best run: ${best}`); }
     };
   },
   // The coach calls a move for every turn of the rope. Tap it before the rope comes round. The rope keeps getting quicker.

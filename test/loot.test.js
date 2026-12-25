@@ -7,11 +7,11 @@ import { cleanLook, sprite, LOOK } from '../sprites.js';
 test('art is complete and every row lines up', () => {
   for (const [n, , rows] of L.BOSSES) assert.equal(new Set(rows.map(r => r.length)).size, 1, n);
   for (const [n, , rows] of Object.values(L.PETS)) assert.equal(new Set(rows.map(r => r.length)).size, 1, n);
-  for (const f of [...L.FOODS, ...L.SHAKE, ...L.BAG, L.POW, L.GLOVE]) assert.equal(new Set(f.map(r => r.length)).size, 1);
+  for (const f of [...L.FOODS, ...L.BAG, L.POW, L.GLOVE, L.BIN, L.HYDRANT, L.CRATE, L.SIGN]) assert.equal(new Set(f.map(r => r.length)).size, 1);
   for (const top of Object.keys(L.HATS)) assert.notEqual(sprite('cheer', 'upperA', { ...LOOK, top }), sprite('cheer', 'upperA', LOOK), top);
 });
 test('a warm-up then a boss every week, with a different boss each time', () => {
-  assert.deepEqual([0, 1, 2, 3].map(n => L.stageFor(n).id), ['catch', 'rope', 'box', 'catch']);
+  assert.deepEqual([0, 1, 2, 3].map(n => L.stageFor(n).id), ['run', 'rope', 'box', 'run']);
   assert.equal(new Set([...Array(8)].map((_, i) => L.stageFor(i).foe)).size, 8); assert.match(L.stageFor(9).foe, /returns/); assert.equal(L.bossOf(L.stageFor(1)).id, 'boss');
   assert.equal(L.stageFor(3, L.DASH).id, 'dash');
   const w = [...Array(400)].map((_, i) => L.isDash(C.addDays('2026-12-21', i * 7))), k = w.filter(Boolean).length; assert.ok(k > 60 && k < 140, k); assert.ok(!w.some((x, i) => x && w[i + 1]));
@@ -36,7 +36,7 @@ test('a full week earns one stage, and an opened chest is kept and survives sync
 });
 test('every game and boss has its own tune, and each one is written correctly', async () => {
   const { TUNES } = await import('../music.js'), ids = [...L.GAMES, L.DASH].map(g => g[0]).concat(L.BOSSES.map((_, i) => `boss${i}`)); assert.deepEqual(Object.keys(TUNES).sort(), ids.sort());
-  for (const [id, t] of Object.entries(TUNES)) { const boss = /bo(ss|x)/.test(id); assert.equal(t.lead.length, boss ? 16 : 8, id); assert.equal(t.chords.length, t.lead.length, id); if (boss) assert.ok(t.bpm >= (id === 'box' ? 130 : 148) && t.key > 40, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[0-9abc.-]+$/); assert.notEqual(r[0], '-'); } }
+  for (const [id, t] of Object.entries(TUNES)) { const boss = /bo(ss|x)|run/.test(id); assert.equal(t.lead.length, boss ? 16 : 8, id); assert.equal(t.chords.length, t.lead.length, id); if (boss) assert.ok(t.bpm >= (t.club ? 130 : 148) && t.key > 40, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[0-9abc.-]+$/); assert.notEqual(r[0], '-'); } }
   assert.equal(new Set(Object.values(TUNES).map(t => t.lead.join())).size, 12);
 });
 test('exercises done that week become attacks in the right lanes, and new bests are gold', async () => {
@@ -81,4 +81,12 @@ test('the dragon egg is earned from a weekly chest, and only grows from then on'
   assert.equal(C.palWeeks({ ...C.emptyState(), banked: ['2026-12-14'] }), 1); // hatched before the change
   let got = 0, weeks = 0; for (let k = 0; k < 600; k++) { const x = C.emptyState(); for (let i = 0, w = '2027-01-04'; i < 60; i++, w = C.addDays(w, 7)) { const g = C.rollChest(x, 1); x.games[w] = [g.coins, g.item]; if (g.item === L.EGG) { got++; weeks += i + 1; break; } } }
   assert.equal(got, 600); assert.ok(weeks / got > 4.5 && weeks / got < 9, weeks / got); assert.notEqual(C.rollChest(C.emptyState(), 1, () => 0, true).item, L.EGG);
+});
+test('the app and the games import every piece of shared art they use', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['app.js', 'game.js']) {
+    const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), names = src.match(/import \{([^}]+)\} from '\.\/loot\.js'/)[1].split(',').map(s => s.trim());
+    const code = src.replace(/^import .*$/gm, '').replace(/\/\/ .*$/gm, '');
+    for (const n of Object.keys(L).filter(n => /^[A-Z]{3,}$/.test(n))) if (new RegExp(`(?<![\\w.'"$-])${n}(?![\\w'":-])`).test(code) && !new RegExp(`(const|let) [^;]*\\b${n} =`).test(code)) assert.ok(names.includes(n), `${f} uses ${n} without importing it`);
+  }
 });

@@ -34,7 +34,7 @@ test('nothing is left in 8-bit when 16-bit is on', async () => {
   const { loadHd } = await import('../hd.js'); setHd(await loadHd()); const hdp = s => assert.match(s, /class="pix hdp|class="sprite hd/);
   Object.keys(PETS).forEach(id => hdp(pet(id))); Object.keys(DECOR).forEach(id => hdp(decor(id, 40))); [...BOSSES, ...TEAM].forEach(b => hdp(foeArt(b, 96)));
   for (const w of [0, 1, 4, 8, 16]) for (let e = 0; e < EGGS; e++) hdp(buddy(w, e));
-  for (const n of ['chest:0', 'chest:1', 'coin', 'shake:0', 'shake:1', 'bag:0', 'bag:1', 'bag:2', 'pow', 'glove', 'bell', 'disc', 'balloon', 'shoe', 'shield', 'crossed', 'fire:0', 'fire:1', 'fire:2', 'fire:3', 'blaze:0', 'blaze:1', 'blaze:2', 'blaze:3', ...FOODS.map((_, i) => `food:${i}`)]) hdp(prop(n, ['k'], 30)); hdp(chest(true));
+  for (const n of ['chest:0', 'chest:1', 'coin', 'bag:0', 'bag:1', 'bag:2', 'pow', 'glove', 'bell', 'disc', 'bin', 'hydrant', 'crate', 'sign', 'shoe', 'shield', 'crossed', 'fire:0', 'fire:1', 'fire:2', 'fire:3', 'blaze:0', 'blaze:1', 'blaze:2', 'blaze:3', ...FOODS.map((_, i) => `food:${i}`)]) hdp(prop(n, ['k'], 30)); hdp(chest(true));
   AREAS.forEach((_, i) => { assert.match(land(i), /hd\/map/); assert(readFileSync(new URL(`../hd/map${i}.png`, import.meta.url)).length > 500); });
   setHd(null); assert.match(land(0), /<svg/); assert.doesNotMatch(pet('cat'), /hdp/);
 });

@@ -8,7 +8,7 @@ import * as F from './meals.js';
 import * as Cloud from './cloud.js';
 import { OWNER } from './config.js';
 import { TIPS } from './tips.js';
-import { HATS, PETS, DECOR, LOOT, PRICE, GAMES, DASH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
+import { HATS, PETS, DECOR, LOOT, COIN, PRICE, GAMES, DASH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
 import { play } from './game.js';
 
 const KEY = 'workout-coach:v1';
@@ -576,7 +576,7 @@ function hitChest() {
   const say = k < .3 ? 'Keep tapping!' : k < .6 ? 'It is starting to glow!' : k < .85 ? 'Harder!' : 'Nearly there!', p = $('#chestsay'); if (p.textContent !== say) p.textContent = say;
   jingle([262 * 2 ** (k * 1.5)], .05); navigator.vibrate?.(10 + Math.round(k * 30));
 }
-const coinArt = () => prop('coin', ['..yyyy..', '.yyyyyy.', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', 'yywyyyYy', '.yyyyyy.', '..YYYY..'], 24);
+const coinArt = () => prop('coin', COIN, 24);
 const coinBurst = () => `<div class="coins" aria-hidden="true">${[...Array(26)].map((_, i) => `<i style="--x:${Math.round((Math.random() - .5) * 340)}px;--y:${-Math.round(120 + Math.random() * 240)}px;--d:${(i % 6) * .05}s">${coinArt()}</i>`).join('')}</div>`;
 function openIt() {
   const { s, score } = ui.chest, got = C.rollChest(state, score, undefined, s.team), [kind, id] = (got.item || '').split(':'), p = $('#party'), next = test ? false : ui.levelNext, what = got.item && LOOT[got.item]; ui.chest = null;
