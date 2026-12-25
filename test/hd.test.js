@@ -17,12 +17,13 @@ test('the 16-bit look is off until it is asked for, and leaves 8-bit exactly as 
 });
 for (const kind of ['16', 'mix']) test(`every exercise is drawn in ${kind} for every look`, async () => {
   const { loadHd } = await import('../hd.js'), h = await loadHd(kind); assert.equal(h.kind, kind);
-  for (const style of Object.keys(STYLES)) for (const id of ['stroll', 'cheer', 'spin']) for (const fem of [true, false]) assert.doesNotMatch(h.sprite(id, 'upperA', { ...LOOK, style, fem, beard: !fem }), /undefined|NaN/);
+  const fine = s => assert.doesNotMatch(s.replace(/base64,[^"]*/g, ''), /undefined|NaN/); // picture data can spell anything
+  for (const style of Object.keys(STYLES)) for (const id of ['stroll', 'cheer', 'spin']) for (const fem of [true, false]) fine(h.sprite(id, 'upperA', { ...LOOK, style, fem, beard: !fem }));
   if (kind === 'mix') { const seen = Object.keys(STYLES).map(style => h.sprite('stroll', 'upperA', { ...LOOK, style })); assert.equal(new Set(seen.map(s => s.replace(/hd\d+/g, ''))).size, seen.length, 'two hair styles look the same'); }
   for (const id of [...SPRITES.filter(id => !['sofa', 'tv'].includes(id)), 'guard', 'jab', 'upper']) for (const l of [LOOK, PARTNER]) assert(h.sprite(id, 'upperA', l), `${id} is missing`);
-  for (const top of Object.keys(HATS)) for (const id of ['squat', 'ohp', 'bench']) assert.doesNotMatch(h.sprite(id, 'legs', { ...LOOK, top }), /undefined|NaN/);
-  for (const fit of Object.keys(FITS)) assert.doesNotMatch(h.sprite('ohp', 'pull', { ...LOOK, fit, beard: true, glasses: true }), /undefined|NaN/);
-  for (const b of BOSSES) for (const p of ['', 'hurt']) assert.doesNotMatch(h.foe(b[0], 96, p), /undefined|NaN/);
+  for (const top of Object.keys(HATS)) for (const id of ['squat', 'ohp', 'bench']) fine(h.sprite(id, 'legs', { ...LOOK, top }));
+  for (const fit of Object.keys(FITS)) fine(h.sprite('ohp', 'pull', { ...LOOK, fit, beard: true, glasses: true }));
+  for (const b of BOSSES) for (const p of ['', 'hurt']) fine(h.foe(b[0], 96, p));
 });
 test('phones that never turn it on never download it', () => {
   assert.doesNotMatch(file('sw.js').match(/const FILES = .*/)[0], /hd/); assert.doesNotMatch(file('app.js').split('\n').filter(l => /^import/.test(l)).join(), /hd\.js/);
