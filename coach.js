@@ -35,7 +35,7 @@ export function remindersFor(state, now, time, days = 42) {
     const acts = (state.planFrom && date < state.planFrom ? [] : activitiesOn(state, date)).filter(id => !didActivity(state, id, date)).map(id => SPORTS[id].name), lift = PROGRAM[w] && !state.sessions.some(s => s.done && s.date === date) && still(date, w);
     if (!lift && !acts.length) continue;
     const title = `${[...(lift ? [NAMES[w]] : []), ...acts].join(' and ')} today`;
-    out.push({ date, at: Math.floor(at / 1000), title, body: lift ? 'Time to hit the gym and level up' : 'Tick it off when you’re done.' });
+    out.push({ date, at: Math.floor(at / 1000), title, body: lift ? 'Ready, player one?' : 'Tick it off when you’re done.' });
   }
   return out;
 }
