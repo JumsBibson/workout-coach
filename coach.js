@@ -117,6 +117,9 @@ export function historyFor(state, id) {
     return en ? [{ date: s.date, light: !!s.light, sets: en.sets }] : [];
   });
 }
+// Everything done or written down for one exercise, one row per session, oldest first.
+export const logFor = (state, id) => finished(state).flatMap(s => s.entries.filter(x => x.id === id && (x.sets.length || x.done || x.note)).slice(0, 1).map(x => ({ date: s.date, light: !!s.light, sets: x.sets, done: !!x.done, note: x.note || '' })));
+export const activityNote = (state, id, d) => state.actNotes?.[id]?.[d] || '';
 // A weight and reps typed in by hand -> a starting target across all sets.
 // Uses a one-rep-max estimate, leaves a rep in hand, and rounds down in steps from the weight given.
 export function startingTarget(e, k, bodyKg) {
@@ -401,15 +404,16 @@ export function toMarkdown(state, today) {
     }
     L.push('');
   }
+  const flat = t => t.replace(/\s*\n\s*/g, ' ').replace(/\|/g, '/');
   L.push('## Log', '');
   const byId = loggedExercises(state);
   for (const s of finished(state).reverse()) {
-    L.push(`### ${longDate(s.date)}: ${NAMES[s.workout]}${s.light ? ' (lighter week)' : ''}`, '', '| Exercise | Sets |', '|---|---|');
-    for (const en of s.entries) { const e = byId.get(en.id); if (e && (en.sets.length || en.done)) L.push(`| ${e.name} | ${en.sets.length ? setsText(e, en.sets) : 'Done, no weight logged'} |`); }
+    L.push(`### ${longDate(s.date)}: ${NAMES[s.workout]}${s.light ? ' (lighter week)' : ''}`, '', '| Exercise | Sets | Note |', '|---|---|---|');
+    for (const en of s.entries) { const e = byId.get(en.id); if (e && (en.sets.length || en.done || en.note)) L.push(`| ${e.name} | ${en.sets.length ? setsText(e, en.sets) : en.done ? 'Done, no weight logged' : 'Not completed'} | ${flat(en.note || '')} |`); }
     if (s.note) L.push('', s.note.replace(/\n/g, ' '));
     L.push('');
   }
-  for (const [id, days] of Object.entries(state.act || {})) if (Object.keys(days).length) L.push(`## ${SPORTS[id].name}`, '', ...Object.keys(days).sort().reverse().map(d => `- ${longDate(d)}`), '');
+  for (const [id, days] of Object.entries(state.act || {})) if (Object.keys(days).length) L.push(`## ${SPORTS[id].name}`, '', ...Object.keys(days).sort().reverse().map(d => `- ${longDate(d)}${activityNote(state, id, d) ? `: ${flat(activityNote(state, id, d))}` : ''}`), '');
   if (state.body.length) {
     L.push('## Body', '', '| Date | Weight (kg) | Waist (cm) |', '|---|---|---|');
     for (const b of [...state.body].sort((x, y) => y.date.localeCompare(x.date))) L.push(`| ${longDate(b.date)} | ${b.kg ?? ''} | ${b.waist ?? ''} |`);
@@ -418,6 +422,7 @@ export function toMarkdown(state, today) {
   return L.join('\n');
 }
 
+export const NOTE = 300; // longest note for one exercise or activity on one day
 /* ---------- backup validation ---------- */
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parse(s)) && iso(parse(s)) === s;
 const n = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
@@ -425,12 +430,13 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
   const sets = s => s.entries.reduce((n, e) => n + e.sets.length + (e.done ? 1 : 0), 0), all = x => [...x.sessions, ...(x.active ? [x.active] : [])];
   return all(old).some(s => sets(s) && !all(next).some(t => (t.id === s.id || t.date === s.date) && sets(t) >= sets(s))) || old.body.some(b => !next.body.some(c => c.date === b.date))
+    || all(old).some(s => s.entries.some(e => e.note && !all(next).some(t => (t.id === s.id || t.date === s.date) && t.entries.some(x => x.id === e.id && x.note)))) || Object.entries(old.actNotes || {}).some(([id, d]) => Object.keys(d).some(x => !next.actNotes?.[id]?.[x]))
     || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.notes || {}).some(k => !next.notes?.[k]) || Object.keys(old.games || {}).some(w => !next.games?.[w]) || Object.keys(old.bought || {}).some(k => !next.bought?.[k]) || (old.prizes?.length || 0) > (next.prizes?.length || 0) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
 }
 
@@ -440,6 +446,7 @@ export function merge(mine, theirs) {
   out.sessions.push(...theirs.sessions.filter(t => !mine.sessions.some(s => s.id === t.id || s.date === t.date) && !(busy && (busy.id === t.id || busy.date === t.date))));
   out.body.push(...theirs.body.filter(t => !mine.body.some(b => b.date === t.date)));
   for (const [id, d] of Object.entries(theirs.act)) out.act[id] = { ...d, ...out.act[id] };
+  out.actNotes ||= {}; for (const [id, d] of Object.entries(theirs.actNotes || {})) out.actNotes[id] = { ...d, ...out.actNotes[id] };
   for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'bought']) out[k] = { ...theirs[k], ...out[k] };
   if ((theirs.prizes?.length || 0) > (out.prizes?.length || 0)) { out.prizes = theirs.prizes; if (theirs.team?.link === out.team?.link) out.team = theirs.team; } out.egg ??= theirs.egg; out.team ??= theirs.team;
   if (theirs.badges) out.badges = [...new Set([...(out.badges || []), ...theirs.badges])];
@@ -464,6 +471,7 @@ export function validate(raw) {
 const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => isDate(d) && v === true));
   s.own = Array.isArray(raw.own) ? raw.own.slice(0, 40).filter(addOwn) : [];
   s.act = Object.fromEntries(Object.entries({ ...(raw.pilates && { pilates: raw.pilates }), ...obj(raw.act) }).filter(([k]) => Object.hasOwn(SPORTS, k)).map(([k, v]) => [k, days(v)]));
+  s.actNotes = Object.fromEntries(Object.entries(obj(raw.actNotes)).filter(([k]) => Object.hasOwn(SPORTS, k)).map(([k, v]) => [k, Object.fromEntries(Object.entries(obj(v)).filter(([d, t]) => isDate(d) && typeof t === 'string' && t.trim()).map(([d, t]) => [d, t.slice(0, NOTE)]))]));
   delete s.pilates;
   s.sports = Array.isArray(raw.sports) ? [...new Set(raw.sports)].filter(k => Object.hasOwn(SPORTS, k)) : ['pilates'];
   s.sportDays = Object.fromEntries(Object.entries(obj(raw.sportDays)).filter(([k, v]) => Object.hasOwn(SPORTS, k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(d => n(d, 0, 6))]));
@@ -490,5 +498,6 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   if (isDate(p.deficitStart)) s.plan.deficitStart = p.deficitStart;
   if (Array.isArray(p.daily)) s.plan.daily = p.daily.filter(x => Array.isArray(x) && x.length === 2);
   if (!goodSession(raw.active)) s.active = null;
+  for (const x of [...s.sessions, ...(s.active ? [s.active] : [])]) for (const e of x.entries) if (typeof e.note === 'string' && e.note.trim()) e.note = e.note.slice(0, NOTE); else delete e.note;
   return s;
 }

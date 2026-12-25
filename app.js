@@ -118,12 +118,13 @@ function alerts() {
   if (n >= 4 && !Cloud.account()) out.push(note('', `${n} sessions since your last backup. `, 'Clearing Chrome site data would erase them.', '<button class="btn" data-act="backup">Save backup</button>'));
   return out.join('');
 }
+const wrote = t => t ? `<span class="wrote">${esc(t)}</span>` : '';
 const activities = d => {
   if (d > today() || C.beforeStart(state, d)) return '';
   const [pal, side] = partner();
   return state.sports.map(id => {
     const on = C.didActivity(state, id, d), n = C.activityInWeek(state, id, d), due = state.sportDays[id]?.includes(C.parse(d).getDay());
-    return `<button class="check" role="checkbox" aria-checked="${on}" data-act="activity" data-id="${id}" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>${SPORTS[id].name}</b><span class="dim">${on ? 'Done' : due ? 'On your plan' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${id === 'pilates' ? sprite('teaser', 'upperA', state.look, 48) + sprite('teaser', side, pal, 48, true) : sprite(poseOf(id), 'upperA', state.look, 56)}</span></button>`;
+    return `<button class="check" role="checkbox" aria-checked="${on}" data-act="activity" data-id="${id}" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>${SPORTS[id].name}</b><span class="dim">${on ? 'Done' : due ? 'On your plan' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${id === 'pilates' ? sprite('teaser', 'upperA', state.look, 48) + sprite('teaser', side, pal, 48, true) : sprite(poseOf(id), 'upperA', state.look, 56)}</span></button>${on ? `<label class="jot">What did you do?<textarea rows="2" maxlength="${C.NOTE}" data-actnote="${id}" data-d="${d}" placeholder="How long, how far, how it felt">${esc(C.activityNote(state, id, d))}</textarea></label>` : ''}`;
   }).join('');
 };
 function planList(w, light, d) {
@@ -143,7 +144,7 @@ function viewToday() {
   const light = done ? done.light : C.isLight(state, d);
   let body;
   if (done) {
-    body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item">${sprite(e.id, done.workout, state.look)}<span class="grow"><b>${esc(e.name)}</b><span>${en.sets.length ? C.setsText(e, en.sets) : 'Done, no weight logged'}</span></span></li>` : ''; }).join('')}</ul>
+    body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item">${sprite(e.id, done.workout, state.look)}<span class="grow"><b>${esc(e.name)}</b><span>${en.sets.length ? C.setsText(e, en.sets) : en.done ? 'Done, no weight logged' : 'Not completed'}</span>${wrote(en.note)}<button class="link" data-act="jot" data-id="${done.id}" data-e="${en.id}" aria-label="${en.note ? 'Edit' : 'Add a'} note for ${esc(e.name)}">${en.note ? 'Edit note' : 'Add a note'}</button></span></li>` : ''; }).join('')}</ul>
       ${done.note ? `<div class="card"><p>${esc(done.note)}</p></div>` : ''}<button class="btn" data-act="reopen" data-id="${done.id}">Edit this session</button>${done.entries.some(x => x.mark !== undefined) ? `<button class="btn" data-act="unmarkall" data-id="${done.id}">Undo mark complete</button>` : ''}${upNext(d)}`;
   } else if (p) {
     const label = d === t ? 'Start session' : d > t ? 'Do it today instead' : `Log it for ${C.longDate(d).slice(0, -5)}`;
@@ -163,8 +164,9 @@ function viewToday() {
 }
 
 /* ---------- session ---------- */
+const jotBox = (e, en) => { const last = C.logFor(state, e.id).filter(x => x.note && x.date <= state.active.date).pop(); return `<label>What did you do today?<textarea rows="2" maxlength="${C.NOTE}" data-jot placeholder="How it felt, what you changed">${esc(en.note || '')}</textarea></label>${last ? `<p class="dim small">Your note from ${C.longDate(last.date).slice(0, -5)}:</p><p class="wrote">${esc(last.note)}</p>` : ''}`; };
 const howTo = (e, open) => TIPS[e.id] ? `<details data-keep="tips" ${ui.open?.tips ?? open ? 'open' : ''}><summary>How to do it</summary><ul class="cues">${TIPS[e.id].map(t => `<li>${t}</li>`).join('')}</ul></details>` : '';
-const noteBox = e => `<label>Your note for this exercise<input data-note="${e.id}" maxlength="200" autocomplete="off" value="${esc(state.notes[e.id] || '')}" placeholder="Seat height, grip, anything to remember"></label>`;
+const noteBox = e => `<label>Reminder for every time<input data-note="${e.id}" maxlength="200" autocomplete="off" value="${esc(state.notes[e.id] || '')}" placeholder="Seat height, grip, anything to remember"></label>`;
 // Only for the first two lifts, and only until the first set is logged.
 function warmHtml(e, w) {
   const a = state.active, list = C.warmups(e, w, a.cur === 0);
@@ -202,6 +204,7 @@ function viewSession() {
       <button class="btn main" data-act="log">${ui.edit != null ? `Save set ${k + 1}` : `Log set ${k + 1} of ${n}`}</button>
       <p class="dim small">${lastIso ? 'Last set: stop with 0-1 reps left.' : 'Stop with 1-2 reps left.'}</p>
       ${ui.edit != null ? '<div class="row"><button class="link grow" data-act="unedit">Cancel edit</button><button class="link grow" data-act="delset">Remove set</button></div>' : ''}`}
+      ${jotBox(e, en)}
       ${ui.edit == null ? `<button class="btn" data-act="mark" data-i="${i}">${isDone(i) ? 'Untick, not complete' : 'Mark complete'}</button>` : ''}
       ${ui.edit == null ? '<button class="btn" data-act="change">Change exercise</button>' : ''}${ui.edit == null ? everyTime(e, base) : ''}
       ${state.notes[e.id] ? '' : noteBox(e)}${howTo(e, state.me?.level === 'fresh')}
@@ -212,7 +215,7 @@ function viewSession() {
     ${bar(got, total)}
     ${ui.doneMsg ? note('good', ui.doneMsg[0], ui.doneMsg[1]) : ''}
     ${card}
-    <ul class="list">${a.entries.map((en, j) => { const x = activeEx(j), ok = isDone(j); return `<li class="pair"><button class="item" data-act="go" data-i="${j}" ${j === i ? 'aria-current="step"' : ''}>${sprite(x.id, a.workout, state.look, 48)}<span class="grow"><b>${esc(x.name)}</b><span class="dim small">${en.sets.length ? `${en.sets.length}/${need(j)}: ${C.setsText(x, en.sets)}` : ok ? 'Done, no weight logged' : targetLine(x)}</span></span></button>${markBtn(j, ok, x.name)}</li>`; }).join('')}</ul>
+    <ul class="list">${a.entries.map((en, j) => { const x = activeEx(j), ok = isDone(j); return `<li class="pair"><button class="item" data-act="go" data-i="${j}" ${j === i ? 'aria-current="step"' : ''}>${sprite(x.id, a.workout, state.look, 48)}<span class="grow"><b>${esc(x.name)}</b><span class="dim small">${en.sets.length ? `${en.sets.length}/${need(j)}: ${C.setsText(x, en.sets)}` : ok ? 'Done, no weight logged' : targetLine(x)}</span>${wrote(en.note?.trim())}</span></button>${markBtn(j, ok, x.name)}</li>`; }).join('')}</ul>
     ${activities(a.date)}
     <label>Session note<textarea id="note" rows="2" maxlength="500">${esc(a.note)}</textarea></label>
     ${i >= 0 ? '<button class="btn" data-act="markall">Mark workout complete</button>' : ''}
@@ -272,22 +275,24 @@ function bindCharts() {
 }
 
 /* ---------- progress ---------- */
+const activityLog = () => Object.entries(state.act).flatMap(([id, o]) => Object.keys(o).map(d => [d, id])).sort((a, b) => b[0].localeCompare(a[0]));
 function viewProgress() {
   if (C.noLifts()) {
-    const log = Object.entries(state.act).flatMap(([id, o]) => Object.keys(o).map(d => [d, id])).sort((a, b) => b[0].localeCompare(a[0])), count = {}; for (const [, id] of log) count[id] = (count[id] || 0) + 1;
+    const log = activityLog(), count = {}; for (const [, id] of log) count[id] = (count[id] || 0) + 1;
     return `<div class="stack"><h1>Progress</h1>${log.length ? `<ul class="list">${Object.entries(count).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<li class="item">${sprite(poseOf(id), 'upperA', state.look)}<span class="grow"><b>${SPORTS[id].name}</b><span>${n} time${n > 1 ? 's' : ''}</span></span></li>`).join('')}</ul>
-      <div class="card"><h2>History</h2><table><tr><th>Date</th><th>Activity</th></tr>${log.slice(0, 60).map(([d, id]) => `<tr><td>${C.longDate(d).slice(0, -5)}</td><td>${SPORTS[id].name}</td></tr>`).join('')}</table></div>` : '<p class="dim">Tick off an activity on Today and it shows up here.</p>'}</div>`;
+      <div class="card"><h2>History</h2><table><tr><th>Date</th><th>Activity</th></tr>${log.slice(0, 60).map(([d, id]) => `<tr><td>${C.longDate(d).slice(0, -5)}</td><td>${SPORTS[id].name}${wrote(C.activityNote(state, id, d))}</td></tr>`).join('')}</table></div>` : '<p class="dim">Tick off an activity on Today and it shows up here.</p>'}</div>`;
   }
-  const plan = C.allExercises(state), list = [...C.loggedExercises(state).values()], extra = list.filter(x => !plan.some(p => p.id === x.id)), e = list.find(x => x.id === ui.lift) || list[0], h = C.historyFor(state, e.id), bw = e.unit === 'body' ? C.latestWeight(state) : 0;
+  const plan = C.allExercises(state), list = [...C.loggedExercises(state).values()], extra = list.filter(x => !plan.some(p => p.id === x.id)), e = list.find(x => x.id === ui.lift) || list[0], h = C.historyFor(state, e.id), log = C.logFor(state, e.id), acts = activityLog(), bw = e.unit === 'body' ? C.latestWeight(state) : 0;
   const pts = bw == null ? [] : h.filter(x => !x.light).map(x => ({ d: x.date, v: C.strength(e, x.sets, bw) }));
   const best = C.bestSet(state, e), past = state.sessions.filter(s => s.done).sort((a, b) => b.date.localeCompare(a.date));
   return `<div class="stack"><h1>Progress</h1>
     <label>Lift<select data-act="lift">${Object.values(PROGRAM).map(w => `<optgroup label="${w.name}">${w.ex.flatMap(b => [b, ...(b.swaps || [])]).map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}${extra.length ? `<optgroup label="Others you have done">${extra.map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>` : ''}</select></label>
     <div class="row">${sprite(e.id, Object.keys(PROGRAM).find(k => PROGRAM[k].ex.some(b => b.id === e.baseId)), state.look, 96)}<h2 class="grow">${esc(e.name)}</h2></div>
     <div class="card"><h2>${e.unit === 'reps' ? 'Best set' : 'Estimated one-rep max'}</h2>${bw == null ? '<p class="dim">Log your body weight first so this can include it.</p>' : chart(pts, e.unit === 'reps' ? 'reps' : e.unit === 'stack' ? '(stack)' : 'kg')}${e.unit === 'reps' ? '' : `<p class="dim small">Worked out from your best set each session${e.unit === 'body' ? ', using your latest body weight' : ''}. Good for spotting a trend, not a number to attempt.</p>`}</div>
-    <div class="card"><h2>History</h2><p>Next: ${targetLine(e)}</p>${best ? `<p><b>Personal best:</b> ${C.setsText(e, [best])} on ${C.longDate(best.date).slice(4)}</p>` : ''}${h.length ? `<table><tr><th>Date</th><th>Sets</th></tr>${[...h].reverse().map(x => `<tr><td>${C.longDate(x.date).slice(4, -5)}</td><td>${C.setsText(e, x.sets)}${x.light ? ' <span class="dim">(lighter week)</span>' : ''}</td></tr>`).join('')}</table>` : '<p class="dim">Nothing logged yet.</p>'}</div>
+    <div class="card"><h2>History</h2><p>Next: ${targetLine(e)}</p>${best ? `<p><b>Personal best:</b> ${C.setsText(e, [best])} on ${C.longDate(best.date).slice(4)}</p>` : ''}${log.length ? `<table><tr><th>Date</th><th>Sets and notes</th></tr>${[...log].reverse().map(x => `<tr><td>${C.longDate(x.date).slice(4, -5)}</td><td>${x.sets.length ? C.setsText(e, x.sets) : x.done ? 'Done, no weight logged' : 'Not completed'}${x.light ? ' <span class="dim">(lighter week)</span>' : ''}${wrote(x.note)}</td></tr>`).join('')}</table>` : '<p class="dim">Nothing logged yet.</p>'}</div>
     <div class="card stack">${noteBox(e)}${howTo(e, true)}</div>
     <h2>Sessions</h2>${past.length ? `<ul class="list">${past.map(s => `<li><button class="item" data-act="open" data-d="${s.date}"><span><b>${sName(s.workout)}</b><span class="dim small">${dayName(s.date)}</span></span><span class="count">${s.entries.reduce((n, x) => n + x.sets.length, 0)} sets</span></button></li>`).join('')}</ul>` : '<p class="dim">Finished sessions show up here.</p>'}
+    ${acts.length ? `<div class="card"><h2>Activities</h2><table><tr><th>Date</th><th>Activity</th></tr>${acts.slice(0, 60).map(([d, id]) => `<tr><td>${C.longDate(d).slice(0, -5)}</td><td>${SPORTS[id].name}${wrote(C.activityNote(state, id, d))}</td></tr>`).join('')}</table></div>` : ''}
   </div>`;
 }
 
@@ -850,6 +855,7 @@ $('#file').addEventListener('change', async ev => {
     if (!state.sessions.length && !state.active) { // fresh phone: keep lifts typed in before the file was loaded
       for (const [id, k] of Object.entries(state.known)) if (!next.targets[id] && !next.known[id] && !C.historyFor(next, id).length) next.known[id] = k;
       for (const [k, v] of Object.entries(state.act)) next.act[k] = { ...v, ...next.act[k] };
+      for (const [k, v] of Object.entries(state.actNotes)) next.actNotes[k] = { ...v, ...next.actNotes[k] };
       if (!JSON.parse(raw).look) next.look = state.look;
     }
     setAside(state, next); state = next; useProgram(state.program); seedBadges(); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = null; save(); render(true); toast('Data imported');
@@ -936,7 +942,7 @@ const ACT = {
     ACT.reopen(d); const a = state.active; if (!a) return;
     a.entries.forEach(x => { if (x.mark !== undefined) unfill(x); });
     delete a.prior; a.cur = Math.max(0, nextIncomplete(0));
-    if (!a.entries.some(x => x.sets.length || x.done)) { state.active = null; ui.day = a.date; }
+    if (!a.entries.some(x => x.sets.length || x.done || x.note) && !a.note) { state.active = null; ui.day = a.date; }
     save(); render(true); toast('Workout unticked');
   },
   testlevel: () => { unlockAudio(); levelUp(true); },
@@ -1014,15 +1020,25 @@ const ACT = {
     const a = state.active, got = a.entries.some(x => x.sets.length || x.done), missing = a.entries.filter((x, i) => !isDone(i)).length;
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
-    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.plan && { plan: a.plan }), light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done).map(({ id, sub, sets, done, mark }) => ({ id, ...(sub && { sub }), sets, ...(done && { done }), ...(mark !== undefined && { mark }) })) });
+    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.plan && { plan: a.plan }), light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
     a.entries.forEach(x => { if (x.sets.length && !a.light && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
     state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true); toast('Session saved. Next targets are set.'); checkBadges();
   },
   discard: async () => {
     const a = state.active;
-    if (!await ask(a.prior ? 'Discard changes?' : 'Discard session?', a.prior ? 'The session goes back to how it was.' : 'Every set logged in it will be lost.', 'Discard')) return;
+    if (!await ask(a.prior ? 'Discard changes?' : 'Discard session?', a.prior ? 'The session goes back to how it was.' : 'Every set and note in it will be lost.', 'Discard')) return;
     if (a.prior) state.sessions.push(a.prior);
     state.active = null; ui.edit = ui.doneMsg = null; save(); render(true);
+  },
+  jot: d => {
+    const s = state.sessions.find(x => x.id === d.id), en = s?.entries.find(x => x.id === d.e), g = $('#dlg'); if (!en) return;
+    g.innerHTML = `<h2>${esc(entryEx(en).name)}</h2><label style="margin-top:12px">What did you do on ${C.longDate(s.date).slice(0, -5)}?<textarea rows="4" maxlength="${C.NOTE}">${esc(en.note || '')}</textarea></label><div class="stack" style="margin-top:16px"><button class="btn main" value="save">Save note</button><button class="btn" value="">Cancel</button></div>`;
+    g.returnValue = ''; g.showModal(); g.querySelectorAll('button').forEach(b => { b.onclick = () => g.close(b.value); });
+    g.addEventListener('close', () => {
+      if (g.returnValue !== 'save') return;
+      const now = state.sessions.find(x => x.id === d.id)?.entries.find(x => x.id === d.e), t = g.querySelector('textarea').value.trim(); if (!now) return; // the log may have synced meanwhile
+      if (t) now.note = t; else delete now.note; save(); render(); toast(t ? 'Note saved' : 'Note removed');
+    }, { once: true });
   },
   reopen: d => {
     const s = state.sessions.find(x => x.id === d.id); if (!s) return;
@@ -1182,7 +1198,7 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
-document.addEventListener('input', e => { const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('input', e => { const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {

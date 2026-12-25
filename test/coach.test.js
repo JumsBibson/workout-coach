@@ -182,3 +182,20 @@ test('new details survive a backup, and rubbish in them is dropped', () => {
   const old = JSON.parse(JSON.stringify(C.emptyState())); for (const k of ['notes', 'birthday', 'badges', 'pair']) delete old[k]; delete old.food.favs; delete old.look.fit; assert.equal(C.validate(old).look.fit, 'none');
   assert.equal(C.loses(s, C.emptyState()), true);
 });
+
+test('notes on exercises and activities are kept, listed, exported, merged and cleaned', () => {
+  const mk = (id, date, en) => ({ id, date, workout: 'upperA', done: true, entries: [{ id: 'bench', sets: [], ...en }] });
+  const a = c.emptyState(); a.sessions = [mk('2', '2027-01-06', { note: 'Shoulder sore,\nstopped | early' }), mk('1', '2027-01-04', { sets: S(80, 8), note: 'Felt easy' })];
+  a.act = { pilates: { '2027-01-05': true, '2027-01-06': true } }; a.actNotes = { pilates: { '2027-01-05': '40 minutes' } };
+  assert.deepEqual(c.logFor(a, 'bench').map(x => [x.date, x.sets.length, x.note]), [['2027-01-04', 1, 'Felt easy'], ['2027-01-06', 0, 'Shoulder sore,\nstopped | early']]);
+  assert.equal(c.historyFor(a, 'bench').length, 1, 'a note on its own never moves a target'); assert.equal(c.exercisesDone(a, a.sessions[0]), 0);
+  const back = c.validate(JSON.parse(JSON.stringify(a))); assert.deepEqual(back.sessions, a.sessions); assert.deepEqual(back.actNotes, a.actNotes);
+  const old = JSON.parse(JSON.stringify(a)); delete old.actNotes; assert.deepEqual(c.validate(old).actNotes, {}, 'older backups still load');
+  const bad = JSON.parse(JSON.stringify(a)); bad.sessions[0].entries[0].note = { x: 1 }; bad.sessions[1].entries[0].note = 'y'.repeat(999); bad.actNotes = { nope: {}, pilates: { '2027-01-05': 5, x: 'y' } };
+  const v = c.validate(bad); assert.equal(v.sessions[0].entries[0].note, undefined); assert.equal(v.sessions[1].entries[0].note.length, c.NOTE); assert.deepEqual(v.actNotes, { pilates: {} });
+  const b = c.emptyState(); b.act = { pilates: { '2027-01-06': true } }; b.actNotes = { pilates: { '2027-01-06': 'Other phone' } };
+  assert.deepEqual(c.merge(b, a).actNotes.pilates, { '2027-01-05': '40 minutes', '2027-01-06': 'Other phone' });
+  const less = structuredClone(a); delete less.sessions[1].entries[0].note; assert.equal(c.loses(a, less), true); assert.equal(c.loses(less, a), false); assert.equal(c.loses(a, a), false);
+  const no = structuredClone(a); no.actNotes = {}; assert.equal(c.loses(a, no), true);
+  const md = c.toMarkdown(a, '2027-01-07'); assert.match(md, /Not completed \| Shoulder sore, stopped \/ early \|/); assert.match(md, /Felt easy/); assert.match(md, /: 40 minutes/);
+});
