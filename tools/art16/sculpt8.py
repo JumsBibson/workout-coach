@@ -111,13 +111,19 @@ def build(f,front,spec,ys):
     def limb_leg(H,K,F,toe,out):
         g=s.group(H,3.4*w,1.8);d=nz(K-H);so=nz(H-Hm);d2=nz(F-K);L=np.linalg.norm(K-H);L2=np.linalg.norm(F-K);bk=-(fw-d2*np.dot(fw,d2));bk=bk if np.linalg.norm(bk)>.2 else V(.1,-1,.1);bk=nz(bk-d2*np.dot(bk,d2));a=.05
         fl=fw-d*np.dot(fw,d);fl=fl if np.linalg.norm(fl)>.2 else V(.1,1,.1);fl=nz(fl-d*np.dot(fl,d))
-        s.cone(g,Hm+u*.35+so*.5*w,H+d*L*.3,1.1*w,1.24*w,k=1.2);s.cone(g,H+d*.3,K,1.5*w,1.22*w,k=.9,amp=a);s.ell(g,H+d*L*.45+fl*.35*w,(1.3*w,L*.42,1.2*w),np.array([np.cross(d,fl),d,fl]),k=.5,amp=a)
-        bag=spec['legs']!='suit';s.cone(g,K,F-d2*(2.3 if bag else .3),1.25*w,(1.62 if bag else 1.12)*w,k=.45,amp=a);s.ell(g,K+d2*L2*.32+bk*.32*w,(1.0*w,L2*.33,1.0*w),np.array([np.cross(d2,bk),d2,bk]),k=.4,amp=a)
-        s.box(g,K+fl*.42*w,(.38*w,.5*w,.3*w),.18*w,np.array([np.cross(d,fl),d,fl]),k=.3)
-        
-        if bag: s.cone(g,F-d2*2.3,F-d2*1.75,1.6*w,1.05*w,k=.3)
+        cut=spec.get('cut') # None: loose, slim: narrow trousers, shorts: bare from just above the knee
+        if not cut:
+            s.cone(g,Hm+u*.35+so*.5*w,H+d*L*.3,1.1*w,1.24*w,k=1.2);s.cone(g,H+d*.3,K,1.5*w,1.22*w,k=.9,amp=a);s.ell(g,H+d*L*.45+fl*.35*w,(1.3*w,L*.42,1.2*w),np.array([np.cross(d,fl),d,fl]),k=.5,amp=a)
+            bag=spec['legs']!='suit';s.cone(g,K,F-d2*(2.3 if bag else .3),1.25*w,(1.62 if bag else 1.12)*w,k=.45,amp=a);s.ell(g,K+d2*L2*.32+bk*.32*w,(1.0*w,L2*.33,1.0*w),np.array([np.cross(d2,bk),d2,bk]),k=.4,amp=a)
+            s.box(g,K+fl*.42*w,(.38*w,.5*w,.3*w),.18*w,np.array([np.cross(d,fl),d,fl]),k=.3)
+            if bag: s.cone(g,F-d2*2.3,F-d2*1.75,1.6*w,1.05*w,k=.3)
+        else:
+            Rt,Rs=np.array([np.cross(d,fl),d,fl]),np.array([np.cross(d2,bk),d2,bk]);bare=cut=='shorts';tw=.94 if fem else 1
+            s.cone(g,Hm+u*.35+so*.5*w,H+d*L*.3,1.05*w,1.12*w*tw,k=1.1);s.cone(g,H+d*.3,K,1.2*w*tw,.84*w,k=.8);s.ell(g,H+d*L*.42+fl*.3*w,(1.08*w*tw,L*.4,1.04*w*tw),Rt,k=.45)
+            s.cone(g,K,F-d2*.6,.84*w,(.62 if bare else .72)*w,k=.4);s.ell(g,K+d2*L2*.32+bk*.3*w,(.8*w,L2*.31,.82*w),Rs,k=.35);s.box(g,K+fl*.3*w,(.3*w,.42*w,.24*w),.16*w,Rt,k=.25)
+            if bare: s.cone(g,H+d*L*.2,H+d*L*SHORT,1.24*w*tw,1.26*w*tw,k=.15)
         h=s.group();t=nz(toe);upv=nz(-d2+t*np.dot(d2,t));lat=np.cross(t,upv);Rf=np.array([lat,upv,t]);c=F
-        s.cone(h,F-d2*2.1,F,.98*w,.84*w,k=.2);s.ell(h,c-t*.15-upv*.35,(.78*w,.8,.95*w),Rf,k=.3);s.ell(h,c+t*1.35*w-upv*.62,(.8*w,.58,1.55*w),Rf,k=.45);s.box(h,c+t*.85*w-upv*1.08,(.5*w,.05,1.5*w),.22,Rf,k=.05)
+        s.cone(h,F-d2*(1.0 if cut else 2.1),F,(.74 if cut else .98)*w,.84*w,k=.2);s.ell(h,c-t*.15-upv*.35,(.78*w,.8,.95*w),Rf,k=.3);s.ell(h,c+t*1.35*w-upv*.62,(.8*w,.58,1.55*w),Rf,k=.45);s.box(h,c+t*.85*w-upv*1.08,(.5*w,.05,1.5*w),.22,Rf,k=.05)
         info['legs'].append((g,h,H,K,F,Rf))
     zz=2.35*w
     if front:
@@ -144,7 +150,7 @@ def build(f,front,spec,ys):
     info.update(hf=hf,hu=hu,face=f.get('face','up'));s.ell(g,H(0,-.5,0),(.8*q,.8*q,.8*q),Rh,k=.3)
     g2=s.group();info['hair']=g2;s.ell(g2,V(0,-500,0),(.1,.1,.1),k=0)
     kit(f.get('kit'),1);return s,info
-SS=4
+SS=4;SHORT=.72 # how far down the thigh the shorts reach
 def shoot(f,front=False,spec=HERO,k=3.4,ys=1.14,yaw=None,flip=False,box=(46,44)):
     yaw=f.get('yaw',yaw);s,I=build(f,front,spec,ys);yaw=np.radians((14 if front else 34) if yaw is None else yaw);pit=np.radians(7)
     # turn the body towards the viewer: forward(+x) swings to the camera (+z)
@@ -208,6 +214,12 @@ def shoot(f,front=False,spec=HERO,k=3.4,ys=1.14,yaw=None,flip=False,box=(46,44))
         for A_,B_ in((Hj,K),(K,F)): d_=B_-A_;t_=((p-A_)@d_)/(d_@d_);INK[lg&(t_>0)&(t_<1)&((p-A_)@so>.2)&(np.abs((p-A_)@fo+.25)<.13)]=1
         a=wg==h;y=(p-F)@Rf[1];z=(p-F)@Rf[2];setm(a,spec['shoe']);setm(a&(y<-1.0),'sole' if spec['shoe']=='shoe' else 'ink')
         if spec['shoe']=='shoe': setm(a&(np.abs(z-.35-y*.6)<.30)&(y>-.85)&(y<-.05),'sole');bias[a&(np.abs(y+.86)<.12)]=-.4;INK[a&(z>.9)&(z<1.7)&(np.abs(((z*2.2)%1)-.5)<.16)&(y>-.6)]=1
+    if spec.get('cut')=='shorts':
+        sg=lambda A_,B_:np.linalg.norm(p-A_-np.clip(((p-A_)@(B_-A_))/((B_-A_)@(B_-A_)),0,1)[...,None]*(B_-A_),axis=-1) # how far from a bone
+        for gi,h,Hj,K,F,Rf in I['legs']:
+            d_=nz(K-Hj);t_=((p-Hj)@d_)/np.linalg.norm(K-Hj);r_=np.linalg.norm(p-Hj-((p-Hj)@d_)[...,None]*d_,axis=-1);sk=(wg==gi)&(mat==MI[spec['legs']])&((t_>SHORT+.1)|(sg(K,F)<sg(Hj,K)-.1))
+            setm(sk,'skin');INK[sk&(t_<SHORT+.16)]=1
+            ax_=nz(F-K);tc=((p-K)@ax_)/np.linalg.norm(F-K);bias[sk&(tc>.7)]-=.06;setm((wg==gi)&(tc>.80),'wrap')
     if spec['legs']!='suit': # loose cloth: folds pulled from the hip and knee, bunched above the boot
         FOLD=np.zeros(hit.shape)
         for li,(gi,h,Hj,K,F,Rf) in enumerate(I['legs']):
@@ -215,7 +227,9 @@ def shoot(f,front=False,spec=HERO,k=3.4,ys=1.14,yaw=None,flip=False,box=(46,44))
                 ax_=nz(B_-A_);L_=np.linalg.norm(B_-A_);t_=((p-A_)@ax_)/L_;v1=nz(np.cross(ax_,-view)+1e-6);x_=((p-A_-t_[...,None]*(B_-A_))@v1)/w
                 if v1@right<0: x_=-x_
                 z_=(wg==gi)&(mat==MI[spec['legs']])
-                if sh:
+                if spec.get('cut'):
+                    if sh==0 and spec['cut']=='slim': FOLD[z_&(np.abs(t_-.86+.14*x_)<.026)&(x_>-1.2)&(x_<.1)]=1
+                elif sh:
                     for a_,b_,lo_,hi_ in((.10,.13,-1.7,.1),(.30,-.15,-.1,1.7),(.46,.12,-1.8,-.2),(.60,-.10,.1,1.8)): FOLD[z_&(np.abs(t_-a_-b_*x_-.05*x_*x_)<.034)&(x_>lo_)&(x_<hi_)]=1
                     bias[z_&(t_>.52+.05*np.cos(x_*5))]-=.24;bias[z_&(t_>.12)&(x_>.55)]-=.12
                 else:

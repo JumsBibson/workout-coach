@@ -65,3 +65,11 @@ test('a beard can be seen in both newer styles', async () => {
   const { loadHd } = await import('../hd.js');
   for (const kind of ['16', 'mix']) { const h = await loadHd(kind), pic = beard => h.sprite('stroll', 'upperA', { ...LOOK, fem: false, beard }).replace(/hd\d+/g, ''); assert.notEqual(pic(true), pic(false), kind); }
 });
+
+test('pants or shorts: every pose has both, in every style, and pants is the usual', async () => {
+  const { loadHd } = await import('../hd.js'), { cleanLook } = await import('../sprites.js'), clean = s => s.replace(/hd\d+/g, '');
+  assert.equal(cleanLook({}).shorts, false); assert.equal(cleanLook({ shorts: true }).shorts, true); assert.equal(cleanLook({ shorts: 'yes' }).shorts, true);
+  for (const f of ['art', 'blend']) { const a = JSON.parse(file(`hd/${f}.json`)); for (const who of ['man', 'fem']) for (const [id, p] of Object.entries(a[who])) for (const x of p.f) assert.ok(x.s && x.s !== x.d, `${f} ${who} ${id}`); }
+  for (const fem of [false, true]) { setHd(null); const l = { ...LOOK, fem }; assert.notEqual(sprite('squat', 'upperA', l), sprite('squat', 'upperA', { ...l, shorts: true }));
+    for (const kind of ['16', 'mix']) { const h = await loadHd(kind); assert.notEqual(clean(h.sprite('squat', 'upperA', l)), clean(h.sprite('squat', 'upperA', { ...l, shorts: true }))); } }
+});

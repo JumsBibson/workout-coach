@@ -88,7 +88,7 @@ function raster(f, look, front) {
     else if (k === 'arc') { const [x, y, rx, ry, c] = a; for (let t = 0; t <= 60; t++) px(x + rx * Math.cos(Math.PI * t / 60), y + ry * Math.sin(Math.PI * t / 60), c); }
   });
   const leg = (h, k, ft, far) => {
-    line(h, k, far ? 'shorts2' : 'shorts', 3); line(k, ft, look.fem ? 'shorts' : far ? 'skin2' : 'skin', 2); line(h, [(h[0] + k[0]) / 2, (h[1] + k[1]) / 2], far ? 'shorts2' : 'shorts', 3);
+    line(h, k, far ? 'shorts2' : 'shorts', 2); line(k, ft, (look.shorts ? 'skin' : 'shorts') + (far ? '2' : ''), 2); line(h, [(h[0] + k[0]) / 2, (h[1] + k[1]) / 2], far ? 'shorts2' : 'shorts', 3);
     const [dx, dy] = f.toe || [1, 0];
     line(ft, [ft[0] + dx * (front ? 0 : 2), ft[1] + dy * 2], 'shoe', 2);
   };
@@ -440,9 +440,9 @@ export const SKINS = ['#ffe0c4', '#f2c29a', '#d99e6c', '#b0743f', '#7d4c28', '#5
 export const HAIRS = ['#1d1a22', '#4b2e1e', '#87552b', '#d8a84a', '#c4532a', '#a9adb8'];
 export const STYLES = { short: 'Short', spiky: 'Spiky', buzz: 'Buzz cut', part: 'Side part', quiff: 'Quiff', curly: 'Curly', afro: 'Afro', dreads: 'Dreads', mullet: 'Mullet', hawk: 'Mohawk', bob: 'Bob', long: 'Long', tail: 'Ponytail', bun: 'Bun', braids: 'Braids', pigtails: 'Pigtails', bald: 'Bald' };
 export const PARTNER = { skin: 1, hair: 2, style: 'tail', beard: false, glasses: false, fem: true };
-export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: false, fem: false };
+export const LOOK = { skin: 1, hair: 1, style: 'short', beard: false, glasses: false, fem: false, shorts: false };
 export const PARTNER_M = { ...LOOK, hair: 0 };
 export function cleanLook(o) {
   const l = { ...LOOK, ...(o && typeof o === 'object' ? o : {}) };
-  return { skin: SKINS[l.skin] ? +l.skin : LOOK.skin, hair: HAIRS[l.hair] ? +l.hair : LOOK.hair, style: Object.hasOwn(STYLES, l.style) ? l.style : LOOK.style, beard: !!l.beard, glasses: !!l.glasses, fem: !!l.fem, fit: Object.hasOwn(FITS, l.fit) ? l.fit : 'none', room: Object.hasOwn(ROOMS, l.room) ? l.room : 'none', ...(Object.hasOwn(HATS, l.top) && { top: l.top }), ...((l.pet === 'none' || Object.hasOwn(PETS, l.pet)) && { pet: l.pet }), ...(l.den && typeof l.den === 'object' && { den: Object.fromEntries(Object.entries(l.den).filter(([k, v]) => Object.hasOwn(DECOR, v) && DECOR[v][3] === k)) }) };
+  return { skin: SKINS[l.skin] ? +l.skin : LOOK.skin, hair: HAIRS[l.hair] ? +l.hair : LOOK.hair, style: Object.hasOwn(STYLES, l.style) ? l.style : LOOK.style, beard: !!l.beard, glasses: !!l.glasses, fem: !!l.fem, shorts: !!l.shorts, fit: Object.hasOwn(FITS, l.fit) ? l.fit : 'none', room: Object.hasOwn(ROOMS, l.room) ? l.room : 'none', ...(Object.hasOwn(HATS, l.top) && { top: l.top }), ...((l.pet === 'none' || Object.hasOwn(PETS, l.pet)) && { pet: l.pet }), ...(l.den && typeof l.den === 'object' && { den: Object.fromEntries(Object.entries(l.den).filter(([k, v]) => Object.hasOwn(DECOR, v) && DECOR[v][3] === k)) }) };
 }

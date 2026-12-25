@@ -249,10 +249,10 @@ function cape(f, i, front) { // hangs from the shoulders and swings a little
   return g;
 }
 function frames(id, p, pal, head, opt = {}) {
-  const pic = paint(pal), colour = ([m, t]) => hex((pal[m] || FIXED[m] || FIXED.dark)[t]), order = p.pp ? [0, 1, 2, 1] : p.f.map((_, i) => i), n = order.length;
+  const pic = paint(pal), colour = ([m, t]) => hex((pal[m] || FIXED[m] || FIXED.dark)[t]), order = p.pp ? [0, 1, 2, 1] : p.f.map((_, i) => i), n = order.length, body = f => head.shorts && f.s || f.d, over = f => head.shorts && f.so || f.o; // every body is stored twice: in pants and in shorts
   const heads = new Map(), draw = f => { const key = `${f.r}${f.m}${f.b || 0}`; if (!heads.has(key)) { const g = headOf({ ...head, sway: f.b }, f.r === 1 || f.r === 2, f.r === 2), t = new Map(), turn = TURN[f.m], flip = p.flip ? f.r !== 3 : f.r === 3; // 0 looks right, 1 at us, 2 away and 3 left
     for (const [k, c] of g) { const [x, y] = xy(k), [a, b] = turn(x, y); t.set(at(flip ? -a : a, b), c); } heads.set(key, runs(t, colour)); } return `<g transform="translate(${f.h[0]} ${f.h[1]})">${heads.get(key)}</g>`; };
-  return p.f.map((f, i) => { const back = opt.cape ? `<g transform="translate(60 60)">${runs(cape(f, i, f.r), colour)}</g>` : ''; return order.map((o, j) => o === i ? j : -1).filter(j => j >= 0).map((j, copy) => copy ? `<g class="hf h${n}" style="--i:${j}"><use href="#${opt.uid}-${i}"/></g>` : `<g class="hf h${n} ${j ? '' : 'first'}" style="--i:${j}"><g id="${opt.uid}-${i}">${back}${img(p, pic(p.w, p.h, f.d))}${draw(f)}${f.o ? img(p, pic(p.w, p.h, f.o)) : ''}</g></g>`).join(''); }).join('');
+  return p.f.map((f, i) => { const back = opt.cape ? `<g transform="translate(60 60)">${runs(cape(f, i, f.r), colour)}</g>` : ''; return order.map((o, j) => o === i ? j : -1).filter(j => j >= 0).map((j, copy) => copy ? `<g class="hf h${n}" style="--i:${j}"><use href="#${opt.uid}-${i}"/></g>` : `<g class="hf h${n} ${j ? '' : 'first'}" style="--i:${j}"><g id="${opt.uid}-${i}">${back}${img(p, pic(p.w, p.h, body(f)))}${draw(f)}${over(f) ? img(p, pic(p.w, p.h, over(f))) : ''}</g></g>`).join(''); }).join('');
 }
 let uid = 0; const cache = new Map();
 function prop(name, size, cls) {

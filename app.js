@@ -311,6 +311,7 @@ function viewLifts() {
 }
 
 const lookEditor = () => `<div class="chips two-up">${[[0, false], [1, true]].map(([v, f]) => `<button class="chip" data-act="fem" data-v="${v}" aria-label="Figure ${v + 1}" aria-pressed="${state.look.fem === f}">${sprite('cheer', 'upperA', { ...state.look, fem: f }, 64)}</button>`).join('')}</div>
+        <p class="dim">Pants or shorts</p><div class="chips two-up">${['Pants', 'Shorts'].map((l, i) => `<button class="chip" data-act="look" data-k="shorts" data-v="${i}" aria-pressed="${!!state.look.shorts === !!i}">${sprite('flex', 'upperA', { ...state.look, shorts: !!i }, 64)}<span>${l}</span></button>`).join('')}</div>
         <p class="dim">Skin</p><div class="sw">${SKINS.map((c, i) => `<button data-act="look" data-k="skin" data-v="${i}" aria-label="Skin tone ${i + 1}" aria-pressed="${i === state.look.skin}" style="background:${c}"></button>`).join('')}</div>
         <p class="dim">Hair colour</p><div class="sw">${HAIRS.map((c, i) => `<button data-act="look" data-k="hair" data-v="${i}" aria-label="Hair colour ${i + 1}" aria-pressed="${i === state.look.hair}" style="background:${c}"></button>`).join('')}</div>
         <p class="dim">Hair style</p><div class="cuts">${Object.entries(STYLES).map(([k, l]) => `<button class="chip" data-act="look" data-k="style" data-v="${k}" aria-pressed="${k === state.look.style}">${sprite('cheer', 'upperA', { ...state.look, style: k, top: undefined, fit: 'none', trying: true }, 56)}<span>${l}</span></button>`).join('')}</div>
@@ -1154,7 +1155,7 @@ const ACT = {
   shop: d => { state.food.shop[d.k] ? delete state.food.shop[d.k] : state.food.shop[d.k] = true; save(); render(); },
   copyshop: async () => { try { await navigator.clipboard.writeText(F.shopping(state, shopFrom()).map(([a, xs]) => `${a}\n${xs.map(x => `- ${x.text}`).join('\n')}`).join('\n\n')); toast('Shopping list copied'); } catch { toast('Could not copy the list.'); } },
   avoid: d => { const f = state.food; f.avoid = f.avoid.includes(d.k) ? f.avoid.filter(a => a !== d.k) : [...f.avoid, d.k]; f.swaps = {}; save(); render(); },
-  look: d => { ui.look = true; const l = state.look; d.v === undefined ? l[d.k] = !l[d.k] : l[d.k] = d.k === 'style' ? d.v : +d.v; if (!ui.setup) save(); render(); },
+  look: d => { ui.look = true; const l = state.look; d.v === undefined ? l[d.k] = !l[d.k] : l[d.k] = d.k === 'style' ? d.v : d.k === 'shorts' ? d.v === '1' : +d.v; if (!ui.setup) save(); render(); },
   lifts: () => { ui.tab = 'lifts'; render(true); },
   saveinfo: () => {
     const v = { h: readNum('#ph'), w: readNum('#pw'), lo: readNum('#pl'), hi: readNum('#pg') }, d = $('#pd')?.value, bad = (x, a, b) => !isNaN(x) && (x < a || x > b);

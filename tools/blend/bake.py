@@ -5,7 +5,7 @@ import numpy as np
 import fig as B
 from fig import *
 B.M.update({})
-OUT='bb';os.makedirs(OUT,exist_ok=True)
+LEG='slim';OUT='bb';os.makedirs(OUT,exist_ok=True)
 MATS='skin hair tank jean sole iris eyew wrap shoe belt boot gold yellow steel iron pad teal wood ball blue green lime lens purple white dark rope glove pink suit shirt cargo grey mohk print print2'.split();MI={m:i for i,m in enumerate(MATS)}
 KM=dict(plate='iron',plate2='yellow',metal='steel',metal2='iron',pad='pad',mat='teal',shirt='glove',lime='lime',white='white',white2='grey',water='blue',bat='wood',bball='ball',couch='purple',couch2='purple',leaf='green',lens='lens',eye='dark',ink='dark',rope='rope',party='pink',santa='tank',glove2='glove')
 AX,AY=76,94;W_,H_=116,82 # where the middle of the floor sits, and the size of the sheet
@@ -58,6 +58,15 @@ def hand(f,W,E,dark,glv,thin):
     x,y=W;b=(1 if glv else 0)-(.35 if thin else 0);m='glove' if glv else 'skin'
     f.lay([[(x-2.6-b,y-2.4-b),(x+1.8+b,y-2.8-b),(x+3+b,y-1),(x+2.8+b,y+2+b),(x-1.4,y+2.8+b),(x-3-b,y+1)]],m,dark=dark,tone=3 if glv else 4,shade=1)
     if glv: v=nrm(W-E);n=V(-v[1],v[0]);c=W-v*3.6;f.lay([[tuple(c+n*2.6-v),tuple(c+n*2.6+v),tuple(c-n*2.6+v),tuple(c-n*2.6-v)]],'white',tone=4,dark=dark,shade=0,light=0,cast=0)
+WD=dict(slim=(6.4,4.6,3.6),shorts=(5.8,4.8,4.2)) # how wide the leg is at the hip, knee and ankle
+def leg(h,k,t,z,far): return limb([h,k,t],[(w-.3*far)*z for w in WD[LEG]])
+def legs(f,L,seat,z,dark=0):
+    '''L: hip, knee, ankle of each leg drawn as one shape with the seat'''
+    P=sum([leg(*q,z,dark) for q in L],[])
+    if LEG!='shorts': return f.lay(P+seat,'jean',dark=dark)
+    f.lay(P,'skin',dark=dark)
+    if len(L)==2 and abs(L[0][2][0]-L[1][2][0])<7: m=(L[0][2]+L[1][2])/2;f.ln([(m[0],L[0][1][1]),(m[0],m[1])],0,'skin')
+    f.lay(sum([limb([h,h+(k-h)*.4,h+(k-h)*.94],[7*z,6.8*z,7*z]) for h,k,t in L],[])+seat,'jean',dark=dark)
 def draw(p,front,fem=False,cape=False):
     """Returns the body, the parts in front of the head, and where the head goes"""
     f,o=Fg(),Fg();thin=fem;face=p.get('face') or 'up';S,H=G(p['S']),G(p['H']);D=G(p['D']);glv=p.get('gloves')
@@ -79,7 +88,7 @@ def draw(p,front,fem=False,cape=False):
         hw=3 if not thin else 2.6;L=[(hm+V(-hw,0),K,F),(hm+V(hw,0),K2,F2)]
         for h,k,t in L:
             t=t+V(0,2.4);side=np.sign(t[0]-hm[0]) or 1;f.lay([[(t[0]-3,t[1]-3),(t[0]+3,t[1]-3),(t[0]+3.8,t[1]),(t[0]-3.8,t[1])]],'shoe',tone=4,shade=1);f.lay([[(t[0]-3.8,t[1]-1),(t[0]+3.8,t[1]-1),(t[0]+3.8,t[1]+.1),(t[0]-3.8,t[1]+.1)]],'sole',shade=0,light=0,cast=0)
-        z=.9 if thin else 1;f.lay(sum([limb([h,k,t+V(0,-.6)],[7.4*z,6.6*z,6.4*z]) for h,k,t in L],[])+[[tuple(hm+V(*q)) for q in((-5,-2.4),(5,-2.4),(5.4,2.4),(0,3.6),(-5.4,2.4))]],'jean')
+        z=.9 if thin else 1;legs(f,[(h,k,t+V(0,-.6)) for h,k,t in L],[[tuple(hm+V(*q)) for q in((-5,-2.4),(5,-2.4),(5.4,2.4),(0,3.6),(-5.4,2.4))]],z)
         f.ln([hm+V(0,1),hm+V(0,4)],1,'jean')
         for i,(h,k,t) in enumerate(L): f.ln([h+V(0,1),k+V(0,-1)],5 if i<1 else 4,'jean')
         x,y=sm;hx,hy=hm;w=0 if not thin else 1
@@ -112,8 +121,8 @@ def draw(p,front,fem=False,cape=False):
     def foot(P,dk): shoe_(f,*(P+(V(0,2.4) if tv[1]<=.6 and tv[1]>-.6 and abs(tv[0])>.4 else V(0,0))+V(1.4,0)*(abs(tv[0])>.5)),tv,dk)
     arm(f,sf,*e2,1,glv,thin);slv(f,sf,e2[0],1,thin);hand(f,e2[1],e2[0],1,glv,thin)
     f.lay(limb([S,c],[5.4,5.6]),'skin',tone=2,cast=0)
-    foot(f2,1);f.lay(limb([H+fw*1.4,k2,f2],[7*t,6*t,6*t]),'jean',dark=1)
-    foot(F,0);f.lay(limb([H-fw*.5,K,F],[7.6*t,6.6*t,6.6*t])+[[U(-4*t,-3),U(4.4*t,-3),U(5*t,2),U(0,3.4),U(-4.6*t,2)]],'jean')
+    foot(f2,1);legs(f,[(H+fw*1.4,k2,f2)],[],t,1)
+    foot(F,0);legs(f,[(H-fw*.5,K,F)],[[U(-3.8*t,-3),U(4.2*t,-3),U(4.4*t,1.6),U(0,3),U(-4.2*t,1.6)]],t)
     u=nrm(K-H);v=nrm(F-K);m=V(-u[1],u[0]);m=m if m[1]<0 or (abs(m[1])<.2 and m[0]>0) else -m;f.ln([H+u*2+m*1.6,K-u*2+m*1.6],5,'jean');m=V(-v[1],v[0]);m=m if m[0]>0 else -m;f.ln([K+v*1.4+m*1.6,F-v*3+m*1.6],4,'jean')
     if np.dot(u,v)<.8: f.ln([K-u*1+V(-2,1),K+V(1,0)],1,'jean')
     flow=p.get('flow',1.2);b=0 if not thin else .8
@@ -138,15 +147,17 @@ def shoot(p,front,fem):
     return dict(a=a,b=b,h=h,S=S*k,H=H*k,W=[w*k for w in W],m=face,r=p.get('head',front),hb=p.get('hb',0))
 SMALL=40
 def bake(key,fs,front=0,pp=0,fem=False):
-    R=[shoot(p,front,fem) for p in fs];U=np.zeros((H_,W_),bool)
-    for r in R: U|=(r['a']>0)|(r['b']>0);x,y=map(int,r['h']);U[max(0,y-11):y+7,max(0,x-10):x+10]=True
+    global LEG
+    LEG='shorts';R2=[shoot(p,front,fem) for p in fs];LEG='slim';R=[shoot(p,front,fem) for p in fs];U=np.zeros((H_,W_),bool)
+    for r in R+R2: U|=(r['a']>0)|(r['b']>0);x,y=map(int,r['h']);U[max(0,y-11):y+7,max(0,x-10):x+10]=True
     ys,xs=np.nonzero(U);x0,x1,y0,y1=xs.min(),xs.max()+1,ys.min(),ys.max()+1;s=max(x1-x0,y1-y0,SMALL)+2;X=(x0+x1)//2-s//2;Y=y1+1-s;P=60
     cut=lambda a:np.pad(a,P)[Y+P:Y+P+s,X+P:X+P+s];r1=lambda q:[int(round(q[0]))-X,int(round(q[1]))-Y];out=[]
-    for r in R:
-        g=dict(d=idat(cut(r['a'])),h=r1(r['h']),m=r['m'],r=int(r['r']),S=r1(r['S']),H=r1(r['H']))
+    for r,r2 in zip(R,R2):
+        g=dict(d=idat(cut(r['a'])),s=idat(cut(r2['a'])),h=r1(r['h']),m=r['m'],r=int(r['r']),S=r1(r['S']),H=r1(r['H']))
         if key in('box','skipping'): g['W']=[r1(q) for q in r['W']]
         if r['hb']: g['b']=r['hb']
         if r['b'].any(): g['o']=idat(cut(r['b']))
+        if (r['b']!=r2['b']).any(): g['so']=idat(cut(r2['b']))
         out.append(g)
     d=dict(w=int(s),h=int(s),f=out)
     if pp: d['pp']=1
