@@ -1,13 +1,16 @@
-// The 16-bit look. Bodies were drawn ahead of time (hd/art.json); heads, hats and colours are put on here, so every look still works.
+// The 16-bit look, and the blend of 8-bit and 16-bit. Bodies were drawn ahead of time (hd/art.json and hd/blend.json); heads, hats and colours are put on here, so every look still works.
 import { drawGear, season } from './sprites.js';
 
-let art = null;
+let art = null, mix2 = false; // mix2: the blend is showing
+const ARTS = {};
 const BACK = ['alley', 'beach', 'temple', 'castle', 'desert', 'woods', 'ice', 'moon']; // one for each area of the map
 const ROOM = { city: 'city', beach: 'beach', dojo: 'temple', castle: 'castle', moon: 'moon' };
-export async function loadHd() {
-  if (!art) { const r = await fetch('hd/art.json'); if (!r.ok) throw new Error('no art'); art = await r.json(); }
-  if (globalThis.document) for (const f of [...BACK, 'gym', 'city', 'kitchen', ...BACK.map((_, i) => `map${i}`)]) fetch(`hd/${f}.png`).catch(() => {}); // so they are there offline too
-  return { sprite: hdSprite, foe, hasFoe, prop, back: BACK, hands, wide: (id, fem) => (fem ? art.fem : art.man)[id].w };
+export async function loadHd(kind = '16') {
+  const name = kind === 'mix' ? 'blend' : 'art';
+  if (!ARTS[name]) { const r = await fetch(`hd/${name}.json`); if (!r.ok) throw new Error('no art'); ARTS[name] = await r.json(); }
+  art = ARTS[name]; mix2 = kind === 'mix'; cache.clear(); FIXED = mix2 ? FIXED2 ||= things() : FIXED16;
+  if (globalThis.document) for (const f of [...BACK, 'gym', 'city', 'kitchen', ...BACK.map((_, i) => `map${i}`), 'run-far', 'run-near', 'run-road']) fetch(`hd/${mix2 ? 'mix-' : ''}${f}.png`).catch(() => {}); // so they are there offline too
+  return { kind, sprite: hdSprite, foe, hasFoe, prop, back: BACK, hands, wide: (id, fem) => (fem ? art.fem : art.man)[id].w };
 }
 // Where both hands are in one picture of a pose, as parts of its width.
 const hands = (id, i, fem) => { const p = (fem ? art.fem : art.man)[id]; return p.f[i].W.map(([x, y]) => [x / p.w, y / p.w]); };
@@ -16,12 +19,18 @@ const hands = (id, i, fem) => { const p = (fem ? art.fem : art.man)[id]; return 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), hex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const DARK = [18, 6, 16];
-const ramp = base => { const c = rgb(base); return [DARK, mix(c, [30, 0, 50], .72), mix(c, [70, 0, 70], .42), c, mix(c, c[2] > c[0] + 60 ? [130, 225, 255] : [255, 236, 150], .42), mix(c, [255, 255, 255], .7)]; };
+const ramp = base => { if (mix2) return flat(base); const c = rgb(base); return [DARK, mix(c, [30, 0, 50], .72), mix(c, [70, 0, 70], .42), c, mix(c, c[2] > c[0] + 60 ? [130, 225, 255] : [255, 236, 150], .42), mix(c, [255, 255, 255], .7)]; };
+// The blend has four flat colours for each thing: a line, shade, base and light
+const flat = base => { const c = rgb(base), sh = mix(c, [40, 4, 56], .38), li = mix(c, c[2] > c[0] + 40 ? [214, 232, 255] : [255, 236, 196], .38); return [[20, 8, 12], mix(c, [30, 0, 40], .55), sh, c, li, li]; };
 const list = s => s.split(' ').map(rgb);
 const SKIN = ['#120610 #6c2c2c #d08468 #f8c8a0 #ffe8cc #ffffff', '#120610 #682420 #c46c40 #f4b078 #ffdcac #fff4d8', '#120610 #58201c #a85830 #dc9458 #f8c488 #ffe8bc', '#120610 #401818 #7c3c24 #b4703c #dc9c60 #f4c890', '#120610 #2c1014 #54281c #84502c #ac7444 #d0a070', '#120610 #200c10 #381c18 #5c3824 #805438 #a87c58'].map(list);
 const HAIR = ['#0c0610 #181020 #1c1828 #302c44 #5c5c80 #9094b8', '#120610 #200c14 #38181c #643020 #a05c30 #d89858', '#120610 #34140c #683018 #a45c24 #dc9840 #fcd078', '#120610 #58300c #b07018 #f0bc30 #ffec78 #fffcd0', '#120610 #440c0c #8c2010 #d84c20 #fc8c40 #ffc888', '#120610 #282840 #60647c #9ca0b4 #d4d8e4 #ffffff'].map(list);
-const FIXED = Object.fromEntries(Object.entries({ wrap: '#e8e8f8', shoe: '#e8e8f4', sole: '#d82838', belt: '#f0f0fc', boot: '#8c5028', gold: '#f8c020', yellow: '#fcc828', steel: '#a0b0c8', iron: '#4c5470', pad: '#b84c30', teal: '#30a898', wood: '#b87838', ball: '#f08028', blue: '#3088e8', green: '#38a850', lime: '#c0e838', lens: '#98dcfc', purple: '#8048c0', white: '#ececf8', dark: '#383850', rope: '#fcc828', glove: '#e03038', pink: '#f050a8', suit: '#3c4c94', shirt: '#f0f0fc', cargo: '#8c8450', grey: '#b0b4c8', mohk: '#f850a8', print: '#fcc828', print2: '#8c4820', eyew: '#ffffff' }).map(([k, v]) => [k, ramp(v)]));
+const SKIN2 = ['#14080c #a86850 #d89078 #ffd8bc #fff0dc #fff0dc', '#14080c #b46c4c #cc8660 #f4bc94 #ffdcb8 #ffdcb8', '#14080c #8c4c30 #a8643c #dc9c68 #f8c890 #f8c890', '#14080c #5c2c20 #7c4428 #b47848 #d8a06c #d8a06c', '#14080c #3c1c18 #542c1c #845230 #ac7848 #ac7848', '#14080c #28100f #3c2018 #5c3a26 #805a3c #805a3c'].map(list);
+const HAIR2 = ['#14080c #18141e #201c2c #38344c #5c5878 #5c5878', '#14080c #341a18 #3c201a #6c3e28 #9c6238 #9c6238', '#14080c #4c2414 #683418 #a06430 #d09448 #d09448', '#14080c #8c5418 #b07828 #e8b848 #ffe488 #ffe488', '#14080c #701c10 #8c2c18 #d05428 #f88c4c #f88c4c', '#14080c #50546c #6c7088 #a8acbc #dcdfe8 #dcdfe8'].map(list);
+const things = () => Object.fromEntries(Object.entries({ wrap: '#e8e8f8', shoe: '#e8e8f4', sole: '#d82838', belt: '#f0f0fc', boot: '#8c5028', gold: '#f8c020', yellow: '#fcc828', steel: '#a0b0c8', iron: '#4c5470', pad: '#b84c30', teal: '#30a898', wood: '#b87838', ball: '#f08028', blue: '#3088e8', green: '#38a850', lime: '#c0e838', lens: '#98dcfc', purple: '#8048c0', white: '#ececf8', dark: '#383850', rope: '#fcc828', glove: '#e03038', pink: '#f050a8', suit: '#3c4c94', shirt: '#f0f0fc', cargo: '#8c8450', grey: '#b0b4c8', mohk: '#f850a8', print: '#fcc828', print2: '#8c4820', eyew: '#ffffff' }).map(([k, v]) => [k, ramp(v)]));
+const FIXED16 = things(); let FIXED = FIXED16, FIXED2 = null;
 const SHIRT = { upperA: '#e42c34', fullA: '#e42c34', push: '#e42c34', lowerA: '#2c80f0', fullB: '#2c80f0', pull: '#2c80f0', him: '#2c80f0', upperB: '#f88c1c', fullC: '#f88c1c', lowerB: '#30b058', legs: '#30b058', her: '#e868d8', chef: '#f0f0fc', act: '#a848c8' };
+const SHIRT2 = { '#e42c34': '#f04450', '#2c80f0': '#4c98f0', '#f88c1c': '#fc9c3c', '#30b058': '#48b868', '#a848c8': '#a868dc', '#3454c8': '#5474cc', '#50547c': '#5c6494', '#d82838': '#f04450' }; // the same colours, a little softer
 const FIT = { neon: ['#30f890', '#f830a0', '#fff040'], stripe: ['#f0f0fc', '#d82038'], gold: ['#282838', '#f8c020', '#f8c020'], cape: ['#2c68e8', '#2c68e8', '#f8c020'], ninja: ['#383c60', '#383c60', '#787ca0'], space: ['#f0f0fc', '#d0d4ec', '#f08028'], crown: ['#8030c0', '#f0f0fc', '#f8c020'] };
 // The names the 8-bit hats use
 const GEAR = { santa: 'glove', white: 'white', white2: 'grey', plate: 'yellow', plate2: 'gold', water: 'blue', ink: 'dark', lime: 'lime', bat: 'wood', leaf: 'green', party: 'pink', metal: 'steel', witch: 'purple', bball: 'ball' };
@@ -174,7 +183,25 @@ function hats(look, front, put, chef) {
   }
   return g.size;
 }
+// A big head for the blend. The face and every hair style are small pictures in the art file.
+const cells = p => { const g = []; if (p) for (let i = 0; i < p[3].length; i += 2) if (p[3][i] !== '.') { const n = i / 2; g.push([p[0] + n % p[2], p[1] + Math.floor(n / p[2]), [art.mats[p[3].charCodeAt(i) - 65], +p[3][i + 1]]]); } return g; };
+function bigHead(o, front, away) {
+  const g = new Map(), put = (x, y, m, t) => g.set(at(x, y), [m, t]), v = (o.fem ? 'fem ' : '') + (front ? 'front' : 'side'), way = front ? 'front' : 'side';
+  for (const [x, y, c] of cells(art.heads.face[v + (['bald', 'buzz', 'hawk'].includes(o.style) ? ' bald' : '')])) g.set(at(x, y), c);
+  if (o.beard) for (const [k] of g) { const [x, y] = xy(k); if (y > 2 && (y > 3 || (front ? x < -4 || x > 3 : x < -1))) g.set(k, ['hair', y > 4 ? 2 : 3]); }
+  if (away) for (const [k] of g) { const [, y] = xy(k); g.set(k, y > 3 || o.style === 'bald' ? ['skin', 2] : ['hair', o.style === 'buzz' ? 2 : 3]); }
+  const covered = o.hat || (o.top && !['phones', 'flower', 'halo'].includes(o.top)) || ['crown', 'ninja', 'space'].includes(o.fit) || o.chef, wide = ['tail', 'long', 'pigtails', 'dreads', 'mullet', 'braids', 'bob'].includes(o.style) ? 16 : 8, top = o.hat || o.top || o.chef || o.fit === 'ninja' ? -4 : -8;
+  for (const [x, y, c] of cells((art.heads.hair[o.style] || art.heads.hair.short)[way])) if (!(covered && (y < top || Math.abs(x) > wide)) && !(c[0] === 'skin' && (away || g.get(at(x, y))?.[0] !== 'skin'))) put(x + (y < -5 ? o.sway || 0 : 0), y, ...c);
+  if (away) for (const [k, c] of g) { const [x, y] = xy(k); if (c[0] === 'skin' && y < 3 && o.style !== 'bald') g.set(k, ['hair', x > 2 ? 2 : 3]); }
+  else for (const [x, y, c] of cells(art.heads.face[`${v} eyes`])) if (!(o.beard && c[0] === 'skin')) put(x, y, ...c);
+  if (o.beard && !away) { const x = front ? -1 : 1; put(x, 3, 'skin', 2); put(x + 1, 3, 'skin', 2); }
+  if (o.glasses && !away) { for (const [a, b] of front ? [[-5, -2], [1, 4]] : [[-1, 2], [3, 5]]) for (let x = a; x <= b; x++) for (let y = -2; y <= 2; y++) if ((x === a || x === b || y === -2 || y === 2) && !(x === 5 && !front)) put(x, y, 'dark', 0); if (front) { put(-1, -1, 'dark', 0); put(0, -1, 'dark', 0); } else for (let x = -5; x < -1; x++) put(x, -1, 'dark', 0); }
+  const shift = front ? 1 : 2; hats(o, front, (x, y, m, t) => put(x - shift, y, m, t === 2 ? 2 : 3), o.chef); o.extra?.(put);
+  for (const k of [...g.keys()]) { const [x, y] = xy(k); for (const [a, b] of NEAR) if (!g.has(at(x + a, y + b))) g.set(at(x + a, y + b), ['dark', 0]); }
+  return g;
+}
 function headOf(o, front, away) {
+  if (mix2) return bigHead(o, front, away);
   const g = new Map(), put = (x, y, m, t) => g.set(at(x, y), [m, t]);
   const f = o.boss ? BOSS : o.fem ? FEM[front ? 'front' : 'side'] : front ? FRONT : SIDE;
   f.rows.forEach((r, j) => [...r].forEach((c, i) => { if (c !== '.') put(f.x + i, f.y + j, ...K[c]); }));
@@ -213,6 +240,9 @@ const runs = (cells, colour) => { // cells: Map of position to [material, shade]
 };
 const img = (p, src) => `<image width="${p.w}" height="${p.h}" href="${src}"/>`;
 function cape(f, i, front) { // hangs from the shoulders and swings a little
+  if (mix2) { const g = new Map(), [sx, sy] = f.S, [hx, hy] = f.H, w = i % 2, d = [hx - sx, hy - sy + 1], L = Math.hypot(...d), [dx, dy] = d.map(v => v / L), side = front ? 0 : 1, q = (a, b, o) => [o[0] + a * dy + b * dx, o[1] - a * dx + b * dy].map(Math.round); // follows the back, whichever way it leans
+    fill(side ? [q(1, -2, f.S), q(-5, 0, f.S), q(-12 - w, 9, f.H), q(-8 - w, 10, f.H), q(-3, 9, f.H), q(0, 7, f.H)] : [[sx - 6, sy - 1], [sx + 6, sy - 1], [hx + 10, hy + 8], [hx + 4, hy + 9 - w], [hx - 3, hy + 8 + w], [hx - 10, hy + 8]].map(p => p.map(Math.round)), (x, y) => g.set(at(x - 60, y - 60), ['glove', (x + Math.round(y / 4)) % 5 < 2 ? 2 : 3]));
+    for (const k of [...g.keys()]) { const [x, y] = xy(k); for (const [a, c] of NEAR) if (!g.has(at(x + a, y + c))) g.set(at(x + a, y + c), ['dark', 0]); } return g; }
   const g = new Map(), [sx, sy] = f.S, [hx, hy] = f.H, b = front ? 0 : -9, w = i % 2 ? 2 : 0, R = Math.round;
   fill([[sx + (front ? 11 : 4), sy - 4], [sx - (front ? 11 : 7), sy - 4], [hx + b - 9 - w, hy + 15], [hx + b - 2, hy + 18], [hx + (front ? 11 : 1) - w, hy + 15]].map(p => p.map(R)), (x, y) => g.set(at(x - 60, y - 60), ['glove', (x + R(y / 6)) % 6 < 2 ? 2 : 3]));
   for (const k of [...g.keys()]) { const [x, y] = xy(k); for (const [a, c] of NEAR) if (!g.has(at(x + a, y + c))) g.set(at(x + a, y + c), ['dark', 0]); }
@@ -231,11 +261,11 @@ function prop(name, size, cls) {
 }
 function wrap(id, key, p, size, attrs, make, room = '', near = false) {
   if (cache.size > 160) cache.clear(); if (!cache.has(key)) cache.set(key, make());
-  const u = `hd${++uid}`; return `<svg class="sprite hd${room && ` room-${room}`}" ${attrs} width="${size}" height="${size}" viewBox="${near ? `${p.f[0].h[0] - 24} ${p.f[0].h[1] - 28} 48 48` : `0 0 ${p.w} ${p.h}`}" shape-rendering="crispEdges" aria-hidden="true">${cache.get(key).replaceAll('@@', u)}</svg>`;
+  const u = `hd${++uid}`; return `<svg class="sprite hd${room && ` room-${room}`}" ${attrs} width="${size}" height="${size}" viewBox="${near ? mix2 ? `${p.f[0].h[0] - 14} ${p.f[0].h[1] - 18} 28 28` : `${p.f[0].h[0] - 24} ${p.f[0].h[1] - 28} 48 48` : `0 0 ${p.w} ${p.h || p.w}`}" shape-rendering="crispEdges" aria-hidden="true">${cache.get(key).replaceAll('@@', u)}</svg>`;
 }
 const palette = (look, session) => {
-  const c = FIT[look.fit] || [], shirt = c[0] || SHIRT[session] || '#7c84b0';
-  return { skin: SKIN[look.skin] || SKIN[1], hair: HAIR[look.hair] || HAIR[1], tank: ramp(shirt), jean: ramp(c[1] || (session === 'her' ? '#30a898' : shirt === '#2c80f0' ? '#50547c' : '#3454c8')), sole: ramp(c[2] || '#d82838'), iris: ramp('#2c60d0'), extra: ramp(look.fit === 'ninja' ? '#383c60' : look.fit === 'band' ? '#f8c020' : '#e42c34') };
+  const [skins, hairs] = mix2 ? [SKIN2, HAIR2] : [SKIN, HAIR], c = FIT[look.fit] || [], shirt = c[0] || SHIRT[session] || '#7c84b0';
+  const tint = h => ramp(mix2 ? SHIRT2[h] || h : h); return { skin: skins[look.skin] || skins[1], hair: hairs[look.hair] || hairs[1], tank: tint(shirt), jean: tint(c[1] || (session === 'her' ? '#30a898' : shirt === '#2c80f0' ? '#50547c' : '#3454c8')), sole: tint(c[2] || '#d82838'), iris: ramp('#2c60d0'), extra: ramp(look.fit === 'ninja' ? '#383c60' : look.fit === 'band' ? '#f8c020' : '#e42c34') };
 };
 // The sofa and the telly in the living room. The telly plays four pictures in turn.
 function home(id, size) {
@@ -265,6 +295,7 @@ const FOES = {
 };
 const hasFoe = name => !!art && Object.hasOwn(FOES, name);
 function foe(name, size, pose = '') {
+  if (mix2) { const p = art.foe[name], pics = pose ? [p.hurt] : p.f, n = pics.length; return wrap(name, name + pose, p, size, 'data-foe', () => pics.map((d, i) => `<g class="hf h${n} ${i ? '' : 'first'}" style="--i:${i}"><image width="${p.w}" height="${p.w}" href="data:image/png;base64,${d}"/></g>`).join('')); }
   const [body, head, pal, skin, hair, robe] = FOES[name], p = art.foe[body + pose], full = { skin: SKIN[skin], hair: HAIR[hair], iris: ramp('#e03038'), belt: ramp('#5c3020') };
   for (const [k, v] of Object.entries(pal)) full[k] = ramp(v);
   if (name !== 'Doughnut Dragon') full.print = full.print2 = full.pink || full.suit;

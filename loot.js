@@ -52,7 +52,7 @@ export const STOPS = [[13, 66], [37, 36], [62, 68], [86, 38]]; // per cent acros
 export const areaOf = week => { const i = Math.floor(week / 4); return { i, name: AREAS[i % AREAS.length][0] + (i >= AREAS.length ? ` ${Math.floor(i / AREAS.length) + 1}` : '') }; };
 export const decor = (id, size, cls = '') => prop(`room:${id}`, DECOR[id][2], size, cls);
 export function land(i) {
-  if (hd) return `<img class="land" src="hd/map${i % AREAS.length}.png" alt="">`;
+  if (hd) return `<img class="land" src="hd/${hd.kind === 'mix' ? 'mix-' : ''}map${i % AREAS.length}.png" alt="">`;
   const [, a, b, props] = AREAS[i % AREAS.length], spots = [[12, 6], [60, 4], [30, 44], [76, 46]];
   const bits = [...Array(16)].map((_, k) => `<path fill="${b}" d="M${(k * 37 + i * 11) % 98} ${(k * 23 + i * 7) % 58}h3v1h-3z"/>`).join(''), dots = STOPS.slice(1).map(([x, y], k) => { const [u, v] = STOPS[k]; return [...Array(7)].map((_, d) => `<path fill="#f4f4e8" d="M${Math.round(u + (x - u) * (d + .5) / 7)} ${Math.round((v + (y - v) * (d + .5) / 7) * .6)}h2v2h-2z"/>`).join(''); }).join('');
   return `<svg class="land" viewBox="0 0 100 60" shape-rendering="crispEdges" aria-hidden="true"><path fill="${a}" d="M0 0h100v60H0z"/>${bits}${dots}${props.split(' ').map((p, k) => pix(PROP[p], 12).replace('<svg ', `<svg x="${spots[k][0]}" y="${spots[k][1]}" `)).join('')}</svg>`;

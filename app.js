@@ -701,16 +701,17 @@ function owner() {
   }
   return isOwner;
 }
-// Everyone can pick 8-bit or 16-bit while the final look is being decided. The choice stays on this phone and nothing in the log changes.
-const ART = 'workout-coach:art', artWanted = () => localStorage.getItem(ART) === '16';
+// Everyone can pick 8-bit, the blend or 16-bit while the final look is being decided. The choice stays on this phone and nothing in the log changes.
+const ART = 'workout-coach:art', ARTS = { 8: '8-bit', mix: 'Blend', 16: '16-bit' }, artWanted = () => { const v = localStorage.getItem(ART); return Object.hasOwn(ARTS, v ?? '') ? v : '8'; };
 let artLoad = null, artFailed = false;
 function pickArt() {
-  if (!artWanted()) { if (hd16()) setHd(null); return; }
-  if (hd16() || artLoad || artFailed) return;
-  artLoad = import('./hd.js').then(m => m.loadHd()).then(h => { setHd(h); }, () => { artFailed = true; toast('The 16-bit art could not load. Check your connection and try again.'); })
-    .finally(() => { artLoad = null; scene(); if (!ui.acct && (ui.setup ? !document.activeElement?.matches('input, select') : hd16())) render(); });
+  const v = artWanted(), use = h => { setHd(h); document.documentElement.classList.toggle('mix', h?.kind === 'mix'); };
+  if (v === '8') { if (hd16()) use(null); return; }
+  if (hd16()?.kind === v || artLoad || artFailed) return;
+  artLoad = import('./hd.js').then(m => m.loadHd(v)).then(h => use(v === artWanted() ? h : null), () => { artFailed = true; use(null); toast(`The ${ARTS[v]} art could not load. Check your connection and try again.`); })
+    .finally(() => { artLoad = null; scene(); if (!ui.acct && (ui.setup ? !document.activeElement?.matches('input, select') : hd16() || v !== artWanted())) render(); });
 }
-const artCard = () => `<div class="card"><h2>Art style</h2><p class="dim">Pick the look you like best. You can switch back any time. 16-bit needs a signal the first time you turn it on.</p><div class="row">${[['8', '8-bit'], ['16', '16-bit']].map(([v, l]) => `<button class="btn grow" data-act="art" data-v="${v}" aria-pressed="${artWanted() === (v === '16')}">${l}</button>`).join('')}</div><div class="me flex">${sprite('flex', 'upperA', state.look, 160)}</div></div>`;
+const artCard = () => `<div class="card"><h2>Art style</h2><p class="dim">Pick the look you like best. You can switch back any time. Blend and 16-bit need a signal the first time you turn them on.</p><div class="row">${['8', 'mix', '16'].map(v => `<button class="btn grow" data-act="art" data-v="${v}" aria-pressed="${artWanted() === v}">${ARTS[v]}</button>`).join('')}</div><div class="me flex">${sprite('flex', 'upperA', state.look, 160)}</div></div>`;
 function viewMore() {
   return `<div class="stack"><h1>More</h1>${Cloud.ready() ? accountCard() : ''}
     <div class="card"><h2>Backup</h2><p class="dim">${Cloud.account() ? 'Your log is saved online, but a backup file is still a good idea.' : 'Your log is stored only on this phone, inside Chrome.'} ${state.lastBackup ? `Last backup: ${C.longDate(state.lastBackup)}.` : 'No backup saved yet.'}</p>
@@ -740,7 +741,7 @@ const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once
 const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap };
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
 let sceneLook = '', goT;
-const sceneKey = () => JSON.stringify(state.look) + season.hat + !!hd16();
+const sceneKey = () => JSON.stringify(state.look) + season.hat + hd16()?.kind;
 function scene() {
   const s = $('#scene'), key = sceneKey(), going = s.classList.contains('go');
   document.body.classList.toggle('at-welcome', ui.setup?.step === 0 && !ui.acct);
@@ -785,7 +786,7 @@ function render(top) {
   if (ui.acct) { $('#app').innerHTML = viewAccount(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   if (ui.setup) {
     try { sessionStorage.setItem(DRAFT, JSON.stringify(ui.setup.redo ? {} : { ...ui.setup, look: state.look })); } catch { /* only a convenience */ }
-    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, redo: ui.setup.redo, art: artWanted() ? '16' : '8', artBusy: !!artLoad, artFailed: artWanted() && artFailed, online: Cloud.ready(), email: Cloud.account()?.email });
+    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, redo: ui.setup.redo, art: artWanted(), artName: ARTS[artWanted()], artBusy: !!artLoad, artFailed: artWanted() !== '8' && artFailed, online: Cloud.ready(), email: Cloud.account()?.email });
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
