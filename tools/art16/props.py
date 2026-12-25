@@ -253,6 +253,36 @@ def _(c):
     c.p('20,34 8,20 6,46 2,72 6,94 90,94 94,72 90,46 88,20 76,34','wine',puff=6);c.p('24,40 14,30 14,92 82,92 82,30 72,40','red',puff=8);c.p('28,52 68,52 72,92 24,92','ink',puff=8);c.p('38,52 58,52 52,82 44,82','white',puff=4);c.p('48,55 41,51 41,60','red',puff=3);c.p('48,55 55,51 55,60','red',puff=3);c.e(48,72,4,4,'gold')
     c.p('28,20 14,10 19,31 28,34','skin',m=96,puff=4);c.p('26,12 36,6 60,6 70,12 71,36 62,50 48,56 34,50 25,36','ice',smooth=1,puff=16);c.p('24,28 24,8 36,1 60,1 72,8 72,28 66,14 58,14 48,24 38,14 30,14','ink',puff=6);mad(c,31,29,12,96,'red',s=4.6);c.p('38,43 58,43 55,49 41,49','wine',tone=1);c.p('40,43.4 44,43.4 42,51','white',m=96,tone=5);c.p('46,34 50,34 51,40 45,40','ice',tone=2)
     c.e(22,66,7,8,'ice',m=96);[c.p(f'{x},70 {x+3},70 {x+1},78','cream',m=96,puff=2) for x in(16,20,24)]
+# Catch the shakes: a kettlebell to dodge, a plate to jump over and a balloon to reach for
+@T('bell',36,38)
+def _(c):
+    c.p('8,16 9,5 13,1 23,1 27,5 28,16 23,16 22,7 14,7 13,16','iron',smooth=1,puff=3);c.e(18,24,13,12,'iron');c.e(18,25,6.4,6,'red',line=2);c.b(15,24,6,1.8,'white',tone=5);c.b(9,34,18,2.4,'iron')
+@T('disc',38,38)
+def _(c):
+    c.e(19,19,18,18,'iron');c.e(19,19,14.4,14.4,'red',line=2);c.e(19,19,9,9,'iron');c.e(19,19,3.4,3.4,'grey')
+    for x,y in((19,7),(19,31),(7,19),(31,19)): c.e(x,y,1.8,1.8,'white',line=0)
+    c.b(28,8,3,3,'gold',tone=4)
+@T('balloon',30,48)
+def _(c):
+    c.b(14.4,34,1.2,14,'white',tone=3);c.p('12,36 18,36 15,31','red',puff=2);c.e(15,17,13,16,'red');c.e(10,11,2.6,4,'white',tone=5,rot=20)
+
+@T('shoe',44,30)
+def _(c):
+    c.p('3,3 15,3 19,10 32,14 41,18 41,24 3,24','red',smooth=1,puff=6);c.p('3,3 15,3 16,6 3,6','white');c.b(2,23,40,5,'white',puff=2)
+    for x in(20,24.5,29): c.p(f'{x},10 {x+2},10.6 {x},15 {x-2},14','white',tone=5)
+    c.p('5,18 14,12 16,14 7,21','white',tone=4)
+
+@T('shield',36,40)
+def _(c):
+    c.p('3,4 18,1 33,4 33,20 28,31 18,38 8,31 3,20','grey',puff=4);c.p('6,7 18,4 30,7 30,20 25,29 18,34.6 11,29 6,20','blue',puff=7)
+    c.b(16.4,5,3.2,29,'grey');c.b(6,14,24,3.2,'grey');c.e(18,15.6,3.6,3.6,'gold');c.p('8,8 13,7 9,13 8,13','white',tone=5)
+@T('crossed',44,34)
+def _(c):
+    for m in(0,44):
+        for i in range(11):
+            x,y=9+i*2.6,5+i*2.4;x=m-x if m else x;c.e(x,y,2.4,2.4,'red' if i%2 else 'cream')
+        for x,y in((4,1),): c.p('2,2 6,0 11,6 8,9','blue',m=0,puff=2) if not m else c.p('42,2 38,0 33,6 36,9','blue',puff=2)
+
 # The living room, for the couch at the start and the run to the gym. Not trimmed: the sofa lines up with the seated character's 88 x 88 picture.
 def S88(n):
     def d(f): c=C(88,88);f(c);O[n]=c.rgba();return f

@@ -385,11 +385,15 @@ POSES.flex = [front({ bare: true, ...both([6, 13], [4, 8]) }), flexed, front({ b
 // Running with both hands up to catch.
 const reach = { E: [18, 8], W: [20, 4], E2: [21, 9], W2: [24, 5], bare: true };
 POSES.catch = [{ ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [18, 22], F: [19, 28], K2: [11, 23], F2: [6, 24] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [14, 24], F: [13, 29], K2: [16, 23], F2: [11, 25] },
-  { ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [11, 23], F: [6, 24], K2: [18, 22], F2: [19, 28] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [16, 23], F: [11, 25], K2: [14, 24], F2: [13, 29] }];
-// Skipping: two for turning the rope, landing, and two in the air. The game draws the rope.
+  { ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [11, 23], F: [6, 24], K2: [18, 22], F2: [19, 28] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [16, 23], F: [11, 25], K2: [14, 24], F2: [13, 29] },
+  // then standing ready twice, in the air, and bonked on the head
+  { ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [16, 24], F: [17, 29], K2: [12, 24], F2: [10, 29] }, { ...reach, S: [15, 13], H: [14, 20], D: [17, 8], K: [16, 24], F: [17, 29], K2: [12, 24], F2: [10, 29], W: [20, 5], W2: [24, 6] },
+  { ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [19, 21], F: [17, 26], K2: [12, 23], F2: [8, 25], W: [20, 2], W2: [23, 3] }, { bare: true, S: [15, 14], H: [13, 21], D: [16, 9], K: [17, 25], F: [17, 29], K2: [11, 25], F2: [9, 29], E: [20, 13], W: [19, 7], E2: [11, 12], W2: [13, 7] }];
+// Skipping: two for turning the rope, landing, two in the air, then a hop on each foot and arms crossed. The game draws the rope.
 const turnRope = y => both([9, 17], [7, y]);
 POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ...turnRope(18) }), front({ bare: true, ...turnRope(20), S: [12, 15], S2: [19, 15], D: [16, 10], H: [14, 22], H2: [18, 22], K: [11, 26], K2: [21, 26] }),
-  front({ bare: true, ...turnRope(20), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] }), front({ bare: true, ...turnRope(18), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
+  front({ bare: true, ...turnRope(20), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] }), front({ bare: true, ...turnRope(18), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] }),
+  front({ bare: true, ...turnRope(20), K: [12, 24], F: [13, 28], K2: [22, 22], F2: [20, 26] }), front({ bare: true, ...turnRope(20), K: [10, 22], F: [12, 26], K2: [20, 24], F2: [19, 28] }), front({ bare: true, ...turnRope(20), W: [20, 20], W2: [12, 20], K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
 const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);

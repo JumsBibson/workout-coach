@@ -82,14 +82,21 @@ export const SHAKE = [M('..kk .rrr rrrr .www .wii .wii .iii .iii .iii ..ii'.repl
 // Punch bag: at rest, dented by a straight, and dented low by an uppercut
 const bag = dent => ['.......kk.......', '......k..k......', '.....k....k.....', '....k......k....', '.kkkkkkkkkkkkkk.', ...Array.from({ length: 28 }, (_, y) => { const n = dent === 1 ? [0, 0, 0, 1, 2, 4, 5, 4, 2, 1][y] || 0 : dent === 2 ? [1, 2, 4, 5, 4, 2, 1][y - 17] || 0 : 0; const star = { 12: 'y', 13: 'yyy', 14: 'yyyyyyy', 15: 'yyyyy', 16: 'yy.yy' }[y]; let row = 'b'.repeat(11 - n) + 'BBB'; if (star) { const at = Math.floor(row.length / 2 - star.length / 2); row = row.slice(0, at) + star.replace('.', 'b') + row.slice(at + star.length); } return '.'.repeat(1 + n) + row + '.'; }), '.kkkkkkkkkkkkkk.', '..BBBBBBBBBBBB..'];
 export const BAG = [bag(0), bag(1), bag(2)];
+export const BELL = ['...wwww...', '..w....w..', '..w....w..', '..wwwwww..', '.wwwwwwww.', 'wwwrrrrwww', 'wwwrwwrwww', 'wwwrrrrwww', '.wwwwwwww.', '..wwwwww..'];
+export const DISC = ['...rrrr...', '.rrrrrrrr.', '.rrwwwwrr.', 'rrw....wrr', 'rrw.ww.wrr', 'rrw.ww.wrr', 'rrw....wrr', '.rrwwwwrr.', '.rrrrrrrr.', '...rrrr...'];
+export const BALLOON = ['..rrrr..', '.rrrrrr.', 'rrwrrrrr', 'rrwrrrrr', 'rrrrrrrr', '.rrrrrr.', '..rrrr..', '...rr...', '...w....', '....w...', '...w....'];
+export const SHOE = ['wwww.......', 'rrrw.......', 'rrrrw......', 'rrrrrww....', 'rrrrrrrwww.', 'rrrrrrrrrrr', 'wwwwwwwwwww', '.kk..kk..k.'];
+export const CROSSED = ['ww.......ww', '.rr.....rr.', '..rr...rr..', '...rr.rr...', '....rrr....', '...rr.rr...', '..rr...rr..', '.rr.....rr.', 'ww.......ww'];
+export const DOUBLE = ['...w...', '..www..', '.wwwww.', 'wwwwwww', '...w...', '..www..', '.wwwww.', 'wwwwwww', '..www..', '..www..'];
+export const SHIELD = ['wwwwwwwwwww', 'wbbbbwbbbbw', 'wbbbbwbbbbw', 'wbbbbwbbbbw', 'wwwwwwwwwww', 'wbbbbwbbbbw', '.wbbbwbbbw.', '..wbbwbbw..', '...wbwbw...', '....www....'];
 export const POW = ['.....o......', '.o..oo..oo..', '..ooyyoooo..', '..oyyyyyo...', 'ooyywwyyyoo.', '.oyywwwyyooo', '..oyywwyyo..', '.ooyyyyyyoo.', '.o.ooyyoo.o.', '....oo.oo...', '....o...o...'];
 export const GLOVE = ['....rrrrrr..', '...rrrrwwrr.', 'ww.rrrrrrwrr', 'wwrrrrrrrrrr', 'wwrRRRRrrrrr', 'wwrRrrrRrrrr', 'wwrrRRRrrrr.', '...rrrrrrr..'];
 export const FOODS = ['.oooo oowoo ooooo ggggg rrrrr NNNNN ooooo .oooo', '..... wwwww wwwww wwwyy wwyyy wwwyy wwwww .wwww', '...gg .gglg gglgg grggg wwwww Wwwww .wwww ..www', '..... ..W.W ...W. wwwww wNNNN wwwww wwwww .wwww', '.OOOO OyyyO yyryy yyyyy .yyry .yyyy ..yyy ....y'].map(M);
 
 // Every week ends the same way: a quick warm-up game, then a boss. The warm-ups come round in this order.
 export const GAMES = [
-  ['catch', 'Catch the shakes', 'Slide your character to catch the falling shakes. Gold ones count for three.'],
-  ['rope', 'Skipping rope', 'Tap to jump as the rope reaches your feet.'],
+  ['catch', 'Catch the shakes', 'Slide to run and catch the shakes. Gold ones count for three. Tap Jump, or swipe up, to hop over rolling plates and reach balloons. Dodge the falling weights!'],
+  ['rope', 'Skipping rope', 'Tap each move as it lights up, before the rope comes round: jump, left foot, right foot, cross and double. It gets faster as you go.'],
   ['box', 'Boxing', 'Your coach calls the moves. Tap each spot when it lights up: left, right, hook, uppercut and duck.'],
 ];
 // People who cook with someone sometimes get this as the warm-up instead.
@@ -104,7 +111,7 @@ export function stageFor(n, meal) {
   const [id, name, how] = meal || GAMES[n % GAMES.length], b = BOSSES[n % BOSSES.length];
   return { n, id, name, title: name, how, round: Math.floor(n / 4), boss: b, foe: `${b[0]}${n >= BOSSES.length ? ' returns' : ''}` };
 }
-export const bossOf = s => ({ ...s, id: 'boss', title: s.foe, how: 'Your own exercises are your attacks. As each one reaches the line, tap its lane. Gold ones are your new bests and hit twice as hard.' });
+export const bossOf = s => ({ ...s, id: 'boss', title: s.foe, how: 'Your exercises are your attacks. Tap each lane as its exercise lands. Gold ones are your new bests and hit twice as hard. When the boss attacks, tap Block, Duck or Counter!' });
 // Coins always, and sometimes something to wear or a pet. Never a repeat, and never a third empty chest in a row.
 export const CHANCE = .4;
 const WEIGHT = { Rare: 6, Epic: 3, Legendary: 1 };

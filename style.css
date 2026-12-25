@@ -274,7 +274,7 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 #game:not(.hd16) .yell { background: #a9c0f5; color: #12121f; } #game:not(.hd16) .yell b { color: #12121f; } #game:not(.hd16) .yell::after { background: #a9c0f5; }
 
 /* Catch: running with both hands up */
-.runner { display: flex; align-items: flex-end; } .runner.left { scale: -1 1; } .runner > .pet, .runner > .hdp { position: absolute; right: 70%; bottom: 0; margin: 0 !important; } #game.g-catch .me > div { position: relative; } #game.g-catch .runner .sprite { --t: .56s; } #game.g-catch:not(.hd16) .runner .sprite { --t: .44s; }
+.runner { display: flex; align-items: flex-end; } .runner.left { scale: -1 1; } .runner > .pet, .runner > .hdp { position: absolute; right: 70%; bottom: 0; margin: 0 !important; } #game.g-catch .me > div { position: relative; }
 /* Boxing */
 .sprite { --p-glove: #ff5268; --p-glove2: #c0304a; } .swing { transform-origin: 50% 0; pointer-events: none; } .chain { width: 8px; margin: 0 auto; background: repeating-linear-gradient(#d5d9ec 0 6px, #6f7599 6px 12px); } .bags { position: relative; display: grid; } .bags > * { grid-area: 1 / 1; display: block; }
 .mat { width: 100%; background: #171730; box-shadow: inset 0 4px 0 #5b62a0; } .pow { opacity: 0; pointer-events: none; } .pow.on { animation: pow .24s steps(4) both; } @keyframes pow { 0% { opacity: 1; scale: .4; } 50% { opacity: 1; scale: 1.2; } 90% { opacity: 1; scale: 1; } 100% { opacity: 0; } }
@@ -290,3 +290,13 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 /* The living room in 16-bit: papered wall, skirting board and a wooden floor */
 #scene.room16:not(.go), #scene.room16.go .room::before { background: linear-gradient(#0000 0 74%, #f0d8b0 74% 76%, #a87848 76% 78%, #0000 78%), linear-gradient(#0000 0 78%, #7c4a2c 78%), repeating-linear-gradient(90deg, #34508c 0 14px, #3c5c9c 14px 28px); }
 #scene .home { image-rendering: pixelated; }
+/* Warm-up buttons and extras for the shakes and the rope */
+.pads.one { grid-template: 1fr / 1fr; } #game .zone.z-hop { --l: #b8780a; grid-column: auto; grid-auto-flow: column; gap: 14px; animation: none; box-shadow: 0 0 0 3px #ffcb3d; } .z-hop > i { display: none; }
+.z-jump { --l: #b8780a; } .z-cross { --l: #8a44c8; grid-column: span 3; } .z-twice { --l: #2f8a4a; grid-column: span 3; } #game .zone.soon:not(.on) { color: #fff; box-shadow: 0 0 0 3px var(--l); } .zone.soon:not(.on) svg { opacity: .7; }
+.stage > .mark { width: 40px; height: 6px; background: rgb(0 0 0 / .45); } .stage > .mark.bad { background: #ff5268; box-shadow: 0 0 0 3px rgb(255 82 104 / .35); } .fall { pointer-events: none; } .f-float { display: grid; justify-items: center; }
+.stage > .pop { width: 80px; text-align: center; font: 16px var(--disp); color: #fff; text-shadow: 2px 2px 0 #12121f; pointer-events: none; z-index: 3; animation: pop .6s steps(8) both; } .pop.gold { color: #ffcb3d; } .pop.bad { color: #ff8a9a; } .pop.dim { font-size: 10px; color: #a9adc6; } @keyframes pop { to { translate: 0 -34px; opacity: 0; } }
+.stage.rush { box-shadow: inset 0 0 0 5px #ffcb3d; }
+/* The boss hits back: three buttons under the lanes, a warning, and whatever it throws */
+#game.g-boss .stage { max-height: 630px; } .pads.three { grid-template: 1fr / repeat(3, 1fr); padding: 0 4px; } .pads.three .zone { grid-column: auto; grid-auto-flow: column; justify-content: center; gap: 8px; } .pads.three .zone b { font-size: 10px; } .z-block { --l: #3f7be0; } .z-counter { --l: #b8780a; }
+.stage > .tell { left: auto; right: 6px; top: 6px; padding: 6px 8px; font: 14px var(--disp); color: #fff; box-shadow: 0 0 0 3px #fff; z-index: 3; animation: lit .2s steps(2) infinite alternate; } .stage > .missile { pointer-events: none; z-index: 2; } .tell[hidden], .missile[hidden] { display: none; }
+@media (max-width: 380px) { .pads.three .zone { gap: 4px; } .pads.three .zone b { font-size: 9px; } }

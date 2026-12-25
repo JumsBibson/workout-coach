@@ -50,3 +50,10 @@ WIN=[dict(V,E=[10.6,17],W=[10,21.4],wz=3),dict(V,S=[15,13.6],D=[15.8,9.2],E=[9.6
 # Standing and flexing both arms: open, curl in, squeeze.
 def fx(w,h,b,wz): return dict(st(b,0),E=[7.2,13.4-h],W=w,E2=[23.8,13.4-h],W2=[31-w[0],w[1]],wz=wz,wz2=wz)
 FLEX=[fx([4.6,8.6],0,.3,1),fx([8.6,7.8],.5,0,1.4),fx([9.6,8.2],1.1,-.2,1.8),fx([8.6,7.8],.5,0,1.4)]
+
+# After the run: two for standing ready with both hands up, one in the air, and one for a bonk on the head.
+RD=lambda d:dict(S=[15.6,12+d],H=[14.4,19.2+d],D=[17.6,7.2+d],K=[17,24.2+d*.5],F=[18.6,29],K2=[12.2,24.4+d*.5],F2=[10,29],E=[17.4,8.2+d],W=[20.4,3.6+d],wz=2.6,E2=[20.4,8+d],W2=[23.8,3.8+d],wz2=-1.6,yaw=38)
+CATCH+=[RD(0),RD(.6),dict(RD(0),K=[19,21.8],F=[16.6,26.4],K2=[12.4,23.4],F2=[8,25.4],E=[17.6,7],W=[20,2],E2=[20.6,7],W2=[23.6,2.2],hb=1),
+  dict(RD(2),D=[17.4,10],E=[20,14],W=[19.6,8.6],wz=2.8,E2=[13.4,13],W2=[15.4,8.2],wz2=-2,hb=-1)]
+# Skipping tricks: a hop on each foot, and arms crossed in front.
+SKIPPING+=[dict(UPP(0),K2=[19.6,22.4],F2=[18.6,26.2]),dict(UPP(0),K=[11.4,22.4],F=[12.4,26.2]),dict(UPP(.5),E=[10.4,17.6],W=[18.6,20.4],wz=4,E2=[20.6,17.6],W2=[12.4,20.4],wz2=3)]

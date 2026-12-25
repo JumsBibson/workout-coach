@@ -125,6 +125,23 @@ export function stand(ctx, out, style) {
   const echo = ctx.createGain(), wait = ctx.createDelay(1), back = ctx.createGain(), wet = ctx.createGain(); wait.delayTime.value = .27; back.gain.value = .32; wet.gain.value = .3; echo.connect(main); echo.connect(wait); wait.connect(back).connect(wait); wait.connect(wet).connect(main); return [main, echo];
 }
 
+// The victory fanfare for the end of a boss fight: horns run up to a high note, march down, and climb again to a big last chord. Plays once.
+// Each line is [beat, length in beats, step up the C major scale].
+const T3 = 1 / 3, WIN = [[0, T3, -3], [T3, T3, 0], [2 * T3, T3, 2], [1, 1.5, 4], [2.5, .5, 2], [3, 1, 5], [4, .5, 4], [4.5, .5, 3], [5, .5, 2], [5.5, .5, 4], [6, T3, 3], [6 + T3, T3, 5], [6 + 2 * T3, T3, 6], [7, 3.2, 7]];
+const UNDER = [[1, 2, 0], [3, 2, 3], [5, 1, 0], [6, 1, 4], [7, 3.2, 0]], ROLL = [0, T3, 2 * T3, 1, 2, 2.5, 3, 4, 4.5, 5, 5.5, 6, 6 + T3, 6 + 2 * T3, 7];
+export function fanfare(ctx, style = 8) {
+  if (!ctx) return { stop() {}, on() {} };
+  const out = ctx.createGain(), big = style === 16, beat = .43, start = ctx.currentTime + .06; out.gain.value = musicOn() ? .85 : 0; out.connect(ctx.destination); playFanfare(ctx, stand(ctx, out, style)[0], big, start, beat);
+  const fade = v => out.gain.setTargetAtTime(v, ctx.currentTime, .06); return { on: v => fade(v ? .85 : 0), stop: () => { fade(0); setTimeout(() => out.disconnect(), 600); } };
+}
+export function playFanfare(ctx, out, big, start, beat) {
+  const { mid, left, right } = desk(ctx, out, big), k = { key: 60, scale: 'major' }, horn = (o, s, at, len, vol, bend = 0) => big ? brass(ctx, o, hz(k, s, 0), at, len, vol, bend) : shake(ctx, [voice(ctx, o, 'square', hz(k, s, 0), at, len, vol * .62)], at, len);
+  for (const [b, l, s] of WIN) { const at = start + b * beat, len = l * beat * .94; horn(mid, s, at, len, .34); if (big) horn(mid, s, at, len, .16, 8); horn(left, s - 2, at, len, .2, -5); if (b >= 1) horn(right, s - 4, at, len, .18, 5); }
+  for (const [b, l, s] of UNDER) { const at = start + b * beat, len = l * beat * .9; for (const o of [-2, -1]) { if (big) fm(ctx, mid, hz(k, s, o), at, len, .2, 1, 2.6, .3); else if (o === -2) voice(ctx, mid, 'triangle', hz(k, s, -1), at, len, .4); } hit(ctx, mid, 'tom', at, .7, 0, .8); }
+  for (const b of ROLL) hit(ctx, mid, 'snare', start + b * beat, b % 1 ? .24 : .42);
+  for (const b of [1, 7]) { hit(ctx, left, 'crash', start + b * beat, .5, 3000); hit(ctx, right, 'crash', start + b * beat + .01, .5, 3000); hit(ctx, mid, 'kick', start + b * beat, .8); }
+}
+
 const MUTE = 'workout-coach:music';
 export const musicOn = () => { try { return localStorage.getItem(MUTE) !== '0'; } catch { return true; } };
 export const setMusic = on => { try { localStorage.setItem(MUTE, on ? '1' : '0'); } catch { /* just for now then */ } };
