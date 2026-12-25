@@ -34,8 +34,8 @@ export function remindersFor(state, now, time, days = 42) {
     if (at <= now || beforeStart(state, date) || (full[monday(date)] ??= weekProgress(state, date).full) || state.active?.date === date) continue;
     const acts = (state.planFrom && date < state.planFrom ? [] : activitiesOn(state, date)).filter(id => !didActivity(state, id, date)).map(id => SPORTS[id].name), lift = PROGRAM[w] && !state.sessions.some(s => s.done && s.date === date) && still(date, w);
     if (!lift && !acts.length) continue;
-    const title = `${[...(lift ? [NAMES[w]] : []), ...acts].join(' and ')} today`, n = lift ? PROGRAM[w].ex.length : 0;
-    out.push({ date, at: Math.floor(at / 1000), title, body: lift ? `${n} exercise${n === 1 ? '' : 's'}. Tap to start.` : 'Tick it off when you’re done.' });
+    const title = `${[...(lift ? [NAMES[w]] : []), ...acts].join(' and ')} today`;
+    out.push({ date, at: Math.floor(at / 1000), title, body: lift ? 'Time to hit the gym and level up' : 'Tick it off when you’re done.' });
   }
   return out;
 }

@@ -203,7 +203,7 @@ test('notes on exercises and activities are kept, listed, exported, merged and c
 test('reminders come on training days that still have something to do', () => {
   const s = c.emptyState(); s.sports = ['pilates']; s.sportDays = { pilates: [3] }; // the built-in week: Mon, Tue, Thu, Fri
   const now = new Date(2027, 1, 1, 6, 0), go = (at = '07:00', from = now) => c.remindersFor(s, from, at, 7), days = l => l.map(x => x.date.slice(-2)).join();
-  assert.equal(days(go()), '01,02,03,04,05'); const l = go(); assert.match(l[0].title, /today$/); assert.match(l[0].body, /exercises/); assert.equal(l[2].title, 'Pilates today'); assert.equal(l[0].at, new Date(2027, 1, 1, 7) / 1000);
+  assert.equal(days(go()), '01,02,03,04,05'); const l = go(); assert.match(l[0].title, /today$/); assert.equal(l[0].body, 'Time to hit the gym and level up'); assert.match(l[2].body, /^Tick it off/); assert.equal(l[2].title, 'Pilates today'); assert.equal(l[0].at, new Date(2027, 1, 1, 7) / 1000);
   assert.equal(days(go('05:30')), '02,03,04,05', 'a time that has passed waits for the next day');
   const w = c.planFor(s, '2027-02-01'), w2 = c.planFor(s, '2027-02-02'), done = (date, workout) => ({ id: date, date, workout, done: true, entries: [] });
   s.sessions = [done('2027-02-01', w)]; assert.equal(days(go()), '02,03,04,05');
