@@ -8,9 +8,9 @@ const B = (bpm, key, scale, wave, bass, drums, chords, riffs) => { const r = rif
 export const TUNES = {
   catch: T(132, 60, 'major', 'square', 'bounce', 'k.h.s.h.', '15641541', '3.5.8.5. 7.5.9.7. 8.6.a.8. 6.4.8-6. 5.3.8.a. 9.7.5.7. 6.8.6.4. 5.3.1--.'),
   rope: T(120, 55, 'major', 'square', 'half', 'k.hhs.hh', '11415415', '1.35.3.1 5.53.1.. 4.68.6.4 3.53.1.. 2.57.5.2 4.64.6.8 5.35.8.5 7.5.2.5.'),
-  // The boxing: a dark warehouse stomp counted in quarter beats, 126 beats a minute in a low, tense scale. club() below plays the band.
-  // Here the lead is written as steps up the scale, not counted from the chord. A low riff, the riff pushed harder, a climb, then the riff with everything on.
-  box: { ...B(252, 52, 'phrygian', 'sawtooth', 'club', 'k...x...k...x...', '1122117211671122', '5.'), lead: '1--.1.2-1---.... 1--.1.2-4-3-2-.. 2--.2.4-2---.... 5-4-2-1-2.2.2.1. 1--.1.2-1--.5-4- 1--.1.2-4-3-2.1. 7--.7.5-7--.8-7- 9---8---7.7.5.4. 8--.8.9-8--.c--- 8--.8.9-c-b-9-8- a--.a.9-a--.c-b- b--.b.a-b.b.bbbb 1--.1.2-1--.5-4- 1--.1.2-4-3-2-1- 2--.2.4-2--.5-4- 5-4-2-1-2.2.2222'.split(' '), club: true },
+  // The boxing: first level of an early 90s street brawler. House and techno counted in quarter beats, 128 beats a minute in G minor. club() below plays the band.
+  // Here the lead is written as steps up the scale (0 is the one below the root), not counted from the chord. A hook, the hook answered, a climb, then the hook with everything on.
+  box: { ...B(256, 55, 'minor', 'square', 'club', 'k...x...k...x...', '1167114767131167', '5.'), lead: '1..3..5-----4.3. 4..3..1-----0.1. 3..5..6-----5.3. 5..4..2---4.4... 1..3..5-----7.5. 8..7..5-----4.3. 4..6..8-----6.4. 7..6..4---2.0.0. 8--.6.8.a-----8. 9--.7.9.b-----9. c-----b.a.8.7.5. 7-5.3-5.7.7.7.7. 1..3..5-----7.5. 4..3..1---3.5.8. 6..8..a-----8.6. 7..9..b-----9.7.'.split(' '), club: true },
   dash: T(138, 55, 'dorian', 'square', 'walk', 'k.hsk.hs', '14147414', '1.3.5.85 6.4.6.8. 5.3.1.35 6-6.4.2. 7.9.7.42 6.8.6.46 5.8.a.85 4.2.1-..'),
   boss0: B(152, 50, 'minor', 'square', 'gallop', 'k.s.kks.', '1167114567116755', '0.04.3.2 4-2.0.2. 4.5.6.7- 7-6.4.2. 7--6.4-- 7.8.9-7. 4.6.7--. 9.8.7.6.'),
   boss1: B(160, 52, 'dorian', 'square', 'octave', 'k.s.k.sk', '1414114747471155', '0.2.4.42 .4.2.0.- 5.4.2.4. 7.7-4.2. 4--4.5.7 7--5.4-- 9--7.5.4 7.6.5.4.'),
@@ -50,53 +50,60 @@ function drum(ctx, out, k, at, len, big) {
   if (k === 'f') for (const i of [0, .5]) noise(ctx, out, at + i * len, .08, big ? .34 : .12, big ? 'bandpass' : 'lowpass', big ? 1700 + i * 900 : 6000);
 }
 const FILL = 'k.s.ffff';
-// The boxing band. A distorted bass that grinds on one note, muted power chords, a stomping kick, steel on steel for the snare
-// and a grunt of effort every other bar. Everything but the drums dips out of the way of each kick.
-const GRIND = [0, null, 0, 0, null, 0, 1, 0, 0, null, 0, 0, null, 3, 1, 0], CHUG = { 0: 2.4, 3: 1, 6: 1.6, 8: 1, 11: 1, 14: 1.6 }, ducks = new WeakMap(), dirt = new WeakMap();
-const duck = (ctx, out) => { let g = ducks.get(out); if (!g) { g = ctx.createGain(); g.connect(out); ducks.set(out, g); } return g; };
-// Overdrive: whatever goes in is pushed until it breaks up, then the fizz is taken off the top
-const grit = (ctx, out) => { let g = dirt.get(out); if (!g) { g = ctx.createGain(); const w = ctx.createWaveShaper(), f = ctx.createBiquadFilter(), h = ctx.createBiquadFilter(), v = ctx.createGain(); g.gain.value = 6; w.curve = Float32Array.from({ length: 1025 }, (_, i) => { const x = i / 512 - 1; return Math.tanh(x * 3 + .35) - Math.tanh(.35); }); w.oversample = '2x'; f.type = 'lowpass'; f.frequency.value = 4200; h.type = 'highpass'; h.frequency.value = 170; v.gain.value = .46; g.connect(w).connect(h).connect(f).connect(v).connect(out); dirt.set(out, g); } return g; };
-// Saws a hair out of tune with each other, through a filter that opens and shuts on every note
-function saws(ctx, outs, freq, at, len, vol, open, shut, spread = [-11, 0, 11], ring = 3) {
-  const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.Q.value = ring; f.frequency.setValueAtTime(open, at); f.frequency.exponentialRampToValueAtTime(shut, at + Math.min(len, .22));
-  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .005); g.gain.setValueAtTime(vol, at + len * .7); g.gain.linearRampToValueAtTime(0, at + len + .02); f.connect(g); for (const o of outs) g.connect(o);
-  for (const s of spread) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = s; o.connect(f); o.start(at); o.stop(at + len + .03); }
+// The boxing band: FM slap bass, short house chords, a brass lead and square-wave runs over crushed drum samples. No echo, and parts sit hard left or hard right.
+const SLAP = [0, null, null, 0, 7, null, 0, null, null, 0, 7, null, 0, 0, 7, 6], STAB = { 2: -1, 5: 1, 8: -1, 11: 1, 14: -1 }, ARP = [0, 2, 4, 7, 4, 2, 7, 9];
+// Drum samples, made once and then roughed up: held for several steps and rounded to a few levels, like an old console's sample channel
+const HITS = {
+  kick: [11000, .22, t => Math.sin(2 * Math.PI * (48 * t + 5.2 * (1 - Math.exp(-t * 34)))) * Math.exp(-t * 13) * 1.5 + (t < .004 ? .5 : 0)],
+  snare: [8000, .2, (t, r) => r() * Math.exp(-t * 19) * 1.1 + Math.sin(2 * Math.PI * (185 * t + 1.4 * (1 - Math.exp(-t * 60)))) * Math.exp(-t * 26) * .9],
+  clap: [9000, .2, (t, r) => r() * (t < .033 ? Math.exp(-(t % .011) * 260) : Math.exp(-(t - .033) * 24)) * 1.1],
+  hat: [16000, .05, (t, r) => r() * Math.exp(-t * 95)], open: [16000, .16, (t, r) => r() * Math.exp(-t * 17)], crash: [13000, 1.1, (t, r) => r() * Math.exp(-t * 4.2)],
+  tom: [9000, .22, t => Math.sin(2 * Math.PI * (92 * t + 2.2 * (1 - Math.exp(-t * 26)))) * Math.exp(-t * 12) * 1.4],
+};
+const crushed = new Map();
+function hit(ctx, out, name, at, vol, cut = 0, rate = 1) {
+  const key = name + ctx.sampleRate; let b = crushed.get(key);
+  if (!b) { const [hz, secs, f] = HITS[name], n = Math.ceil(secs * ctx.sampleRate), hold = Math.max(1, Math.round(ctx.sampleRate / hz)), r = () => Math.random() * 2 - 1; b = ctx.createBuffer(1, n, ctx.sampleRate); const d = b.getChannelData(0); let v = 0; for (let i = 0; i < n; i++) { if (i % hold === 0) v = Math.round(Math.max(-1, Math.min(1, f(i / ctx.sampleRate, r))) * 40) / 40; d[i] = v; } crushed.set(key, b); }
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate; g.gain.value = vol; let end = s; if (cut) { end = ctx.createBiquadFilter(); end.type = 'highpass'; end.frequency.value = cut; s.connect(end); } end.connect(g).connect(out); s.start(at);
 }
-// A soft ceiling for the boxing drums and bass, so the only thing that breaks up is what is meant to
-const roof = new WeakMap(), ceiling = (ctx, out) => { let g = roof.get(out); if (!g) { g = ctx.createGain(); const w = ctx.createWaveShaper(); g.gain.value = .5; w.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.7) * 1.02); g.connect(w).connect(out); roof.set(out, g); } return g; };
-// Steel on steel: two voices that don't agree with each other
-const clank = (ctx, outs, at, vol, f = 410) => { for (const o of outs) { fm(ctx, o, f, at, .16, vol, 2.76, 5, .25); fm(ctx, o, f * 1.51, at, .09, vol * .7, 3.43, 4, .2); } };
-// A short, low "huh"
-function grunt(ctx, out, at, vol) {
-  for (const [f, v] of [[620, 1], [1080, .55]]) { const o = ctx.createOscillator(), b = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(135, at); o.frequency.exponentialRampToValueAtTime(78, at + .2); b.type = 'bandpass'; b.Q.value = 5; b.frequency.setValueAtTime(f, at); b.frequency.exponentialRampToValueAtTime(f * .7, at + .2);
-    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol * v, at + .015); g.gain.exponentialRampToValueAtTime(.001, at + .22); o.connect(b).connect(g).connect(out); o.start(at); o.stop(at + .23); }
-  noise(ctx, out, at, .16, vol * .35, 'bandpass', 1300);
+// Where the band stands: middle, hard left and hard right, under a soft ceiling so the loud hits don't crackle
+const desks = new WeakMap();
+function desk(ctx, out, big) {
+  let d = desks.get(out); if (d) return d;
+  const mid = ctx.createGain(), roof = ctx.createWaveShaper(); mid.gain.value = big ? .72 : .46; roof.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.7) * 1.02); mid.connect(roof).connect(out);
+  const side = v => { const p = ctx.createStereoPanner(); p.pan.value = v; p.connect(mid); return p; }; d = { mid, left: side(-1), right: side(1) }; desks.set(out, d); return d;
 }
-function club(ctx, dry, t, n, time, len, big, wet) {
-  if (big) dry = ceiling(ctx, dry);
-  const i = n % 16, b = Math.floor(n / 16) % 16, at = time + (i % 2 ? len * .05 : 0), row = t.lead[b], c = row[i], chord = t.chords[b] - 1, root = chord > 3 ? chord - 7 : chord, high = b >= 8 && b < 12, full = b >= 12, kick = i % 4 === 0, out = duck(ctx, dry), echo = duck(ctx, wet), dirty = big ? grit(ctx, out) : out, last = b % 8 === 7;
-  if (kick) for (const d of big ? [out, echo] : [out]) { d.gain.setValueAtTime(big ? .35 : .6, time); d.gain.linearRampToValueAtTime(1, time + len * 2.2); }
-  if (c !== '.' && c !== '-') { let hold = 1; while (row[i + hold] === '-') hold++; const s = parseInt(c, 16) - 1, long = len * hold * .95, f = hz(t, s);
-    if (big) { saws(ctx, [out, echo], f, at, long, .2, 4400, 1200, [-16, 0, 16], 5); saws(ctx, [dirty], f, at, long, .035, 3000, 1200, [-7, 7]); if (high || full) saws(ctx, [out, echo], hz(t, s, 1), at, long, .07, 4600, 1500, [-12, 12]); }
-    else { voice(ctx, out, 'square', f, at, long, .15); voice(ctx, out, 'sawtooth', f * 1.008, at, long, .1); if (high || full) voice(ctx, out, 'square', hz(t, s, 1), at, long, .06); } }
-  if (GRIND[i] !== null) { const f = hz(t, root + GRIND[i], -1); if (big) { saws(ctx, [dirty], f, at, len * .85, .2, high ? 2600 : 2000, 420, [-6, 6], 7); voice(ctx, out, 'sine', f, at, len * .9, .1); } else { voice(ctx, out, 'triangle', f, at, len * .9, .1); voice(ctx, out, 'sawtooth', f, at, len * .75, .12); voice(ctx, out, 'square', f * 2.01, at, len * .6, .08); } }
-  if (CHUG[i]) for (const x of big ? [0, 4, 7] : [0, 4]) { const f = hz(t, root + x), l = len * CHUG[i] * .6; if (big) saws(ctx, [dirty], f, at, l, .06, full ? 3400 : 2400, 500, [-9, 9]); else voice(ctx, out, 'square', f, at, l, .075); }
-  // A low drone that never lets go, with a half step rubbing against it in the climb
-  if (big && i === 0) for (const [k, x] of (high ? [0, 4, 8] : [0, 4]).entries()) saws(ctx, [out], hz(t, root + x), at, len * 15.5, .022, 500, high ? 1800 : 900, [k * 4 - 14, k * 4 + 10], 2);
-  // Drums go straight out, so they never dip
-  if (kick && !(last && i === 12) || i === 14 && b % 2) { drum(ctx, dry, 'k', time, len, big); if (big) { voice(ctx, dry, 'sine', 58, time, .24, .06).frequency.exponentialRampToValueAtTime(41, time + .2); noise(ctx, dry, time, .07, .5, 'bandpass', 480); } }
-  if (i === 4 || i === 12) { noise(ctx, dry, time, big ? .2 : .13, big ? .5 : .16, 'bandpass', 1100); if (big) { voice(ctx, dry, 'triangle', 180, time, .12, .3).frequency.exponentialRampToValueAtTime(95, time + .1); clank(ctx, [dry, wet], time, .1); } else voice(ctx, dry, 'square', 1240, time, .04, .04); }
-  if (i === 7 || i === 10 && full) { if (big) clank(ctx, [wet], at, .06, 620); else voice(ctx, dry, 'square', 1660, at, .03, .022); }
-  // Sandpaper instead of cymbals
-  noise(ctx, dry, at, i % 4 === 2 ? len * 1.1 : .035, (big ? .4 : .1) * (i % 4 === 2 ? 1 : i % 2 ? .45 : .65), 'bandpass', i % 4 === 2 ? 4800 : 6200);
-  if (b % 2 && i === 12) grunt(ctx, dry, time, big ? .75 : .3);
-  if (last && i >= 8) { noise(ctx, dry, at, .09, (big ? .4 : .13) * (i - 5) / 10, 'bandpass', 600 + i * 60); if (big && i % 2 === 0) voice(ctx, dry, 'sine', 150 - i * 4, at, .14, .3).frequency.exponentialRampToValueAtTime(55, at + .12); }
-  // Each half opens with the whole weight of the band
-  if (i === 0 && b % 8 === 0) { noise(ctx, dry, time, .9, big ? .26 : .1, 'bandpass', 2600); if (big) { clank(ctx, [wet], time, .12, 205); for (const o of [-1, 0]) saws(ctx, [dirty], hz(t, root, o), time, .4, .1, 3200, 300, [-12, 12]); } else voice(ctx, dry, 'square', hz(t, root, -1), time, .25, .06); }
+// FM brass: the brightness swells in just after the note starts, and long notes begin to shake only once they have been held a moment
+function brass(ctx, out, freq, at, len, vol, bend = 0) {
+  const c = ctx.createOscillator(), m = ctx.createOscillator(), d = ctx.createGain(), g = ctx.createGain(); c.frequency.value = m.frequency.value = freq; c.detune.value = m.detune.value = bend;
+  d.gain.setValueAtTime(freq * .6, at); d.gain.linearRampToValueAtTime(freq * 3.4, at + .035); d.gain.exponentialRampToValueAtTime(freq * 1.9, at + .16);
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .012); g.gain.setValueAtTime(vol * .85, at + len * .8); g.gain.linearRampToValueAtTime(0, at + len);
+  shake(ctx, [c, m], at, len); m.connect(d).connect(c.frequency); c.connect(g).connect(out); for (const o of [m, c]) { o.start(at); o.stop(at + len + .01); }
+}
+function shake(ctx, notes, at, len) {
+  if (len < .4) return; const l = ctx.createOscillator(), w = ctx.createGain(); l.frequency.value = 6; w.gain.setValueAtTime(0, at); w.gain.setValueAtTime(0, at + .2); w.gain.linearRampToValueAtTime(38, at + .42); l.connect(w); for (const o of notes) w.connect(o.detune); l.start(at); l.stop(at + len);
+}
+function club(ctx, dry, t, n, at, len, big) {
+  const { mid, left, right } = desk(ctx, dry, big), i = n % 16, b = Math.floor(n / 16) % 16, row = t.lead[b], c = row[i], chord = t.chords[b] - 1, root = chord > 3 ? chord - 7 : chord, busy = b >= 4, high = b >= 8 && b < 12, full = b >= 12, last = b % 4 === 3, end = b % 8 === 7;
+  if (c !== '.' && c !== '-') { let hold = 1; while (row[i + hold] === '-') hold++; const s = parseInt(c, 16) - 1, long = len * hold * .96, f = hz(t, s, 1);
+    if (big) { brass(ctx, mid, f, at, long, .36); brass(ctx, mid, f, at, long, .16, 9); if (high || full) brass(ctx, right, hz(t, s - 2, 1), at, long, .2, -6); }
+    else { shake(ctx, [voice(ctx, mid, 'square', f, at, long, .2), voice(ctx, mid, 'sawtooth', f, at, long, .1)], at, long); if (high || full) voice(ctx, right, 'square', hz(t, s - 2, 1), at, long, .08); } }
+  if (SLAP[i] !== null) { const up = SLAP[i] === 7, f = hz(t, root + SLAP[i], -1), l = len * (up ? .55 : .9); if (big) { fm(ctx, mid, f, at, l, .36, 1, up ? 7.5 : 5.4, .2); fm(ctx, mid, f, at, .045, .16, 3, 6, .2); voice(ctx, mid, 'sine', f, at, l, .07); } else { voice(ctx, mid, 'triangle', f, at, l, .34); voice(ctx, mid, 'square', f, at, l * .5, .11); } }
+  // House chords, thrown from one side to the other
+  if (STAB[i] && !(end && i > 8)) for (const [k, x] of [0, 2, 4, 6].entries()) { const f = hz(t, root + x, big ? 0 : 1), o = STAB[i] < 0 ? left : right; if (big) { fm(ctx, o, f, at, len * .75, .24, 1, 3.4, .25, k * 6 - 9); fm(ctx, o, f, at, len * .6, .12, 2, 2.6, .2, 9 - k * 6); } else voice(ctx, o, 'square', f, at + k * len * .2, len * .3, .15); }
+  // Square-wave runs, one note left and the next right
+  if (busy) voice(ctx, i % 2 ? right : left, 'square', hz(t, root + ARP[n % 8], high || full ? 2 : 1), at, len * .7, high || full ? .12 : .085);
+  if (i % 4 === 0) hit(ctx, mid, 'kick', at, big ? .95 : .8);
+  if (i === 4 || i === 12) { hit(ctx, mid, 'snare', at, .66); hit(ctx, left, 'clap', at, .55, 700); hit(ctx, right, 'clap', at + .007, .55, 700); }
+  if (b % 2 && (i === 7 || i === 9)) hit(ctx, mid, 'snare', at, .2, 0, 1.15);
+  if (i % 4 === 2) hit(ctx, right, 'open', at, .75, 5000); else hit(ctx, left, 'hat', at, i % 2 ? .32 : .5, 5500);
+  if (last && i >= 13 && !end) hit(ctx, mid, 'snare', at, .3 + (i - 13) * .1);
+  if (end && i >= 10) hit(ctx, [left, mid, right][i % 3], 'tom', at, .75, 0, [1.9, 1.9, 1.5, 1.5, 1.15, .95][i - 10]);
+  if (i === 0 && b % 8 === 0) { hit(ctx, left, 'crash', at, .4, 3500); hit(ctx, right, 'crash', at + .01, .4, 3500); }
 }
 // One half beat of a tune. n counts up for ever and the tune loops. style is 8 or 16, and echo is where 16-bit voices go to be repeated.
 export function step(ctx, out, t, n, at, len, style = 8, echo = out) {
-  if (t.club) return club(ctx, out, t, n, at, len, style === 16, echo);
+  if (t.club) return club(ctx, out, t, n, at, len, style === 16);
   const big = style === 16, bar = t.lead[0].length, b = Math.floor(n / bar) % t.lead.length, i = n % bar, row = t.lead[b], c = row[i], chord = t.chords[b] - 1, late = b >= t.lead.length / 2;
   const root = t.boss ? (chord > 3 ? chord - 7 : chord) : -1, up = t.key < 54 ? 1 : 0, low = [BASS[t.bass][i]].flat(), beat = len / low.length;
   if (c !== '.' && c !== '-') {
