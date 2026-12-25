@@ -5,6 +5,8 @@ export const FIREBASE = { apiKey: 'AIzaSyDKBWiBp3dVWAqDkaX_3rTvLf2aJlrxj_g', pro
 // SHA-256 of the owner's sign-in email, lower case. Only that account sees Share +EXP and Test the animations.
 // This hides buttons, it doesn't protect anything: no one's data depends on it.
 export const OWNER = '0bf0977e54dba6a99e06f572790f8c6ba5d5cf33e0af47dcd05ca1c1b76a62fe';
+// The same for accounts that can also test the bonus games. They don't see Share +EXP or the other tests.
+export const TESTERS = ['49fd3af65e0489a2550da23b120acae93846bbc77cf9a4000496ab430f280888'];
 // Where the reminder sender runs (see reminders/README.md), e.g. 'https://NAME.workers.dev'. It must also be in connect-src in index.html.
 // While this is empty the app has no reminders.
 export const REMINDERS = 'https://plus-exp-reminders.plusexp.workers.dev';

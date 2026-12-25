@@ -7,7 +7,7 @@ import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Cloud from './cloud.js';
 import * as Remind from './remind.js';
-import { OWNER } from './config.js';
+import { OWNER, TESTERS } from './config.js';
 import { TIPS } from './tips.js';
 import { HATS, PETS, DECOR, LOOT, COIN, PRICE, GAMES, DASH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
 import { play } from './game.js';
@@ -696,18 +696,20 @@ Cloud.connect({
 });
 
 // Checking the email takes a moment, so More is drawn again if it turns out to be the owner.
-let seenEmail = null, isOwner = false;
+let seenEmail = null, isOwner = false, isTester = false;
 function owner() {
   const email = Cloud.account()?.email?.trim().toLowerCase() || '';
   if (email !== seenEmail) {
-    seenEmail = email; isOwner = false;
+    seenEmail = email; isOwner = isTester = false;
     if (email && OWNER) crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)).then(b => {
-      if (email !== seenEmail || [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') !== OWNER) return;
-      isOwner = true; if (ui.tab === 'more' && !ui.setup && !ui.acct) render();
+      const hash = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); if (email !== seenEmail) return;
+      isOwner = hash === OWNER; isTester = TESTERS.includes(hash); if ((isOwner || isTester) && ui.tab === 'more' && !ui.setup && !ui.acct) render();
     });
   }
   return isOwner;
 }
+const tester = () => (owner(), isTester);
+const gameTests = () => `${[...GAMES, DASH].map((g, i) => `<button class="btn" data-act="testgame" data-v="${i % 3}" data-b="${g[0]}">${g[1]}</button>`).join('')}${BOSSES.map((b, i) => `<button class="btn" data-act="testgame" data-v="${i}" data-b="boss">Boss: ${b[0]}</button>`).join('')}<button class="btn" data-act="testteam">Team boss</button>`;
 // Everyone can pick 8-bit, the blend or 16-bit while the final look is being decided. The choice stays on this phone and nothing in the log changes.
 const ART = 'workout-coach:art', ARTS = { 8: '8-bit', mix: 'Blend', 16: '16-bit' }, artWanted = () => { const v = localStorage.getItem(ART); return Object.hasOwn(ARTS, v ?? '') ? v : '8'; };
 let artLoad = null, artFailed = false;
@@ -729,7 +731,7 @@ function viewMore() {
     ${artCard()}
     ${remindCard()}${alertCard()}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
-    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${[...GAMES, DASH].map((g, i) => `<button class="btn" data-act="testgame" data-v="${i % 3}" data-b="${g[0]}">${g[1]}</button>`).join('')}${BOSSES.map((b, i) => `<button class="btn" data-act="testgame" data-v="${i}" data-b="boss">Boss: ${b[0]}</button>`).join('')}<button class="btn" data-act="testteam">Team boss</button><button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : ''}
+    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
     <div class="card"><h2>Reset app</h2><p class="dim">Deletes everything on this phone and starts again from the welcome screen.</p><button class="btn" data-act="reset">Reset app</button></div>
