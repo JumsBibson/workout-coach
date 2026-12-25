@@ -38,6 +38,8 @@ export const otherBox = (kind, o, char) => o.kind !== kind ? '' : `<div class="c
 const between = (v, a, b) => v !== null && v >= a && v <= b;
 const STEPS = [
   null,
+  // First, so the character and everything after it is already in the chosen style. People redoing their plan have the switch under More.
+  { fresh: true, title: 'Pick your art style', body: (d, h) => `<div class="chips two-up styles">${[['8', '8-bit', 'Chunky and classic'], ['16', '16-bit', 'Arcade detail']].map(([v, l, t]) => `<button class="chip" data-act="art" data-v="${v}" aria-pressed="${h.art === v}"><img src="icons/style-${v}.png" width="196" height="224" alt=""><span>${l}<small>${t}</small></span></button>`).join('')}</div><p class="dim" aria-live="polite">${h.artBusy ? 'Getting the 16-bit art. You can carry on while it loads.' : h.artFailed ? "The 16-bit art couldn't load, so you'll see 8-bit for now. The app tries again next time you open it." : 'It changes the pictures and the music. You can switch any time under More.'}</p>` },
   { title: 'Who are you?', body: d => `<label>Name your character<input data-q="name" maxlength="12" autocomplete="off" autocapitalize="words" value="${esc(d.name)}" placeholder="Player 1"></label>
       <p class="dim">Gender</p>${one(d, 'sex', { m: 'Male', f: 'Female', x: 'Rather not say' })}<p class="dim small">This sets your character's look and helps estimate your calories. You can change the look next.</p>`,
     check: d => !d.sex && 'Pick a gender, or Rather not say.' },
@@ -69,13 +71,14 @@ const STEPS = [
 export const sceneArt = char => `<h1>Let's go!</h1><div class="room">${sprite('sofa', 'upperA', char, 160)}${sprite('tv', 'upperA', char, 160)}<div class="hero-me">${['sit', 'leap', 'dash'].map(k => `<div class="${k}">${sprite(k, 'upperA', char, 160)}</div>`).join('')}</div></div>`;
 export const LAST = STEPS.length - 1;
 // Activities-only people skip the lifting questions.
-export const move = (d, by) => { do d.step += by; while (STEPS[d.step]?.lift && d.mode === 'moves'); };
+const skipped = (s, d) => (s?.lift && d.mode === 'moves') || (s?.fresh && !!d.redo);
+export const move = (d, by) => { do d.step += by; while (skipped(STEPS[d.step], d)); };
 export const problem = d => STEPS[d.step]?.check?.(d) || false;
 
 export function setupView(d, h) {
   if (d.step === 0) return `<div class="welcome"><div class="logo"><h1>+EXP</h1><p>Training Master</p></div>
     <div class="stack"><button class="btn main" data-act="qnext">Press start</button>${h.redo ? '<button class="link center" data-act="qcancel">Back to my app</button>' : `${h.online ? h.email ? `<p class="center">Signed in as ${esc(h.email)}</p>` : '<button class="btn" data-act="acct" data-m="in">Sign in</button><button class="link center" data-act="acct" data-m="up">New here? Sign up</button>' : ''}<button class="link center" data-act="import">I have a backup file</button>`}</div></div>`;
-  const s = STEPS[d.step], shown = STEPS.map((x, i) => i).filter(i => i && !(STEPS[i].lift && d.mode === 'moves'));
+  const s = STEPS[d.step], shown = STEPS.map((x, i) => i).filter(i => i && !skipped(STEPS[i], d));
   return `<div class="stack setup"><div data-s="upperB">${h.bar(shown.indexOf(d.step) + 1, shown.length, 'steps')}</div><h1>${typeof s.title === 'function' ? s.title(d) : s.title}</h1>${s.body(d, h)}
     <div class="row"><button class="btn" data-act="qback">Back</button><button class="btn main" data-act="${d.step === LAST ? 'qdone' : 'qnext'}">${d.step === LAST ? 'Use this plan' : 'Next'}</button></div>
     ${h.redo ? '<button class="link center" data-act="qcancel">Cancel and keep my current plan</button>' : ''}</div>`;

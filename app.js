@@ -708,7 +708,7 @@ function pickArt() {
   if (!artWanted()) { if (hd16()) setHd(null); return; }
   if (hd16() || artLoad || artFailed) return;
   artLoad = import('./hd.js').then(m => m.loadHd()).then(h => { setHd(h); }, () => { artFailed = true; toast('The 16-bit art could not load. Check your connection and try again.'); })
-    .finally(() => { artLoad = null; scene(); if (hd16() && !ui.setup && !ui.acct) render(); });
+    .finally(() => { artLoad = null; scene(); if (!ui.acct && (ui.setup ? !document.activeElement?.matches('input, select') : hd16())) render(); });
 }
 const artCard = () => `<div class="card"><h2>Art style</h2><p class="dim">Pick the look you like best. You can switch back any time. 16-bit needs a signal the first time you turn it on.</p><div class="row">${[['8', '8-bit'], ['16', '16-bit']].map(([v, l]) => `<button class="btn grow" data-act="art" data-v="${v}" aria-pressed="${artWanted() === (v === '16')}">${l}</button>`).join('')}</div><div class="me flex">${sprite('flex', 'upperA', state.look, 160)}</div></div>`;
 function viewMore() {
@@ -785,7 +785,7 @@ function render(top) {
   if (ui.acct) { $('#app').innerHTML = viewAccount(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   if (ui.setup) {
     try { sessionStorage.setItem(DRAFT, JSON.stringify(ui.setup.redo ? {} : { ...ui.setup, look: state.look })); } catch { /* only a convenience */ }
-    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, redo: ui.setup.redo, online: Cloud.ready(), email: Cloud.account()?.email });
+    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, redo: ui.setup.redo, art: artWanted() ? '16' : '8', artBusy: !!artLoad, artFailed: artWanted() && artFailed, online: Cloud.ready(), email: Cloud.account()?.email });
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }

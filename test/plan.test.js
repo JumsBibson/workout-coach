@@ -125,3 +125,9 @@ test('date of birth gives the right age, and sets the birthday', async () => {
   const v = C.validate({ ...C.emptyState(), dob: '1990-06-15' }); assert.equal(v.birthday, '06-15'); assert.equal(C.hatFor(v, '2027-06-15'), 'birthday');
   assert.equal(C.validate({ ...C.emptyState(), dob: '1990-06-45' }).dob, null); assert.equal(C.validate({ ...C.emptyState(), birthday: '03-04' }).birthday, '03-04');
 });
+test('new people pick an art style first, and people redoing their plan skip it', async () => {
+  const Q = await import('../setup.js'), h = { bar: (a, b) => `${a}/${b}`, look: () => '', art: '16', other: {} };
+  const d = Q.newSetup(); Q.move(d, 1); const v = Q.setupView(d, h); assert.match(v, /Pick your art style/); assert.match(v, /data-v="16" aria-pressed="true"/); assert.match(v, /data-v="8" aria-pressed="false"/); assert.match(v, />1\/\d+</); assert.equal(Q.problem(d), false);
+  Q.move(d, 1); assert.match(Q.setupView(d, h), /Who are you/); Q.move(d, -1); assert.match(Q.setupView(d, h), /Pick your art style/);
+  const r = Q.newSetup({ redo: true }); Q.move(r, 1); const w = Q.setupView(r, { ...h, redo: true }); assert.match(w, /Who are you/); assert.match(w, />1\/\d+</); Q.move(r, -1); assert.equal(r.step, 0);
+});

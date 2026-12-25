@@ -300,3 +300,6 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 .stage > .strip { width: 100%; background-repeat: repeat-x; background-position: 0 100%; image-rendering: pixelated; pointer-events: none; } .stage > .s-road { background-position-y: 0; } .stage > .thing, .stage > .grab { pointer-events: none; }
 .t-slide { display: grid; align-content: end; } .t-slide::before { content: ""; position: absolute; left: 18%; right: 18%; top: 0; bottom: 30px; border: solid #8088a8; border-width: 0 4px; z-index: -1; } .thing.knock > * { rotate: 14deg; }
 .pads.tall .zone { grid-auto-flow: row; } .pads.tall .zone b { font-size: 13px !important; } .z-slide { --l: #2f8a4a; } .z-slide svg { rotate: 180deg; } .z-punch { --l: #e0344c; }
+/* Art style, first question after signing up */
+.styles .chip { flex-direction: column; justify-content: flex-start; gap: 8px; padding: 8px 6px; } .styles img { width: 100%; height: auto; aspect-ratio: 7 / 8; image-rendering: pixelated; } .styles .chip span { text-align: center; font: 13px/1.3 var(--disp); } .styles small { font: 18px/1.1 var(--body); margin-top: 4px; }
+@media (max-height: 700px) { .styles img { aspect-ratio: 5 / 4; object-fit: cover; object-position: 50% 78%; } }
