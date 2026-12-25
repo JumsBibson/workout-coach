@@ -211,3 +211,8 @@ test('reminders come on training days that still have something to do', () => {
   s.act = { pilates: { '2027-02-03': true } }; assert.equal(days(go()), '04,05'); s.overrides['2027-02-04'] = 'rest'; assert.equal(days(go()), '05');
   assert(c.remindersFor(s, now, '07:00').length > 20); assert(c.remindersFor(s, now, '07:00').length <= 42);
 });
+
+test('the reminder sender is allowed by the page and only answers this app', async () => {
+  const { readFileSync } = await import('node:fs'), { REMINDERS } = await import('../config.js'), file = f => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
+  assert.match(REMINDERS, /^https:\/\/[a-z0-9.-]+$/); assert(file('index.html').match(/connect-src [^;]*/)[0].includes(REMINDERS)); assert(file('sw.js').includes("'remind.js'"));
+});
