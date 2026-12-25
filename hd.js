@@ -188,7 +188,7 @@ const cells = p => { const g = []; if (p) for (let i = 0; i < p[3].length; i += 
 function bigHead(o, front, away) {
   const g = new Map(), put = (x, y, m, t) => g.set(at(x, y), [m, t]), v = (o.fem ? 'fem ' : '') + (front ? 'front' : 'side'), way = front ? 'front' : 'side';
   for (const [x, y, c] of cells(art.heads.face[v + (['bald', 'buzz', 'hawk'].includes(o.style) ? ' bald' : '')])) g.set(at(x, y), c);
-  if (o.beard) for (const [k] of g) { const [x, y] = xy(k); if (y > 2 && (y > 3 || (front ? x < -4 || x > 3 : x < -1))) g.set(k, ['hair', y > 4 ? 2 : 3]); }
+  if (o.beard) for (const [k] of g) { const [x, y] = xy(k); if (y > 1 || (y >= 0 && (front ? x < -4 || x > 3 : x < 0 && x > -4))) g.set(k, ['hair', y > 3 ? 2 : 3]); }
   if (away) for (const [k] of g) { const [, y] = xy(k); g.set(k, y > 3 || o.style === 'bald' ? ['skin', 2] : ['hair', o.style === 'buzz' ? 2 : 3]); }
   const covered = o.hat || (o.top && !['phones', 'flower', 'halo'].includes(o.top)) || ['crown', 'ninja', 'space'].includes(o.fit) || o.chef, wide = ['tail', 'long', 'pigtails', 'dreads', 'mullet', 'braids', 'bob'].includes(o.style) ? 16 : 8, top = o.hat || o.top || o.chef || o.fit === 'ninja' ? -4 : -8;
   for (const [x, y, c] of cells((art.heads.hair[o.style] || art.heads.hair.short)[way])) if (!(covered && (y < top || Math.abs(x) > wide)) && !(c[0] === 'skin' && (away || g.get(at(x, y))?.[0] !== 'skin'))) put(x + (y < -5 ? o.sway || 0 : 0), y, ...c);

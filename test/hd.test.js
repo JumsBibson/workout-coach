@@ -60,3 +60,8 @@ test('both newer styles have the same exercises, items and backdrops', () => {
   const all = readdirSync(new URL('../hd', import.meta.url)).filter(f => f.endsWith('.png')), plain = all.filter(f => !f.startsWith('mix-')); assert.deepEqual(all.filter(f => f.startsWith('mix-')).sort(), plain.map(f => 'mix-' + f).sort());
   for (const [, n] of css.matchAll(/var\(--p-(\w+)\)/g)) if (n !== 'shirt' && n !== 'skin') for (const p of ['', 'mix-']) assert(css.includes(`--p-${n}: url(hd/${p}${n}.png)`), n);
 });
+
+test('a beard can be seen in both newer styles', async () => {
+  const { loadHd } = await import('../hd.js');
+  for (const kind of ['16', 'mix']) { const h = await loadHd(kind), pic = beard => h.sprite('stroll', 'upperA', { ...LOOK, fem: false, beard }).replace(/hd\d+/g, ''); assert.notEqual(pic(true), pic(false), kind); }
+});
