@@ -8,8 +8,9 @@ const B = (bpm, key, scale, wave, bass, drums, chords, riffs) => { const r = rif
 export const TUNES = {
   catch: T(132, 60, 'major', 'square', 'bounce', 'k.h.s.h.', '15641541', '3.5.8.5. 7.5.9.7. 8.6.a.8. 6.4.8-6. 5.3.8.a. 9.7.5.7. 6.8.6.4. 5.3.1--.'),
   rope: T(120, 55, 'major', 'square', 'half', 'k.hhs.hh', '11415415', '1.35.3.1 5.53.1.. 4.68.6.4 3.53.1.. 2.57.5.2 4.64.6.8 5.35.8.5 7.5.2.5.'),
-  // Club music for the boxing, counted in quarter beats: 138 beats a minute with a kick on every one. club() below plays the band.
-  box: { ...B(276, 57, 'minor', 'sawtooth', 'club', 'k.h.x.h.k.h.x.hk', '1177116767136771', '7..7..4.7..9..b. 9..9..7.4..7..9. b..b..9.7..9..7. 4.7.9.7.b-.9.7.. b-b.9.7.b-b.9.7. 7.9.b.9.7.9.b-b. 9-9.7.4.9-9.b.b. 7.7.9.9.b.b.bbbb'), club: true },
+  // 90s dance music for the boxing, counted in quarter beats: 138 beats a minute with a kick on every one. club() below plays the band.
+  // Here the lead is written as steps up the scale, not counted from the chord. A four-bar hook, the hook again, a higher tune, then the hook with everything on.
+  box: { ...B(276, 57, 'minor', 'sawtooth', 'club', 'k...x...k...x...', '1637163767111637', '5.'), lead: '5..5..5.8...7.5. 6..6..6.8...7.5. 5..5..5.a...9.8. 7..7..7.9...8.7. 5..5..5.8...7.5. 6..6..6.8...7.5. 5..5..5.a...9.8. 7..7..9.9.b.b.bb a--.9.8.a---8... b--.a.9.b---9... c--.a.8.c---a.8. 8.a.c.a.8.a.c-c- 5..5..5.8...7.5. 6..6..6.8...7.5. 5..5..5.a...9.8. 7..7..9.9.b.b.bb'.split(' '), club: true },
   dash: T(138, 55, 'dorian', 'square', 'walk', 'k.hsk.hs', '14147414', '1.3.5.85 6.4.6.8. 5.3.1.35 6-6.4.2. 7.9.7.42 6.8.6.46 5.8.a.85 4.2.1-..'),
   boss0: B(152, 50, 'minor', 'square', 'gallop', 'k.s.kks.', '1167114567116755', '0.04.3.2 4-2.0.2. 4.5.6.7- 7-6.4.2. 7--6.4-- 7.8.9-7. 4.6.7--. 9.8.7.6.'),
   boss1: B(160, 52, 'dorian', 'square', 'octave', 'k.s.k.sk', '1414114747471155', '0.2.4.42 .4.2.0.- 5.4.2.4. 7.7-4.2. 4--4.5.7 7--5.4-- 9--7.5.4 7.6.5.4.'),
@@ -49,20 +50,35 @@ function drum(ctx, out, k, at, len, big) {
   if (k === 'f') for (const i of [0, .5]) noise(ctx, out, at + i * len, .08, big ? .34 : .12, big ? 'bandpass' : 'lowpass', big ? 1700 + i * 900 : 6000);
 }
 const FILL = 'k.s.ffff';
-// The club band: off-beat octave bass, piano stabs in threes, a pad that ducks out of the way of every kick, and a run of sixteenths in the second half.
-const PUMP = [null, null, 0, 0, null, 7, 0, null, null, 0, 0, 7, null, 7, 0, 4], STAB = { 0: 2, 3: 2, 6: 2, 10: 2, 13: 1 }, RUN = [0, 4, 7, 4, 9, 7, 4, 7];
-function club(ctx, out, t, n, at, len, big, echo) {
-  const i = n % 16, b = Math.floor(n / 16) % 16, row = t.lead[b], c = row[i], chord = t.chords[b] - 1, root = chord > 3 ? chord - 7 : chord, late = b >= 8, tri = [0, 2, 4, 7], roll = b % 8 === 7 && i >= 8;
-  if (c !== '.' && c !== '-') { let hold = 1; while (row[i + hold] === '-') hold++; const s = root + parseInt(c, 16), long = len * (hold + .7), f = hz(t, s);
-    if (big) { fm(ctx, echo, f, at, long, .15, 1, 3, .4, -6); fm(ctx, out, f, at, long, .1, 2, 1.8, .4, 7); if (late) fm(ctx, echo, hz(t, s, 1), at, long, .05, 1, 1.4, .3); } else { voice(ctx, out, 'square', f, at, long, .1); if (late) voice(ctx, out, 'square', hz(t, s - 2), at, long, .04); } }
-  if (PUMP[i] !== null) { const f = hz(t, root + PUMP[i], -1); if (big) { fm(ctx, out, f, at, len * .85, .34, 1, 4.2, .1); voice(ctx, out, 'sine', f, at, len * .9, .16); } else voice(ctx, out, 'triangle', f, at, len * .9, .3); }
-  if (STAB[i]) for (const [k, x] of tri.entries()) { const f = hz(t, root + x), l = len * STAB[i] * .6; if (big) fm(ctx, echo, f, at, l, .062, k % 2 ? 1 : 2, 2.2, .2, k * 5 - 7); else voice(ctx, out, 'square', f, at + k * len * .22, len * .3, .045); }
-  if (big && i % 4 === 0) for (const [k, x] of [0, 2, 4].entries()) { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.detune.value = k * 8 - 8; o.frequency.value = hz(t, root + x); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(.034, at + len * 3); g.gain.linearRampToValueAtTime(0, at + len * 3.95); o.connect(g).connect(out); o.start(at); o.stop(at + len * 4); }
-  if (late) { const f = hz(t, root + RUN[n % 8], 1); if (big) fm(ctx, echo, f, at, len * .5, .03, 3, 1.2, .2); else voice(ctx, out, 'square', f, at, len * .5, .022); }
-  const d = t.drums[i]; if (d === 'k' || d === 'x') { if (i !== 15 || b % 4 === 3) drum(ctx, out, 'k', at, len, big); } if (d === 'x') for (const [k, v] of [[0, .6], [.011, .8], [.024, 1]]) noise(ctx, out, at + k, k ? .13 : .02, v * (big ? .4 : .15), 'bandpass', 1500);
-  if (i % 4 === 2) noise(ctx, out, at, len * 1.6, big ? .24 : .1, 'highpass', 6500); else noise(ctx, out, at, .025, big ? .09 : .04, 'highpass', 8500);
-  if (roll) noise(ctx, out, at, .07, (big ? .3 : .11) * (i - 5) / 10, 'bandpass', 1500 + i * 120);
-  if (i === 0 && b % 8 === 0) noise(ctx, out, at, 1, big ? .28 : .11, 'highpass', 4500);
+// The club band. Bass on the off beats, saw stabs in threes, a hook on stacked saws, a drum machine with a broken beat under it,
+// and everything but the drums dips out of the way of each kick. The in-between quarter beats land a touch late, which is the swing.
+const PUMP = [null, 0, 0, 7, null, 0, 7, 0, null, 0, 0, 7, null, 7, 0, 4], STAB = { 0: 2, 3: 2, 6: 2, 10: 2, 13: 1 }, RUN = [0, 4, 7, 9, 7, 4, 7, 4], ducks = new WeakMap();
+const duck = (ctx, out) => { let g = ducks.get(out); if (!g) { g = ctx.createGain(); g.connect(out); ducks.set(out, g); } return g; };
+// Saws a hair out of tune with each other, through a filter that opens and shuts on every note
+function saws(ctx, outs, freq, at, len, vol, open, shut, spread = [-11, 0, 11], ring = 3) {
+  const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.Q.value = ring; f.frequency.setValueAtTime(open, at); f.frequency.exponentialRampToValueAtTime(shut, at + Math.min(len, .22));
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + .005); g.gain.setValueAtTime(vol, at + len * .7); g.gain.linearRampToValueAtTime(0, at + len + .02); f.connect(g); for (const o of outs) g.connect(o);
+  for (const s of spread) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = freq; o.detune.value = s; o.connect(f); o.start(at); o.stop(at + len + .03); }
+}
+function club(ctx, dry, t, n, time, len, big, wet) {
+  const i = n % 16, b = Math.floor(n / 16) % 16, at = time + (i % 2 ? len * .14 : 0), row = t.lead[b], c = row[i], chord = t.chords[b] - 1, root = chord > 3 ? chord - 7 : chord, high = b >= 8 && b < 12, full = b >= 12, kick = i % 4 === 0, out = duck(ctx, dry), echo = duck(ctx, wet), last = b % 8 === 7;
+  if (kick) for (const d of big ? [out, echo] : [out]) { d.gain.setValueAtTime(big ? .3 : .6, time); d.gain.linearRampToValueAtTime(1, time + len * 2.6); }
+  if (c !== '.' && c !== '-') { let hold = 1; while (row[i + hold] === '-') hold++; const s = parseInt(c, 16) - 1, long = len * (hold + .5), f = hz(t, s);
+    if (big) { saws(ctx, [out, echo], f, at, long, .15, 7500, 2200, [-14, -5, 5, 14]); fm(ctx, echo, hz(t, s, 1), at, Math.min(long, .16), .08, 2, 1.8, .1); if (full) saws(ctx, [out], hz(t, s, 1), at, long, .055, 8500, 3000, [-9, 9]); }
+    else { voice(ctx, out, 'square', f, at, long, .13); voice(ctx, out, 'square', f, at + len * 3, len, .045); if (high || full) voice(ctx, out, 'square', hz(t, s - 2), at, long, .036); } }
+  if (PUMP[i] !== null) { const f = hz(t, root + PUMP[i], -1); if (big) { fm(ctx, out, f, at, len * .8, .24, 1, 4.2, .3); saws(ctx, [out], f, at, len * .8, .17, 3200, 500, [0], 6); voice(ctx, out, 'sine', f, at, len * .9, .1); } else voice(ctx, out, 'triangle', f, at, len * .9, .26); }
+  if (STAB[i]) for (const [k, x] of [0, 2, 4, 7].entries()) { const f = hz(t, root + x), l = len * STAB[i] * .55; if (big) { fm(ctx, echo, f, at, l, .09, 1, 2.8, .2, k * 5 - 7); saws(ctx, [out], f, at, l, .042, 6500, 1300, [-8, 8]); } else voice(ctx, out, 'square', f, at + k * len * .22, len * .3, .042); }
+  if (big && i === 0) for (const [k, x] of [0, 2, 4].entries()) saws(ctx, [out], hz(t, root + x), at, len * 15.5, .02, 1800, high ? 3800 : 1900, [k * 4 - 14, k * 4 + 6], 1);
+  if (high || full) { const f = hz(t, root + RUN[n % 8], 1); if (big) saws(ctx, [echo], f, at, len * .45, .042, 7500, 2400, [0], 5); else voice(ctx, out, 'square', f, at, len * .5, .022); }
+  // Drums go straight out, so they never dip
+  if (kick && !(last && i === 12)) { drum(ctx, dry, 'k', time, len, big); if (big) voice(ctx, dry, 'sine', 62, time, .2, .1).frequency.exponentialRampToValueAtTime(46, time + .16); }
+  if (i === 4 || i === 12) { for (const [k, v] of [[0, .6], [.011, .8], [.024, 1]]) noise(ctx, dry, time + k, k ? .14 : .02, v * (big ? .42 : .15), 'bandpass', 1400); if (big) noise(ctx, dry, time, .1, .2, 'highpass', 2600); }
+  if (i === 7 || i === 9 || i === 15) noise(ctx, dry, at, .06, big ? .13 : .04, 'bandpass', 2100);
+  if (i % 4 === 2) noise(ctx, dry, at, len * 1.7, big ? .46 : .16, 'highpass', 7000); else noise(ctx, dry, at, .025, (big ? .2 : .06) * (i % 2 ? .7 : 1), 'highpass', 9000);
+  if (last && i >= 8) noise(ctx, dry, at, .07, (big ? .34 : .12) * (i - 5) / 10, 'bandpass', 1500 + i * 120);
+  if (last && i === 0) { const l = len * 16, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = hiss; s.loop = true; f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(500, time); f.frequency.exponentialRampToValueAtTime(8000, time + l); g.gain.setValueAtTime(.001, time); g.gain.exponentialRampToValueAtTime(big ? .16 : .05, time + l); s.connect(f).connect(g).connect(dry); s.start(time); s.stop(time + l); }
+  // A crash and one big hit from the whole band where each half begins
+  if (i === 0 && b % 8 === 0) { noise(ctx, dry, time, 1.1, big ? .28 : .11, 'highpass', 4500); for (const o of [-1, 0, 1]) if (big) saws(ctx, [wet], hz(t, root, o), time, .22, .06, 6500, 700, [-12, 12]); else voice(ctx, dry, 'square', hz(t, root, o), time, .16, .04); }
 }
 // One half beat of a tune. n counts up for ever and the tune loops. style is 8 or 16, and echo is where 16-bit voices go to be repeated.
 export function step(ctx, out, t, n, at, len, style = 8, echo = out) {

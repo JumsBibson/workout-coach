@@ -696,21 +696,21 @@ function owner() {
     seenEmail = email; isOwner = false;
     if (email && OWNER) crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)).then(b => {
       if (email !== seenEmail || [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('') !== OWNER) return;
-      isOwner = true; if ((ui.tab === 'more' || artWanted()) && !ui.setup && !ui.acct) render();
+      isOwner = true; if (ui.tab === 'more' && !ui.setup && !ui.acct) render();
     });
   }
   return isOwner;
 }
-// The 16-bit look is only for the owner while it is being decided. The choice stays on this phone and nothing in the log changes.
+// Everyone can pick 8-bit or 16-bit while the final look is being decided. The choice stays on this phone and nothing in the log changes.
 const ART = 'workout-coach:art', artWanted = () => localStorage.getItem(ART) === '16';
 let artLoad = null, artFailed = false;
 function pickArt() {
-  if (!owner() || !artWanted()) { if (hd16()) setHd(null); return; }
+  if (!artWanted()) { if (hd16()) setHd(null); return; }
   if (hd16() || artLoad || artFailed) return;
   artLoad = import('./hd.js').then(m => m.loadHd()).then(h => { setHd(h); }, () => { artFailed = true; toast('The 16-bit art could not load. Check your connection and try again.'); })
-    .finally(() => { artLoad = null; if (hd16() && !ui.setup && !ui.acct) render(); });
+    .finally(() => { artLoad = null; scene(); if (hd16() && !ui.setup && !ui.acct) render(); });
 }
-const artCard = () => `<div class="card"><h2>Art style</h2><p class="dim">Only you can see this. Everyone else stays on 8-bit.</p><div class="row">${[['8', '8-bit'], ['16', '16-bit']].map(([v, l]) => `<button class="btn grow" data-act="art" data-v="${v}" aria-pressed="${artWanted() === (v === '16')}">${l}</button>`).join('')}</div><div class="me">${sprite('hooray', 'upperA', state.look, 160)}</div></div>`;
+const artCard = () => `<div class="card"><h2>Art style</h2><p class="dim">Pick the look you like best. You can switch back any time. 16-bit needs a signal the first time you turn it on.</p><div class="row">${[['8', '8-bit'], ['16', '16-bit']].map(([v, l]) => `<button class="btn grow" data-act="art" data-v="${v}" aria-pressed="${artWanted() === (v === '16')}">${l}</button>`).join('')}</div><div class="me flex">${sprite('flex', 'upperA', state.look, 160)}</div></div>`;
 function viewMore() {
   return `<div class="stack"><h1>More</h1>${Cloud.ready() ? accountCard() : ''}
     <div class="card"><h2>Backup</h2><p class="dim">${Cloud.account() ? 'Your log is saved online, but a backup file is still a good idea.' : 'Your log is stored only on this phone, inside Chrome.'} ${state.lastBackup ? `Last backup: ${C.longDate(state.lastBackup)}.` : 'No backup saved yet.'}</p>
@@ -718,7 +718,7 @@ function viewMore() {
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>` : ''}
-    ${owner() ? artCard() : ''}
+    ${artCard()}
     ${alertCard()}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${[...GAMES, DASH].map((g, i) => `<button class="btn" data-act="testgame" data-v="${i % 3}" data-b="${g[0]}">${g[1]}</button>`).join('')}${BOSSES.map((b, i) => `<button class="btn" data-act="testgame" data-v="${i}" data-b="boss">Boss: ${b[0]}</button>`).join('')}<button class="btn" data-act="testteam">Team boss</button><button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : ''}
@@ -740,12 +740,13 @@ const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once
 const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap };
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
 let sceneLook = '', goT;
+const sceneKey = () => JSON.stringify(state.look) + season.hat + !!hd16();
 function scene() {
-  const s = $('#scene'), key = JSON.stringify(state.look) + season.hat, going = s.classList.contains('go');
+  const s = $('#scene'), key = sceneKey(), going = s.classList.contains('go');
   document.body.classList.toggle('at-welcome', ui.setup?.step === 0 && !ui.acct);
   if (going) return;
   s.hidden = !ui.setup || !!ui.acct;
-  if (ui.setup && key !== sceneLook) { s.innerHTML = Q.sceneArt(state.look); sceneLook = key; }
+  if (ui.setup && key !== sceneLook) { s.innerHTML = Q.sceneArt(state.look); sceneLook = key; s.classList.toggle('room16', !!hd16()); }
 }
 // Add what was typed under "Other". Returns false, and says why, if it can't be used.
 function addOther() {
@@ -770,7 +771,7 @@ function endRun() { clearTimeout(goT); const s = $('#scene'), then = s.onend; s.
 function runToGym(then) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return then?.();
   const s = $('#scene'); clearTimeout(goT);
-  s.innerHTML = Q.sceneArt(state.look); sceneLook = JSON.stringify(state.look) + season.hat;
+  s.innerHTML = Q.sceneArt(state.look); sceneLook = sceneKey(); s.classList.toggle('room16', !!hd16());
   s.onend = then; s.dataset.act = 'endrun'; s.hidden = false; s.classList.add('go'); goT = setTimeout(endRun, 3000);
 }
 

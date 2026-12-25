@@ -33,8 +33,8 @@ WOM=dict(HERO,m=1.08,fem=True)
 J=[('foe-thug',dict(fs=idle(THG,4,.9),spec=THUG,flip=True)),('foe-thughurt',dict(fs=[HUR],spec=THUG,flip=True)),('foe-suit',dict(fs=idle(SUT,4,.45),spec=SUIT,flip=True)),('foe-suithurt',dict(fs=[HUR],spec=SUIT,flip=True))]
 for g,sp in(('man',HERO),('fem',WOM)):
     J+=[(f'{g}-guard',dict(fs=idle(G1,6),spec=sp)),(f'{g}-jab',dict(fs=jab(),spec=sp)),(f'{g}-upper',dict(fs=upper(),spec=sp)),(f'{g}-stroll',dict(fs=walk(),spec=sp))]
-    from moves import BOX,CATCH,SKIPPING,SKIP,SPIN,WIN
-    J+=[(f'{g}-box',dict(fs=BOX,spec=sp)),(f'{g}-catch',dict(fs=CATCH,spec=sp)),(f'{g}-spin',dict(fs=SPIN,spec=sp)),(f'{g}-win',dict(fs=WIN,spec=sp)),(f'{g}-skipping',dict(fs=SKIPPING,front=True,spec=sp)),(f'{g}-skip',dict(fs=SKIP,front=True,spec=sp))]
+    from moves import BOX,CATCH,SKIPPING,SKIP,SPIN,WIN,FLEX
+    J+=[(f'{g}-box',dict(fs=BOX,spec=sp)),(f'{g}-catch',dict(fs=CATCH,spec=sp)),(f'{g}-spin',dict(fs=SPIN,spec=sp)),(f'{g}-win',dict(fs=WIN,spec=sp)),(f'{g}-flex',dict(fs=FLEX,front=True,spec=sp)),(f'{g}-skipping',dict(fs=SKIPPING,front=True,spec=sp)),(f'{g}-skip',dict(fs=SKIP,front=True,spec=sp))]
     for k,v in POSES.items():
         if k=='skip': continue
         F=v['f']

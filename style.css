@@ -286,3 +286,7 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 /* Boss fight: fireball, and the final blow */
 .stage > .bolt.fire { width: auto; height: auto; background: none !important; box-shadow: none; display: grid; } .bolt.fire[hidden] { display: none; } .fire > * { grid-area: 1 / 1; opacity: 0; animation: fire .24s step-end infinite; } .fire > :nth-child(2) { animation-delay: -.18s; } .fire > :nth-child(3) { animation-delay: -.12s; } .fire > :nth-child(4) { animation-delay: -.06s; } @keyframes fire { 0% { opacity: 1; } 25%, 100% { opacity: 0; } } .fire.gold { filter: hue-rotate(185deg) saturate(1.3); }
 .foe.ko { transform-origin: 50% 50%; } .foe.ko .bob { animation: none; } .g-boss .pow { z-index: 1; } .stage.slow .fire > * { animation-duration: .6s; } .stage.slow .pow.on { animation-duration: .7s; } .dust { width: 14px; height: 14px; background: #c9b89a; box-shadow: 6px 4px 0 #8f8068; pointer-events: none; animation: dust .55s steps(7) both; } @keyframes dust { to { translate: var(--x) var(--y); scale: .3; opacity: 0; } }
+.me.flex .sprite { --t: 1.8s; }
+/* The living room in 16-bit: papered wall, skirting board and a wooden floor */
+#scene.room16:not(.go), #scene.room16.go .room::before { background: linear-gradient(#0000 0 74%, #f0d8b0 74% 76%, #a87848 76% 78%, #0000 78%), linear-gradient(#0000 0 78%, #7c4a2c 78%), repeating-linear-gradient(90deg, #34508c 0 14px, #3c5c9c 14px 28px); }
+#scene .home { image-rendering: pixelated; }

@@ -379,6 +379,9 @@ POSES.spin = [{ ...rise, S: [14, 20], H: [11, 24], D: [16, 15], K: [17, 26], F: 
 // Winning: stand tall, then throw one fist in the air and hold it there.
 const proud = { E2: [23, 16], W2: [20, 19], bare: true };
 POSES.win = [front({ ...proud, E: [8, 17], W: [8, 21] }), front({ ...proud, E: [7, 15], W: [9, 10] }), front({ ...proud, E: [9, 8], W: [10, 2] }), front({ ...proud, E: [9, 9], W: [10, 3] })];
+// Standing and flexing both arms: open, curl in, squeeze.
+const flexed = front({ bare: true, ...both([6, 13], [8, 8]) });
+POSES.flex = [front({ bare: true, ...both([6, 13], [4, 8]) }), flexed, front({ bare: true, ...both([6, 12], [9, 7]) }), flexed];
 // Running with both hands up to catch.
 const reach = { E: [18, 8], W: [20, 4], E2: [21, 9], W2: [24, 5], bare: true };
 POSES.catch = [{ ...reach, S: [15, 12], H: [14, 19], D: [17, 7], K: [18, 22], F: [19, 28], K2: [11, 23], F2: [6, 24] }, { ...reach, S: [15, 11], H: [14, 18], D: [17, 6], K: [14, 24], F: [13, 29], K2: [16, 23], F2: [11, 25] },
@@ -389,7 +392,7 @@ POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ..
   front({ bare: true, ...turnRope(20), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] }), front({ bare: true, ...turnRope(18), K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
+const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
   { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },

@@ -7,7 +7,7 @@ export function pix(rows, size, cls = '', ink = null) {
   rows.forEach((r, y) => { for (let x = 0; x < w;) { const c = r[x]; let n = 1; while (r[x + n] === c) n++; if (INK[c]) by[c] = (by[c] || '') + `M${x} ${y}h${n}v1h-${n}z`; x += n; } });
   return `<svg class="pix ${cls}" width="${size}" height="${Math.round(size * h / w)}" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${Object.entries(by).map(([c, d]) => `<path fill="${INK[ink?.[c] || c]}" d="${d}"/>`).join('')}</svg>`;
 }
-// The 16-bit look, while it is being tried out. app.js sets it, for the owner only.
+// The 16-bit look, for anyone who has picked it under More. app.js sets it.
 let hd = null;
 export const setHd = f => { hd = f; }, hd16 = () => hd;
 // An object by name, in whichever art style is on

@@ -45,7 +45,7 @@ test('trying a hat on shows that hat, even on a day with a seasonal one', async 
 
 test('the game poses have the same pictures in the same order in both styles', async () => {
   const { loadHd } = await import('../hd.js'), h = await loadHd(), count = s => new Set(s.match(/class="(?:fr n\d+ f\d+|hf h\d+[^"]*" style="--i:\d+)"/g)).size;
-  for (const [id, n] of [['box', 12], ['skipping', 5], ['spin', 9], ['win', 4]]) for (const l of [LOOK, PARTNER]) { assert.equal(count(sprite(id, 'upperA', l)), n); assert.equal(count(h.sprite(id, 'upperA', l)), n); if (id !== 'spin' && id !== 'win') for (let i = 0; i < n; i++) for (const p of h.hands(id, i, l.fem)) assert(p.every(v => v > 0 && v < 1)); }
+  for (const [id, n] of [['box', 12], ['skipping', 5], ['spin', 9], ['win', 4], ['flex', 4]]) for (const l of [LOOK, PARTNER]) { assert.equal(count(sprite(id, 'upperA', l)), n); assert.equal(count(h.sprite(id, 'upperA', l)), n); if (id !== 'spin' && id !== 'win' && id !== 'flex') for (let i = 0; i < n; i++) for (const p of h.hands(id, i, l.fem)) assert(p.every(v => v > 0 && v < 1)); }
 });
 test('every picture the games ask for exists in both styles', async () => {
   const { loadHd } = await import('../hd.js'), h = await loadHd(), ids = [...new Set([...file('game.js').matchAll(/sprite\('([\w-]+)'/g)].map(m => m[1]))]; assert.ok(ids.length > 7);

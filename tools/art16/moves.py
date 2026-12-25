@@ -46,3 +46,7 @@ SPIN=[C0,C1]+[dict(AIR,yaw=y,head=h) for y,h in((44,0),(92,1),(140,3),(196,3),(2
 # Winning: stand tall, then throw one fist in the air and hold it there. The last frame is a breath.
 V=dict(G1,S=[15,13],H=[15,20],D=[15.8,8.6],K=[11.4,24.4],F=[8.6,29],K2=[19.4,24.4],F2=[21.8,28.9],E2=[20.4,16.8],W2=[19.4,20.8],yaw=52,head=1)
 WIN=[dict(V,E=[10.6,17],W=[10,21.4],wz=3),dict(V,S=[15,13.6],D=[15.8,9.2],E=[9.6,15.8],W=[12,11.4],wz=5),dict(V,E=[11.6,8.6],W=[11.6,2.6],wz=3),dict(V,S=[15,13.3],D=[15.8,8.9],E=[11.6,9],W=[11.6,3],wz=3)]
+
+# Standing and flexing both arms: open, curl in, squeeze.
+def fx(w,h,b,wz): return dict(st(b,0),E=[7.2,13.4-h],W=w,E2=[23.8,13.4-h],W2=[31-w[0],w[1]],wz=wz,wz2=wz)
+FLEX=[fx([4.6,8.6],0,.3,1),fx([8.6,7.8],.5,0,1.4),fx([9.6,8.2],1.1,-.2,1.8),fx([8.6,7.8],.5,0,1.4)]

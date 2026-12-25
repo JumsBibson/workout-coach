@@ -237,8 +237,14 @@ const palette = (look, session) => {
   const c = FIT[look.fit] || [], shirt = c[0] || SHIRT[session] || '#7c84b0';
   return { skin: SKIN[look.skin] || SKIN[1], hair: HAIR[look.hair] || HAIR[1], tank: ramp(shirt), jean: ramp(c[1] || (session === 'her' ? '#30a898' : shirt === '#2c80f0' ? '#50547c' : '#3454c8')), sole: ramp(c[2] || '#d82838'), iris: ramp('#2c60d0'), extra: ramp(look.fit === 'ninja' ? '#383c60' : look.fit === 'band' ? '#f8c020' : '#e42c34') };
 };
+// The sofa and the telly in the living room. The telly plays four pictures in turn.
+function home(id, size) {
+  const at = (n, x, y) => { const [w, h, d] = art.props[`home:${n}`]; return `<image x="${x}" y="${y}" width="${w}" height="${h}" href="data:image/png;base64,${d}"/>`; };
+  return `<svg class="sprite hd home" width="${size}" height="${size}" viewBox="0 0 88 88" aria-hidden="true">${at(id, 0, 0)}${id === 'tv' ? [0, 1, 2, 3].map(i => `<g class="fr n4 f${i}">${at(`show${i}`, 17, 26)}</g>`).join('') : ''}</svg>`;
+}
 const STAGE = new Set(['skip', 'hero', 'herolift']);
 function hdSprite(id, session, look, size = 64) {
+  if (id === 'sofa' || id === 'tv') return home(id, size);
   const set = look.fem && art.fem[id] ? art.fem : art.man, p = set[id]; if (!p) return '';
   const chef = session === 'chef', l = { ...look, hat: look.trying ? '' : season.hat, fit: chef || look.fit === 'none' ? undefined : look.fit, top: chef || look.top === 'none' ? undefined : look.top, chef };
   const { room, pet, den, trying, ...rest } = l, key = `${id}|${session}|${JSON.stringify(rest)}`, place = STAGE.has(id) && ROOM[room] || '';

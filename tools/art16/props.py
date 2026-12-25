@@ -253,6 +253,46 @@ def _(c):
     c.p('20,34 8,20 6,46 2,72 6,94 90,94 94,72 90,46 88,20 76,34','wine',puff=6);c.p('24,40 14,30 14,92 82,92 82,30 72,40','red',puff=8);c.p('28,52 68,52 72,92 24,92','ink',puff=8);c.p('38,52 58,52 52,82 44,82','white',puff=4);c.p('48,55 41,51 41,60','red',puff=3);c.p('48,55 55,51 55,60','red',puff=3);c.e(48,72,4,4,'gold')
     c.p('28,20 14,10 19,31 28,34','skin',m=96,puff=4);c.p('26,12 36,6 60,6 70,12 71,36 62,50 48,56 34,50 25,36','ice',smooth=1,puff=16);c.p('24,28 24,8 36,1 60,1 72,8 72,28 66,14 58,14 48,24 38,14 30,14','ink',puff=6);mad(c,31,29,12,96,'red',s=4.6);c.p('38,43 58,43 55,49 41,49','wine',tone=1);c.p('40,43.4 44,43.4 42,51','white',m=96,tone=5);c.p('46,34 50,34 51,40 45,40','ice',tone=2)
     c.e(22,66,7,8,'ice',m=96);[c.p(f'{x},70 {x+3},70 {x+1},78','cream',m=96,puff=2) for x in(16,20,24)]
+# The living room, for the couch at the start and the run to the gym. Not trimmed: the sofa lines up with the seated character's 88 x 88 picture.
+def S88(n):
+    def d(f): c=C(88,88);f(c);O[n]=c.rgba();return f
+    return d
+@S88('home:sofa')
+def _(c):
+    for x in(7,48): c.b(x,78,5,6,'bark')
+    c.p('5,33 9,29 26,29 30,33 30,66 5,66','purple',smooth=1,puff=6);c.p('9,34 25,34 27,38 27,60 9,60','lilac' if 'lilac' in COL else 'purple',smooth=1,puff=7,lift=.12)
+    c.e(17,42,1.2,1.2,'plum',tone=1);c.e(17,52,1.2,1.2,'plum',tone=1)
+    c.b(4,64,54,15,'purple',puff=5);c.p('10,57 55,57 58,60 58,66 55,68 10,68','purple',smooth=1,puff=5,lift=.15);c.b(6,76,50,1,'plum',tone=1)
+    c.p('1,50 4,46 11,46 14,50 14,79 1,79','purple',smooth=1,puff=5);c.e(7.5,51,4,3.4,'plum',line=2);c.p('19,44 29,41 32,52 22,55','gold',puff=5);c.p('23,46 27,45 28,50 24,51','orange',puff=2,line=0)
+@S88('home:tv')
+def _(c):
+    c.p('38,20 25,5 27,4 41,19','grey',puff=1);c.p('46,20 59,3 61,4 49,20','grey',puff=1);c.e(26,4,2,2,'red');c.e(60,3.4,2,2,'red');c.e(43.5,20,8,4,'iron')
+    c.b(14,79,5,6,'bark');c.b(69,79,5,6,'bark')
+    c.p('10,65 78,65 78,80 10,80','brown',puff=3);c.b(8,63,72,4,'brown');c.b(14,69,28,9,'bark',puff=1);c.b(46,69,28,9,'bark',puff=1);c.b(17,72,22,4,'ink');c.px(19,74,'lime',4,3,1);c.px(33,73,'grey',4,4,1);c.e(60,73.5,2,2,'gold')
+    c.p('15,20 73,20 77,23 77,58 73,62 15,62 11,58 11,23','iron',puff=5);c.b(15,24,48,34,'ink',puff=2,tone=1)
+    c.e(70,30,3.4,3.4,'grey');c.px(70,28,'ink',1,1,2);c.e(70,40,3.4,3.4,'grey');c.px(68,40,'ink',1,2,1)
+    for y in(47,50,53): c.b(66,y,8,1.2,'ink',tone=1)
+    c.b(18,62,8,2,'ink');c.b(62,62,8,2,'ink')
+def show(k):
+    c=C(44,30)
+    if k<3:
+        c.b(0,0,44,30,'cyan',tone=3);c.b(0,0,44,7,'blue',tone=4);c.e(35,6,3.6,3.6,'gold',tone=4)
+        for x,y in((8-k*2,6),(25-k*2,9)): c.e(x+3,y,5,2,'white',tone=4)
+        c.p('0,20 8,12 17,18 28,11 44,20','leaf',tone=3);c.b(0,19,44,11,'green',tone=3);c.b(0,23,44,4,'orange',tone=3);c.b(0,23,44,1,'white',tone=4)
+        x=(8,19,31)[k];s=k%2
+        c.e(x+1,9.4,2.6,2.8,'cream');c.b(x-2,6.6,5.4,2,'bark',tone=1);c.b(x-2,8.6,1.4,2,'bark',tone=1);c.p(f'{x-2},12.4 {x+3},12.4 {x+2},18 {x-2},18','red',puff=2)
+        if s: c.p(f'{x-2},17 {x+2},17 {x+2},24 {x-1},24','navy',puff=2);c.b(x+2,13.4,3,1.8,'cream',line=2)
+        else: c.p(f'{x},17 {x+3},17 {x+6},21 {x+4},24 {x+2},20','navy',puff=2);c.p(f'{x-2},17 {x+1},18 {x-3},21 {x-7},21 {x-7},19 {x-3},19','navy',puff=2);c.p(f'{x+2},13 {x+6},15 {x+6},11 {x+7.6},11 {x+7.6},17 {x+5},17 {x+2},15','cream',line=2,puff=1)
+    else:
+        c.b(0,0,44,30,'orange',tone=3);c.b(0,21,44,9,'brown',tone=3);c.e(22,21,16,6,'white');c.e(22,20,11.5,3.8,'grey',tone=4)
+        c.e(18,17,7,4.6,'meat' if 'meat' in COL else 'brown');c.px(15,15,'orange',4,4,1)
+        for x,y in((27,17),(30,18.4),(28.6,14.6)): c.e(x,y,2.6,2.4,'green')
+        for x in(14,20,26): c.p(f'{x},9 {x+1.6},6 {x},3 {x+1},3 {x+2.8},6 {x+1.2},9','white',tone=5)
+    for y in range(1,30,3): c.b(0,y,1,1,'ink',tone=1)
+    a=c.low();im=np.zeros((30,44,4),np.uint8);k=a>=0;im[k,:3]=PAL[a[k]].clip(0,255);im[k,3]=255;im[0,[0,-1],3]=im[-1,[0,-1],3]=0
+    im[1::3,:,:3]=(im[1::3,:,:3]*.88).astype(np.uint8);return im
+for k in range(4): O[f'home:show{k}']=show(k)
+
 if __name__=='__main__':
     X=Y=R=0;o=Image.new('RGB',(1500,1500),(60,70,100))
     for n,im in O.items():
