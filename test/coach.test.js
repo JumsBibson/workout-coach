@@ -199,3 +199,15 @@ test('notes on exercises and activities are kept, listed, exported, merged and c
   const no = structuredClone(a); no.actNotes = {}; assert.equal(c.loses(a, no), true);
   const md = c.toMarkdown(a, '2027-01-07'); assert.match(md, /Not completed \| Shoulder sore, stopped \/ early \|/); assert.match(md, /Felt easy/); assert.match(md, /: 40 minutes/);
 });
+
+test('reminders come on training days that still have something to do', () => {
+  const s = c.emptyState(); s.sports = ['pilates']; s.sportDays = { pilates: [3] }; // the built-in week: Mon, Tue, Thu, Fri
+  const now = new Date(2027, 1, 1, 6, 0), go = (at = '07:00', from = now) => c.remindersFor(s, from, at, 7), days = l => l.map(x => x.date.slice(-2)).join();
+  assert.equal(days(go()), '01,02,03,04,05'); const l = go(); assert.match(l[0].title, /today$/); assert.match(l[0].body, /exercises/); assert.equal(l[2].title, 'Pilates today'); assert.equal(l[0].at, new Date(2027, 1, 1, 7) / 1000);
+  assert.equal(days(go('05:30')), '02,03,04,05', 'a time that has passed waits for the next day');
+  const w = c.planFor(s, '2027-02-01'), w2 = c.planFor(s, '2027-02-02'), done = (date, workout) => ({ id: date, date, workout, done: true, entries: [] });
+  s.sessions = [done('2027-02-01', w)]; assert.equal(days(go()), '02,03,04,05');
+  s.sessions.push(done('2027-02-01', w2)); assert.equal(days(go()), '03,04,05', 'done early');
+  s.act = { pilates: { '2027-02-03': true } }; assert.equal(days(go()), '04,05'); s.overrides['2027-02-04'] = 'rest'; assert.equal(days(go()), '05');
+  assert(c.remindersFor(s, now, '07:00').length > 20); assert(c.remindersFor(s, now, '07:00').length <= 42);
+});

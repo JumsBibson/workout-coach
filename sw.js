@@ -1,8 +1,8 @@
 // Bump VERSION on every release so installed copies pick up the change.
-const VERSION = '44';
+const VERSION = '45';
 const PREFIX = 'workout-coach-';
 const CACHE = PREFIX + VERSION;
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'cloud.js', 'config.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'tips.js', 'loot.js', 'game.js', 'music.js', 'manifest.webmanifest', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/style-8.png', 'icons/style-16.png', 'icons/style-mix.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
+const FILES = ['./', 'index.html', 'style.css', 'app.js', 'cloud.js', 'remind.js', 'config.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'tips.js', 'loot.js', 'game.js', 'music.js', 'manifest.webmanifest', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/style-8.png', 'icons/style-16.png', 'icons/style-mix.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));
@@ -28,6 +28,13 @@ self.addEventListener('message', e => {
   if (e.data === 'update') self.skipWaiting();
   else if (e.data?.rest) { const p = setRest(e.data.rest); if (p) e.waitUntil(p); }
 });
+// A workout reminder. The push is empty: the app left the words for each day in its own cache.
+const pad = n => String(n).padStart(2, '0');
+self.addEventListener('push', e => e.waitUntil((async () => {
+  const w = await caches.open('plus-exp-reminders').then(c => c.match('words')).then(r => r?.json()).catch(() => null), d = new Date(), day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const [title, body] = w?.test > Date.now() ? ['Reminders are working', 'You’ll get one on each training day.'] : w?.days?.[day] || (w && day <= w.until ? ['All done for today', 'Nice work.'] : ['Time to train', 'Tap to see today’s workout.']);
+  await self.registration.showNotification(title, { body, tag: 'workout', renotify: true, icon: 'icons/icon-192.png' });
+})()));
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l[0] ? l[0].focus() : self.clients.openWindow('./')));

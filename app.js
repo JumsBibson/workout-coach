@@ -6,6 +6,7 @@ import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Cloud from './cloud.js';
+import * as Remind from './remind.js';
 import { OWNER } from './config.js';
 import { TIPS } from './tips.js';
 import { HATS, PETS, DECOR, LOOT, COIN, PRICE, GAMES, DASH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
@@ -37,7 +38,7 @@ function save() {
   state.own = Object.entries(SPORTS).filter(([k, s]) => s.own && (state.sports.includes(k) || Object.keys(state.act[k] || {}).length)).map(([, s]) => s.name);
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch { toast('Could not save. Export a backup now.'); }
-  Cloud.changed(); pairSoon();
+  Cloud.changed(); pairSoon(); remindSoon();
 }
 // When a log is about to be replaced, the old one is set aside on this phone so it can be brought back.
 const OLD = 'workout-coach:earlier';
@@ -649,6 +650,7 @@ const PRIVACY = () => [
   ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure.`],
   ['Who can see it', 'You, when you are signed in. Other people using the app can’t. The person who runs the app could open it in Firebase, and would only do that to fix a problem or if you ask.'],
   ['Cooking for two', 'If you send your partner link while signed in, a small extra copy of what is in the link, and how much of each week’s training you have finished, is kept up to date online for matched meals and the team boss. Only someone signed in with that link can read it. It is deleted when you stop cooking for two or delete your account.'],
+  ...(Remind.can ? [['Reminders', 'If you turn on workout reminders, a notification address for your phone and the times to send them are kept with Cloudflare, who may handle them outside Australia. Your name, email and workouts are not. They are deleted when you turn reminders off.']] : []),
   ['How long', 'Until you delete your account under More. That removes the online copy straight away. Google may take longer to clear its own backups.'],
   ['Your choices', `You can save a full copy under More, correct anything in the app, or delete it all. For questions, or to ask for any of this, email ${esc(Cloud.project.contact)}. You can also complain to your data protection authority.`],
 ];
@@ -725,7 +727,7 @@ function viewMore() {
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>` : ''}
     ${artCard()}
-    ${alertCard()}
+    ${remindCard()}${alertCard()}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${[...GAMES, DASH].map((g, i) => `<button class="btn" data-act="testgame" data-v="${i % 3}" data-b="${g[0]}">${g[1]}</button>`).join('')}${BOSSES.map((b, i) => `<button class="btn" data-act="testgame" data-v="${i}" data-b="boss">Boss: ${b[0]}</button>`).join('')}<button class="btn" data-act="testteam">Team boss</button><button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
@@ -823,6 +825,12 @@ function tellRest(end) {
   restTold = end;
 }
 const alertCard = () => !canAlert || C.noLifts() ? '' : `<div class="card"><h2>Rest alerts</h2><p class="dim">${alertsOn() ? 'On. You get a notification when your rest is over, even if you have left the app.' : Notification.permission === 'denied' ? 'Notifications are blocked for this app. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : 'Get a notification when your rest is over, even if you have left the app or locked the phone.'}</p>${Notification.permission === 'denied' ? '' : `<button class="btn" data-act="alerts">${alertsOn() ? 'Turn off' : 'Turn on rest alerts'}</button>`}<p class="dim small">Your phone can still stop them to save battery. If they come late, set the app's battery use to Unrestricted.</p></div>`;
+// Reminders: the sender is told about changes a few seconds after the last one, or straight away when the app is left.
+let remindT = 0;
+const remindNow = () => { clearTimeout(remindT); remindT = 0; if (Remind.on() && state.onboarded) Remind.sync(state).catch(() => {}); }; // offline: tries again next time the app is opened
+const remindSoon = () => { if (!Remind.on()) return; clearTimeout(remindT); remindT = setTimeout(remindNow, 4000); };
+const quiet = () => Promise.race([Remind.stop().catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
+const remindCard = () => { if (!Remind.can) return ''; const on = Remind.on(), no = Notification.permission === 'denied'; return `<div class="card stack"><h2>Workout reminders</h2><p class="dim">${no ? 'Notifications are blocked for this app. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : 'Get a notification on training days. Not on rest days, or once you’ve logged that day.'}</p>${no ? '' : `<label>Remind me at<input type="time" id="rtime" data-act="remindtime" value="${Remind.time() || '07:00'}"></label><button class="btn" data-act="remind">${on ? 'Turn off' : 'Turn on reminders'}</button>${on ? '<button class="btn" data-act="remindtest">Send a test</button>' : ''}`}</div>`; };
 function tick() {
   const el = $('#timer'), end = state.active?.restEnd; tellRest(end);
   if (!end) { el.hidden = true; return; }
@@ -964,9 +972,10 @@ const ACT = {
     d.innerHTML = `<h2>Delete everything?</h2><p class="dim" style="margin-top:8px">Your log, level, plan, meals and character will be deleted from this phone. ${Cloud.account() ? 'You will be signed out, and the copy in your account stays.' : "This can't be undone."}</p><p style="margin-top:8px">${last ? `Last backup: ${C.longDate(last)}. Anything logged since then will be lost.` : 'You have no backup.'}</p>
       <div class="stack" style="margin-top:20px"><button class="btn main" value="backup">Save a backup first</button><button class="btn" value="reset">Delete and start again</button><button class="btn" value="">Cancel</button></div>`;
     d.returnValue = ''; d.showModal(); d.querySelectorAll('button').forEach(b => { b.onclick = () => d.close(b.value); });
-    d.addEventListener('close', () => {
+    d.addEventListener('close', async () => {
       if (d.returnValue === 'backup') return ACT.backup();
       if (d.returnValue !== 'reset') return;
+      await quiet();
       Cloud.forget(); localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); sessionStorage.removeItem(DRAFT);
       location.reload();
     }, { once: true });
@@ -1006,13 +1015,22 @@ const ACT = {
     const left = a.waiting || a.out, pick = await choice('Sign out?', left ? 'Some changes are only on this phone and have not been saved online. Keep them here unless you have a backup.' : "Your log is saved in your account. You'll need to sign in again to use the app.", [['keep', 'Keep my log on this phone'], ['wipe', 'Remove it from this phone']]);
     if (!pick || (pick === 'wipe' && left && !await ask('Lose those changes?', 'The changes not saved online will be deleted.', 'Remove'))) return;
     Cloud.forget(); if (pick === 'keep') { render(); return toast('Signed out'); }
-    localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); sessionStorage.removeItem(DRAFT); location.reload();
+    await quiet(); localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); sessionStorage.removeItem(DRAFT); location.reload();
   },
   alerts: async () => {
     if (alertsOn()) { localStorage.removeItem(ALERTS); tick(); render(); return toast('Rest alerts off'); }
     const ok = await Notification.requestPermission() === 'granted'; if (ok) localStorage.setItem(ALERTS, '1');
     render(); toast(ok ? 'Rest alerts on' : 'Notifications were not allowed');
   },
+  remind: async () => {
+    if (ui.reminding) return; ui.reminding = true;
+    try {
+      if (Remind.on()) { await Remind.stop(); toast('Reminders off'); }
+      else toast(await Remind.start(state, $('#rtime').value || '07:00') ? 'Reminders on' : 'Notifications were not allowed');
+    } catch { toast('Could not turn on reminders. Check your signal and try again.'); }
+    ui.reminding = false; render();
+  },
+  remindtest: () => Remind.sync(state, true).then(() => toast('Sent. It should arrive within a minute.'), () => toast('Could not send it. Check your signal and try again.')),
   testrun: () => runToGym(),
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
   closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; if (ui.walk) ACT.map(); },
@@ -1169,6 +1187,7 @@ const ACT = {
   update: () => ui.update?.postMessage('update'),
 };
 const CHANGE = {
+  remindtime: (d, v) => { if (v && Remind.on()) Remind.start(state, v).then(() => toast(`Reminders at ${v}`), () => toast('Saved. It will update when you have a signal.')); },
   plan: (d, v) => { v === WEEK[C.parse(d.d).getDay()] ? delete state.overrides[d.d] : state.overrides[d.d] = v; save(); render(); },
   diet: (d, v) => { state.food.diet = v; state.food.swaps = {}; save(); render(); },
   foodnum: (d, v) => {
@@ -1202,8 +1221,8 @@ document.addEventListener('input', e => { const bk = e.target.dataset.dob; if (b
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState !== 'visible') { if (Cloud.account()?.waiting) Cloud.sync(false); return; }
-  wake(); tick(); Cloud.sync(); pair();
+  if (document.visibilityState !== 'visible') { if (remindT) remindNow(); if (Cloud.account()?.waiting) Cloud.sync(false); return; }
+  wake(); tick(); Cloud.sync(); pair(); remindSoon();
   if (ui.seen !== today()) { ui.seen = today(); if (!state.active && !ui.setup) { ui.day = today(); render(); } }
 });
 
@@ -1212,7 +1231,7 @@ window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) l
 window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') { Cloud.load(); if (!ui.acct) render(); } });
 window.addEventListener('online', () => { Cloud.sync(); pair(); });
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
-takeLink(); render(); offerMate(); Cloud.sync().then(() => pair());
+takeLink(); render(); offerMate(); Cloud.sync().then(() => pair()); remindNow();
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {

@@ -24,6 +24,22 @@ export const didActivity = (state, id, date) => !!state.act?.[id]?.[date];
 export const activityInWeek = (state, id, date) => Object.keys(state.act?.[id] || {}).filter(d => monday(d) === monday(date)).length;
 export const activitiesOn = (state, date) => state.sports.filter(id => didActivity(state, id, date) || state.sportDays?.[id]?.includes(parse(date).getDay()));
 
+// Training days still to do, with what the reminder says. at is in seconds, in this phone's own time zone.
+export function remindersFor(state, now, time, days = 42) {
+  const out = [], [h, m] = time.split(':').map(Number), full = {}, left = {}, first = iso(now);
+  // Counted by workout, like the week itself: Saturday's session done on Friday needs no reminder on Saturday.
+  const still = (date, w) => { const m = monday(date), k = m + w; left[k] ??= [...Array(7)].filter((_, i) => planFor(state, addDays(m, i)) === w).length - state.sessions.filter(s => s.done && s.workout === w && monday(s.date) === m).length; return left[k]-- > 0; };
+  for (let i = 0; i < days; i++) {
+    const date = addDays(first, i), w = planFor(state, date), at = parse(date); at.setHours(h, m, 0, 0);
+    if (at <= now || beforeStart(state, date) || (full[monday(date)] ??= weekProgress(state, date).full) || state.active?.date === date) continue;
+    const acts = (state.planFrom && date < state.planFrom ? [] : activitiesOn(state, date)).filter(id => !didActivity(state, id, date)).map(id => SPORTS[id].name), lift = PROGRAM[w] && !state.sessions.some(s => s.done && s.date === date) && still(date, w);
+    if (!lift && !acts.length) continue;
+    const title = `${[...(lift ? [NAMES[w]] : []), ...acts].join(' and ')} today`, n = lift ? PROGRAM[w].ex.length : 0;
+    out.push({ date, at: Math.floor(at / 1000), title, body: lift ? `${n} exercise${n === 1 ? '' : 's'}. Tap to start.` : 'Tick it off when you’re done.' });
+  }
+  return out;
+}
+
 /* ---------- exercises ---------- */
 export function resolve(state, base, swapId) {
   const swap = swapId && base.swaps?.find(s => s.id === swapId);

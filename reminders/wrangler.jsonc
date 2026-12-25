@@ -1,0 +1,9 @@
+{
+  // Sends the workout reminders. Runs on Cloudflare's free plan. See README.md in this folder.
+  "name": "plus-exp-reminders",
+  "main": "worker.js",
+  "compatibility_date": "2026-06-01",
+  "vars": { "APP": "https://jumsbibson.github.io" },
+  "durable_objects": { "bindings": [{ "name": "CLOCK", "class_name": "Clock" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Clock"] }]
+}
