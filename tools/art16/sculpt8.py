@@ -53,7 +53,7 @@ def build(f,front,spec,ys):
                 c=a[4];r=.2*(a[5] if len(a)>5 else 1)+.06
                 if mats.get(c)=='pad': 
                     p,q2=G(a[:2]),G(a[2:4]);d=nz(q2-p);s.box(kitg,(p+q2)/2,(np.linalg.norm(q2-p)/2,.35,1.5),.2,np.array([d,np.cross(Z,d),Z]),mat='pad')
-                elif front: s.cone(kitg,G(a[:2]),G(a[2:4]),r,k=0,mat='yellow' if c=='plate' else mats.get(c,'steel'))
+                elif front: q_=f.get('reach',0)*fr;s.cone(kitg,G(a[:2],q_*1.15),G(a[2:4],q_*1.15),r,k=0,mat='yellow' if c=='plate' else mats.get(c,'steel'))
                 else:
                     wide=abs(a[3]-a[1])<.6 and fr
                     s.cone(kitg,G(a[:2]),G(a[2:4]),r,k=0,mat='yellow' if c=='plate' else mats.get(c,'steel'))
@@ -63,6 +63,7 @@ def build(f,front,spec,ys):
                 if mt is None: continue
                 if c=='plate' and not (front and H>=5) and W*H<=8: mt='yellow'
                 c0=G([x+W/2-.5,y+H/2-.5])
+                if front and not fr and mt=='pad': c0=c0-Z*(3.9 if H>4 else 1.6) # a back rest goes behind the person
                 if front and W<=2 and H>=5 and c.startswith('plate'): s.cyl(kitg,c0+Z*1.1,X,H/2*ys,W/2-.1,mat='iron')
                 elif front and W>=20 and H==1 and c=='metal': s.cone(kitg,c0-X*W/2+Z*1.1,c0+X*W/2+Z*1.1,.24,k=0,mat='steel')
                 else: s.box(kitg,c0,(max(.2,W/2-.15),max(.2,H*ys/2-.15),1.5 if mt=='pad' else .3 if W<2 or H<2 else .7),.12,mat=mt)
@@ -127,7 +128,7 @@ def build(f,front,spec,ys):
         info['legs'].append((g,h,H,K,F,Rf))
     zz=2.35*w
     if front:
-        o=[1.0,1.0];E1,W1=G(f['E'],.55),G(f['W'],1.0);E2,W2=G(f.get('E2',[31-f['E'][0],f['E'][1]]),.55),G(f.get('W2',[31-f['W'][0],f['W'][1]]),1.0)
+        o=[1.0,1.0];r_=f.get('reach',0);E1,W1=G(f['E'],.55+r_*.45),G(f['W'],1.0+r_);E2,W2=G(f.get('E2',[31-f['E'][0],f['E'][1]]),.55+r_*.45),G(f.get('W2',[31-f['W'][0],f['W'][1]]),1.0+r_) # reach: hands held out towards us
         K2,F2=f.get('K2',[31-f['K'][0],f['K'][1]]),f.get('F2',[31-f['F'][0],f['F'][1]])
         limb_arm(sh[0],E1,W1,-Z);limb_arm(sh[1],E2,W2,-Z)
         limb_leg(hp[0],G(f['K'],.35)-X*.3,G(f['F'],0)-X*.4,V(-.45,0,1),-1);limb_leg(hp[1],G(K2,.35)+X*.3,G(F2,0)+X*.4,V(.45,0,1),1)

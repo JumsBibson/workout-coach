@@ -129,6 +129,7 @@ const inclineKit = [['line', 6, 13, 14, 26, 'pad', 2], ['rect', 13, 26, 8, 2, 'p
 const prone = { S: [16, 12], H: [10, 21], K: [8, 26], F: [5, 29], D: [19, 7] };
 const proneKit = [['line', 21, 14, 14, 25, 'pad', 2], ['rect', 18, 21, 1, 10, 'metal2'], ['rect', 14, 30, 9, 1, 'metal2']];
 const pressFrame = y => [['rect', 1, 3, 1, 28, 'metal2'], ['rect', 4, 3, 1, 28, 'metal2'], ['rect', 2, y, 2, 6, 'plate'], ['rect', 1, 30, 18, 1, 'metal2'], ['line', 1, 3, 18, 1, 'metal2', 1], ['line', 7, 3, 11, 29, 'metal2', 1], ['line', 9, 12, 11, 24, 'pad', 2], ['rect', 10, 25, 9, 2, 'pad'], ['rect', 14, 27, 2, 3, 'metal2']];
+const flyFrame = y => [['rect', 7, 1, 18, 2, 'metal2'], ['rect', 15, 3, 2, 5, 'metal2'], ['rect', 24, 3, 1, 27, 'metal2'], ['rect', 28, 3, 1, 27, 'metal2'], ['rect', 24, 2, 5, 1, 'metal2'], ['rect', 25, y, 3, 6, 'plate'], ['rect', 22, 30, 8, 1, 'metal2'], ['rect', 11, 11, 10, 12, 'pad'], ['rect', 10, 24, 12, 2, 'pad'], ['rect', 15, 26, 2, 5, 'metal2']];
 const press = [['line', 9, 30, 29, 10, 'metal2'], ['line', 3, 17, 8, 27, 'pad', 2], ['rect', 7, 27, 6, 2, 'pad']];
 const barFront = y => [['rect', 3, y, 26, 1, 'metal'], ['rect', 3, y - 3, 2, 7, 'plate'], ['rect', 27, y - 3, 2, 7, 'plate'], ['rect', 1, y - 2, 2, 5, 'plate2'], ['rect', 29, y - 2, 2, 5, 'plate2']];
 
@@ -181,6 +182,9 @@ const POSES = {
   'chest-press': [ // the arm hangs from a pivot above the head, with the frame and weights behind the seat
     { S: [12, 14], H: [14, 22], D: [13, 9], K: [20, 22], F: [21, 29], E: [10, 18.5], W: [17, 17], kit: [['line', 17.5, 14, 17.5, 19, 'metal', 1]], behind: [...pressFrame(24), ['line', 18, 1, 17.5, 15, 'metal', 1]] },
     { S: [12, 14], H: [14, 22], D: [13, 9], K: [20, 22], F: [21, 29], E: [17.5, 15.5], W: [23, 16], kit: [['line', 23.5, 13, 23.5, 18, 'metal', 1]], behind: [...pressFrame(15), ['line', 18, 1, 23.5, 14, 'metal', 1]] }],
+  'pec-fly': [ // seen from the front: arms open wide, then the handles meet before the chest
+    { S: [12, 14], S2: [19, 14], H: [14, 22], H2: [18, 22], D: [16, 9], K: [11, 24], K2: [21, 24], F: [11, 29], F2: [21, 29], E: [7.5, 16], W: [3.5, 15], E2: [23.5, 16], W2: [27.5, 15], kit: [['line', 3.0, 12, 3.0, 18, 'metal', 1], ['line', 28.0, 12, 28.0, 18, 'metal', 1]], behind: [...flyFrame(24), ['line', 8, 2, 3.0, 12, 'metal', 1], ['line', 23, 2, 28.0, 12, 'metal', 1]] },
+    { S: [12, 14], S2: [19, 14], H: [14, 22], H2: [18, 22], D: [16, 9], K: [11, 24], K2: [21, 24], F: [11, 29], F2: [21, 29], E: [9, 18], W: [14, 17], E2: [22, 18], W2: [17, 17], kit: [['line', 13.5, 14, 13.5, 20, 'metal', 1], ['line', 17.5, 14, 17.5, 20, 'metal', 1]], behind: [...flyFrame(17), ['line', 8, 2, 13.5, 14, 'metal', 1], ['line', 23, 2, 17.5, 14, 'metal', 1]] }],
   dips: [
     { S: [14, 11], H: [14, 18], K: [14, 23], F: [9, 26], D: [15, 6], E: [13, 14], W: [13, 17], behind: [['rect', 5, 18, 18, 1, 'metal'], ['rect', 6, 19, 1, 12, 'metal2'], ['rect', 21, 19, 1, 12, 'metal2']], kit: [['disc', 17, 22, 2, 'plate']] },
     { S: [15, 14], H: [14, 21], K: [14, 26], F: [9, 28], D: [17, 9], E: [9, 14], W: [13, 17], behind: [['rect', 5, 18, 18, 1, 'metal'], ['rect', 6, 19, 1, 12, 'metal2'], ['rect', 21, 19, 1, 12, 'metal2']], kit: [['disc', 17, 26, 2, 'plate']] }],
@@ -397,7 +401,7 @@ POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ..
   front({ bare: true, ...turnRope(20), K: [12, 24], F: [13, 28], K2: [22, 22], F2: [20, 26] }), front({ bare: true, ...turnRope(20), K: [10, 22], F: [12, 26], K2: [20, 24], F2: [19, 28] }), front({ bare: true, ...turnRope(20), W: [20, 20], W2: [12, 20], K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
+const FRONT = new Set(['pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
   { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },

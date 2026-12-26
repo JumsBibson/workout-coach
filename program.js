@@ -113,7 +113,7 @@ add('deadlift', 'Barbell deadlift', 'kg', 5, 'barbell', 'b', { bar: 20, like: 't
 add('sl-rdl', 'Single-leg dumbbell deadlift', 'hand', 2, 'dumbbells', 'b', { each: true, like: 'db-rdl' });
 add('seated-calf', 'Seated calf raise', 'kg', 5, 'machines', '', { like: 'calf' });
 add('incline-bar', 'Incline barbell press', 'kg', 2.5, 'barbell rack bench', 's', { bar: 20 });
-add('pec-fly', 'Chest fly machine', 'kg', 5, 'machines', 's', { like: 'chest-press' });
+add('pec-fly', 'Chest fly machine', 'kg', 5, 'machines', 's');
 add('db-fly', 'Dumbbell fly', 'hand', 1, 'dumbbells bench', 's', { like: 'db-bench' });
 add('bar-row', 'Barbell row', 'kg', 2.5, 'barbell', 'b', { bar: 20 });
 add('machine-row', 'Machine row', 'kg', 5, 'machines', '', { like: 'cable-row' });
