@@ -228,3 +228,9 @@ test('workout reminders mix it up, with a line from the boss of that week', () =
   s.games = { '2027-01-25': [100, null] }; assert.equal(c.remindersFor(s, now, '07:00').find(x => /hoping/.test(x.body)).body.split(' is ')[0], c.nextStage(s, '2027-02-01').boss[0]);
   assert.deepEqual(c.remindersFor(s, new Date(2027, 1, 2, 6), '07:00').slice(0, 5), c.remindersFor(s, now, '07:00').slice(1, 6), 'the same from one day to the next');
 });
+
+test('a finished session adds up its weight', () => {
+  const s = [{ w: 50, r: 10 }, { w: 60, r: 5 }];
+  assert.deepEqual(C.lifted([[{ unit: 'kg' }, s], [{ unit: 'hand' }, [{ w: 20, r: 10 }]], [{ unit: 'stack' }, s], [{ unit: 'body' }, [{ w: 0, r: 8 }]], [{ unit: 'reps' }, [{ w: 0, r: 12 }]]]), 1200);
+  assert.deepEqual(C.lifted([]), 0);
+});

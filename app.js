@@ -11,7 +11,7 @@ import * as Remind from './remind.js';
 import { OWNER, TESTERS } from './config.js';
 import { TIPS, GRIP } from './tips.js';
 import { HATS, PETS, DECOR, LOOT, COIN, PRICE, GAMES, DASH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
-import { play } from './game.js';
+import { play, victor } from './game.js';
 
 const KEY = 'workout-coach:v1';
 const $ = s => document.querySelector(s);
@@ -509,6 +509,25 @@ function fireworks() {
   requestAnimationFrame(frame);
 }
 
+// Confetti shot from both sides, on the same chunky canvas
+function confetti() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = $('#fx'), W = cv.width = Math.ceil(innerWidth / 5), H = cv.height = Math.ceil(innerHeight / 5), x = cv.getContext('2d'), run = ++fxRun, cols = ['#ff5268', '#5b9dff', '#ffcb3d', '#4fd077', '#e07be0', '#ffffff'], t0 = performance.now(); let prev = t0;
+  const bits = [...Array(130)].map((_, i) => { const l = i % 2, up = H * (.75 + Math.random() * .75); return { at: (i % 3) * 420 + Math.random() * 160, x: l ? 0 : W, y: H * .72, vx: (l ? 1 : -1) * W * (.15 + Math.random() * .75), vy: -up, c: cols[i % 6], s: Math.random() * 9 }; });
+  cv.hidden = false;
+  const frame = now => {
+    if (run !== fxRun) return;
+    const t = now - t0, dt = Math.min(50, now - prev) / 1000; prev = now; x.clearRect(0, 0, W, H);
+    for (const b of bits) {
+      if (t < b.at) continue;
+      b.vx *= .975; b.vy = Math.min(26, b.vy + H * 1.1 * dt); b.x += (b.vx + (b.vy > 0 ? Math.sin(now / 220 + b.s) * 9 : 0)) * dt; b.y += b.vy * dt;
+      const flat = (now / 140 + b.s | 0) % 2; x.fillStyle = b.c; x.fillRect(b.x | 0, b.y | 0, flat ? 2 : 1, flat ? 1 : 2);
+    }
+    if (t < 7000 && bits.some(b => b.y < H)) requestAnimationFrame(frame); else cv.hidden = true;
+  };
+  requestAnimationFrame(frame);
+}
+
 /* ---------- celebrations ---------- */
 let xpT, partyT;
 function xpPop(n) {
@@ -561,6 +580,26 @@ const petArt = (size, id = state.look.pet) => { if (id === 'none') return ''; if
 function den() {
   const d = state.look.den || {}, at = (k, size) => d[k] ? `<span class="d-${k}">${decor(d[k], Math.round(DECOR[d[k]][2][0].length * size))}</span>` : '';
   return `<div class="den ${hd16() ? `hd-den room-${state.look.room || 'none'}` : ''}">${at('wall', 4)}${at('sky', 5)}${at('left', 5)}${at('right', 5)}${sprite('skip', 'upperA', state.look, 192)}<span class="d-pet">${petArt(60)}</span></div>`;
+}
+// The session is saved: a quick replay of what they just did, then a victory pose, confetti and what it added up to. `then` runs when they carry on.
+const POSES_END = ['win', 'flex', 'hooray'];
+function sessionDone(name, shirt, list, sets, best, then, end = POSES_END[Math.floor(Math.random() * POSES_END.length)]) {
+  const p = $('#party'), kg = C.lifted(list), did = list.map(([e]) => e).slice(-4), still = matchMedia('(prefers-reduced-motion: reduce)').matches; clearTimeout(partyT); p.className = 'level'; p.hidden = false; ui.after = then;
+  const fact = (n, what) => `<li><b>${n}</b><span>${what}</span></li>`;
+  p.innerHTML = `<div class="panel session" role="alertdialog" aria-label="Workout done"><h1>WORKOUT DONE!</h1><div class="lift-art" data-s="${shirt}"></div><h2 id="did"></h2><div class="after"><p>Nice work, ${esc(myName())}!</p><ul class="facts">${fact(sets, sets === 1 ? 'set' : 'sets')}${kg ? fact(`${Math.round(kg).toLocaleString('en-AU')} kg`, 'lifted') : ''}${fact(`+${sets * C.XP.set}`, 'EXP')}</ul>${best ? `<p class="rare">${best} new best${best > 1 ? 's' : ''}!</p>` : ''}<p class="small">Your next targets are set.</p></div><button class="btn main" data-act="sessiondone">Continue</button></div>`;
+  const el = p.firstChild, art = el.querySelector('.lift-art'), say = el.querySelector('#did'); let i = 0;
+  p.querySelector('button').focus({ preventScroll: true });
+  const finale = () => {
+    if (!el.isConnected) return;
+    el.classList.add('won'); art.innerHTML = `<div class="withpet"><div class="me ${end}">${sprite(end, shirt, state.look, 200)}</div>${petArt(68)}</div>`; say.textContent = name;
+    if (end === 'win') { const pose = victor(art.querySelector('.me'), shirt, state.look, 200); if (still) pose(.5); else { const t0 = performance.now(), id = setInterval(() => { if (!art.isConnected) return clearInterval(id); pose((performance.now() - t0) / 1000); }, 80); } }
+    confetti(); navigator.vibrate?.([60, 40, 60, 40, 160]); jingle([523, 523, 523, 659, 784, 659, 784, 1047], .11);
+  };
+  const next = () => {
+    if (!el.isConnected) return; if (i >= did.length) return finale();
+    const e = did[i]; art.innerHTML = sprite(e.id, shirt, state.look, 200); say.textContent = e.name; jingle([392 * 2 ** (i++ / 6)], .06); partyT = setTimeout(next, 850);
+  };
+  if (still) finale(); else next();
 }
 function weekWon() {
   if (!C.stagesWaiting(state).includes(C.monday(state.active?.date || ui.day))) return levelUp();
@@ -744,7 +783,7 @@ function viewMore() {
     ${artCard()}
     ${remindCard()}${alertCard()}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button><button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
-    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
+    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
     <div class="card"><h2>Reset app</h2><p class="dim">Deletes everything on this phone and starts again from the welcome screen.</p><button class="btn" data-act="reset">Reset app</button></div>
@@ -967,7 +1006,7 @@ const ACT = {
     const had = new Set(newBests().map(x => x[0].id));
     a.entries.forEach((x, i) => { if (!isDone(i)) fillSets(i); });
     const won = newBests().filter(x => !had.has(x[0].id));
-    await ACT.finish(); xpPop(n * C.XP.set); if (!was && weekFull()) weekWon(); else if (won.length) bestParty(...won[0], won.length - 1); checkBadges();
+    await ACT.finish(() => { if (!was && weekFull()) weekWon(); else if (won.length) bestParty(...won[0], won.length - 1); });
   },
   unmarkall: d => {
     ACT.reopen(d); const a = state.active; if (!a) return;
@@ -1055,15 +1094,20 @@ const ACT = {
   },
   remindtest: () => Remind.sync(state, true).then(() => toast('Sent. It should arrive within a minute.'), () => toast('Could not send it. Check your signal and try again.')),
   testrun: () => runToGym(),
+  testdone: () => { unlockAudio(); const n = ui.pose = ((ui.pose ?? -1) + 1) % 3, l = ['bench', 'squat', 'cs-row', 'chest-press'].map(id => [C.resolve(state, { ...LIB[id], sets: 3, lo: 6, hi: 8 }), [{ w: 60, r: 8 }, { w: 60, r: 8 }]]); sessionDone('Just a test', 'upperA', l, 8, 1, null, POSES_END[n]); },
   testfive: () => { fireworks(); activityDone('pilates', 0, true); },
+  sessiondone: () => { const then = ui.after; ui.after = null; fxRun++; $('#fx').hidden = true; closeParty(); then?.(); checkBadges(); },
   closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; if (ui.walk) ACT.map(); },
-  finish: async () => {
+  finish: async then => {
     const a = state.active, got = a.entries.some(x => x.sets.length || x.done), missing = a.entries.filter((x, i) => !isDone(i)).length;
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
+    const list = a.entries.map((x, i) => [activeEx(i), x.sets]).filter((x, i) => x[1].length || a.entries[i].done), best = newBests().length, name = sName(a.workout, a), count = s => sessionEx(s).reduce((n, b) => n + C.setsDone(state, s, b), 0), sets = count(a), old = a.prior ? count(a.prior) : -1;
     state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.name && { name: a.name }), ...(a.plan && { plan: a.plan }), light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
     a.entries.forEach(x => { if (x.sets.length && !a.light && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
-    state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true); toast('Session saved. Next targets are set.'); checkBadges();
+    state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true);
+    // Fixing an old log saves quietly. Adding to one, or finishing a new one, is worth a cheer.
+    if (sets > old) sessionDone(name, a.workout, list, sets, best, typeof then === 'function' ? then : null); else { toast('Session saved. Next targets are set.'); checkBadges(); }
   },
   discard: async () => {
     const a = state.active;

@@ -280,6 +280,8 @@ export function hatFor(state, today) {
 export const est1RM = (sets, add = 0) => Math.max(...sets.map(s => (s.w + add) * (1 + s.r / 30)));
 
 // Bodyweight and band work is judged on reps, everything else on estimated one-rep max.
+// Kilos moved in a session, from [exercise, sets] pairs. Stack numbers aren't kilos and body weight is left out, so neither counts.
+export const lifted = list => list.reduce((kg, [e, sets]) => kg + (e.unit === 'kg' ? 1 : e.unit === 'hand' ? 2 : 0) * sets.reduce((n, s) => n + s.w * s.r, 0), 0);
 export const strength = (e, sets, bw) => e.unit === 'reps' ? Math.max(...sets.map(s => s.r)) : est1RM(sets, e.unit === 'body' ? bw : 0);
 
 /* ---------- warm-up sets and personal bests ---------- */
