@@ -22,7 +22,7 @@ class Scene:
     def cyl(s,g,c,axis,r,h,k=0,**o):
         z=nz(axis);x=nz(np.cross(z,V(.31,.9,.2)));return s.add(3,g,k,c,(0,0,0),r,h,np.array([x,np.cross(z,x),z]),**o)
 def build(f,front,spec,ys):
-    s=Scene();m=spec['m'];info={}
+    s=Scene();m=spec['m'];info={};ice=f.get('ice')
     G=(lambda p,z=0:V(p[0]-15.5,(31-p[1])*ys,z)) if front else (lambda p,z=0:V(p[0]-15.5,(31-p[1])*ys,z))
     X,Y,Z=V(1,0,0),V(0,1,0),V(0,0,1)
     if front:
@@ -107,6 +107,9 @@ def build(f,front,spec,ys):
         s.box(h,c,(.50*w*fz,.56*w*fz,.60*w*fz),.16*w*fz,Rh,k=.1)
         s.box(h,c+d2*.42*w*fz+side*.16*w,(.46*w*fz,.22*w*fz,.62*w*fz),.1*w*fz,Rh,k=.04)
         s.cone(h,c+side*.55*w-b2*.3*w,c+side*.62*w+b2*.35*w,.25*w,k=.1)
+        if ice: # a loose padded sleeve and a big square glove
+            s.cone(g,S+d*L*.1,Ep,1.12*w,1.05*w,k=.3);s.cone(g,Ep,W-d2*.9,1.05*w,.95*w,k=.3)
+            s.box(kitg,c+d2*.25,(.72*w,.95*w,.85*w),.3*w,Rh,mat='dark');s.box(kitg,c+side*.75*w-d2*.1,(.3*w,.5*w,.34*w),.2*w,Rh,mat='dark');s.box(kitg,W-d2*.75,(.8*w,.34*w,.9*w),.2*w,Rh,mat='white')
         if f.get('gloves'): s.ell(kitg,c+d2*.55,(1.45,1.65,1.5),Rh,k=.05,mat='glove');s.ell(kitg,c+side*1.1+d2*.1,(.55,.95,.55),Rh,k=.05,mat='glove');s.cone(kitg,W-d2*1.0,W-d2*.1,1.0,1.15,k=.02,mat='white')
         info['arms'].append((g,h,S,Ep,W))
     def limb_leg(H,K,F,toe,out):
@@ -123,8 +126,10 @@ def build(f,front,spec,ys):
             s.cone(g,Hm+u*.35+so*.5*w,H+d*L*.3,1.05*w,1.12*w*tw,k=1.1);s.cone(g,H+d*.3,K,1.2*w*tw,.84*w,k=.8);s.ell(g,H+d*L*.42+fl*.3*w,(1.08*w*tw,L*.4,1.04*w*tw),Rt,k=.45)
             s.cone(g,K,F-d2*.6,.84*w,(.62 if bare else .72)*w,k=.4);s.ell(g,K+d2*L2*.32+bk*.3*w,(.8*w,L2*.31,.82*w),Rs,k=.35);s.box(g,K+fl*.3*w,(.3*w,.42*w,.24*w),.16*w,Rt,k=.25)
             if bare: s.cone(g,H+d*L*.2,H+d*L*SHORT,1.24*w*tw,1.26*w*tw,k=.15)
+        if ice: s.cone(g,H+d*.3,H+d*L*.95,1.42*w,1.5*w,k=.3);s.cone(g,K+d2*.5,F-d2*1.2,1.12*w,1.0*w,k=.3) # padded pants, and shin pads under the socks
         h=s.group();t=nz(toe);upv=nz(-d2+t*np.dot(d2,t));lat=np.cross(t,upv);Rf=np.array([lat,upv,t]);c=F
         s.cone(h,F-d2*(1.0 if cut else 2.1),F,(.74 if cut else .98)*w,.84*w,k=.2);s.ell(h,c-t*.15-upv*.35,(.78*w,.8,.95*w),Rf,k=.3);s.ell(h,c+t*1.35*w-upv*.62,(.8*w,.58,1.55*w),Rf,k=.45);s.box(h,c+t*.85*w-upv*1.08,(.5*w,.05,1.5*w),.22,Rf,k=.05)
+        if ice: s.box(kitg,c+t*.75*w-upv*1.5,(.14*w,.34,1.9*w),.08,Rf,mat='steel')
         info['legs'].append((g,h,H,K,F,Rf))
     zz=2.35*w
     if front:
@@ -240,6 +245,14 @@ def shoot(f,front=False,spec=HERO,k=3.4,ys=1.14,yaw=None,flip=False,box=(46,44))
     hg=wg==I['head'];r=(p-I['D'])/I['hq'];a,b,c_=[r@I['Rh'][i] for i in range(3)];aa=np.abs(a);setm(hg,'skin');st=spec['style'];hr=spec['hair'];face=c_>.45
     if not front:
         for S_ in(I['arms'][1],I['legs'][1]): bias[(wg==S_[0])|(wg==S_[1])]-=.17
+    if f.get('ice'):
+        J_=tg&(ly<.75)&(hy>-.7);INK[tg|up_]=0;bias[tg|up_]*=.3;setm(J_|(up_&(hy>-.7)),'tank');setm((tg|up_)&(hy>.15)&(hy<.85),'white')
+        setm(tg&(lz<0)&(((np.abs(lx)<.36*w)&(np.abs(ly+2.5)<1.25*w))|((np.abs(ly+2.5)<.36*w)&(np.abs(lx)<1.25*w))),'white') # the plus on the back
+        for gi,h_,S,Ep,W_ in I['arms']:
+            a=(wg==gi);INK[a|(wg==h_)]=0;bias[a]*=.3;d=W_-Ep;t_=((p-Ep)@d)/(d@d);far_=((p-S)@nz(Ep-S))/np.linalg.norm(Ep-S);setm(a,'tank');setm(a&(far_>.62)&(far_<.86)&(np.linalg.norm(p-W_,axis=-1)>np.linalg.norm(Ep-W_)),'white')
+        for gi,h_,Hj,K,F,Rf in I['legs']:
+            a=(wg==gi)&(hy<=-.7)|((wg==gi)&~up_);d=K-Hj;t_=((p-Hj)@d)/(d@d);d3=F-K;t3=((p-K)@d3)/(d3@d3);so_=a&(t_>.97)&(t3>.12);INK[a]=0;setm(a,spec['legs']);setm(so_,'tank');setm(so_&(np.abs(t3-.5)<.13),'white');setm(wg==h_,'dark');INK[wg==h_]=0
+            z=(p-F)@Rf[2];y=(p-F)@Rf[1];setm((wg==h_)&(np.abs(z-.5-y*.5)<.16)&(y<.1),'white')
     # valleys between muscles and folds become thin lines
     dz=np.where(hit,out[...,2],0).astype(float);wt=hit.astype(float)
     def blur(A,rr):

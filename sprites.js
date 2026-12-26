@@ -38,7 +38,13 @@ function drawFace(at, look, front) {
   if (look.beard) { if (front) { for (let u = -3; u <= 2; u++) at(u, 2, h); at(-3, 1, h); at(2, 1, h); at(-1, 3, h); at(0, 3, h); } else { for (let u = -1; u <= 2; u++) at(u, 2, h); at(-1, 1, h); at(2, 1, h); at(0, 3, h); } }
 }
 // Hats and anything else worn on the head. The 16-bit look uses these too.
-export function drawGear(at, look, front) {
+export function drawGear(at, look, front, away) {
+  if (look.hat === 'ice') { // a hockey helmet: team colour, a white stripe, and down over the ears
+    const fill = (v, a, b, c = 'shirt') => { for (let u = a; u <= b; u++) at(u, v, c); }, low = away ? 0 : front ? -3 : -2;
+    fill(-6, -2, 1); fill(-5, -3, 2); for (let v = -4; v <= low; v++) fill(v, -4, away || front ? 3 : v < -2 ? 3 : -1);
+    if (away) fill(1, -3, 2, 'ink'); else if (front) for (const u of [-4, 3]) { at(u, -2, 'shirt'); at(u, -1, 'shirt'); at(u, 0, 'ink'); at(u, 1, 'ink'); } else { for (let v = -1; v <= 1; v++) fill(v, -4, -2); at(-3, 0, 'ink'); at(-1, 2, 'ink'); at(-2, 2, 'ink'); }
+    for (let v = -6; v <= (away ? 0 : -4); v++) if (front) { at(-1, v, 'white'); at(0, v, 'white'); } if (!front) { fill(-5, -2, 1, 'white'); } return;
+  }
   const top = look.hat ? '' : look.top, fit = look.hat || top ? '' : look.fit, row = (v, a, b, c) => { for (let u = a; u <= b; u++) at(u, v, c); };
   if (look.fit === 'band') { for (let u = -3; u <= 2; u++) at(u, -2, 'extra'); if (!front) { at(-4, -1, 'extra'); at(-5, 0, 'extra'); } }
   if (look.fit === 'ninja') { for (let u = -3; u <= 2; u++) { at(u, -3, 'extra'); at(u, -2, 'extra'); at(u, 1, 'extra'); at(u, 2, 'extra'); at(u, 3, 'extra'); at(u, -4, 'extra'); } at(-4, -2, 'plate'); at(-5, -1, 'plate'); }
@@ -89,21 +95,23 @@ function raster(f, look, front) {
   });
   const leg = (h, k, ft, far) => {
     line(h, k, far ? 'shorts2' : 'shorts', 2); line(k, ft, (look.shorts ? 'skin' : 'shorts') + (far ? '2' : ''), 2); line(h, [(h[0] + k[0]) / 2, (h[1] + k[1]) / 2], far ? 'shorts2' : 'shorts', 3);
+    if (f.ice) { line(h, k, far ? 'shorts2' : 'shorts', 3); line([k[0], k[1] + 1], ft, far ? 'shirt2' : 'shirt', 2); const m = Math.round((k[1] + ft[1]) / 2); rect(Math.round((k[0] + ft[0]) / 2 - .5), m, 2, 1, 'white'); rect(Math.round(ft[0] - .5), 29, 3, 2, 'ink'); rect(Math.round(ft[0] - 1.5), 31, 5, 1, 'metal2'); return; }
     const [dx, dy] = f.toe || [1, 0];
     line(ft, [ft[0] + dx * (front ? 0 : 2), ft[1] + dy * 2], 'shoe', 2);
   };
-  const arm = (s, e, w, far) => { line(s, e, far ? 'skin2' : 'skin', 2); line(e, w, far ? 'skin2' : 'skin', 2); line(s, [(s[0] * 3 + e[0]) / 4, (s[1] * 3 + e[1]) / 4], look.fem ? far ? 'skin2' : 'skin' : far ? 'shirt2' : 'shirt', 2); };
+  const arm = (s, e, w, far) => { if (f.ice) { line(s, e, far ? 'shirt2' : 'shirt', 3); line(e, w, far ? 'shirt2' : 'shirt', 2); rect(Math.round(e[0] - 1), Math.round(e[1] - 1), 3, 1, 'white'); rect(Math.round(w[0] - 1), Math.round(w[1] - 1), 3, 3, 'ink'); return; } line(s, e, far ? 'skin2' : 'skin', 2); line(e, w, far ? 'skin2' : 'skin', 2); line(s, [(s[0] * 3 + e[0]) / 4, (s[1] * 3 + e[1]) / 4], look.fem ? far ? 'skin2' : 'skin' : far ? 'shirt2' : 'shirt', 2); };
 
   kit(f.behind);
   if (f.none) return g;
-  if (look.fit === 'cape') { const a = front ? [f.S[0], f.S[1]] : [f.S[0] - 1, f.S[1]], b = front ? [f.S2[0], f.S2[1]] : a, dx = front ? 0 : -3; line(a, [f.H[0] - 2 + dx, f.H[1] + 5], 'santa', 3); line([(a[0] + b[0]) / 2, a[1]], [(f.H[0] + (f.H2 || f.H)[0]) / 2 + dx, f.H[1] + 5], 'santa', front ? 5 : 3); line(b, [(f.H2 || f.H)[0] + 2 + dx, f.H[1] + 5], 'santa', 3); }
+  if (look.fit === 'cape' && !f.ice) { const a = front ? [f.S[0], f.S[1]] : [f.S[0] - 1, f.S[1]], b = front ? [f.S2[0], f.S2[1]] : a, dx = front ? 0 : -3; line(a, [f.H[0] - 2 + dx, f.H[1] + 5], 'santa', 3); line([(a[0] + b[0]) / 2, a[1]], [(f.H[0] + (f.H2 || f.H)[0]) / 2 + dx, f.H[1] + 5], 'santa', front ? 5 : 3); line(b, [(f.H2 || f.H)[0] + 2 + dx, f.H[1] + 5], 'santa', 3); }
   if (f.K2) leg(f.H2 || f.H, f.K2, f.F2, !front);
   leg(f.H, f.K, f.F);
   if (front) { const y0 = f.S[1] - 1, y1 = f.H[1]; for (let y = y0; y <= y1; y++) { const inset = (y > y0 + 4 ? 1 : 0) + (look.fem && (y === y0 || y > y0 + 3) ? 1 : 0); rect(f.S[0] + inset, y, f.S2[0] - f.S[0] + 1 - inset * 2, 1, 'shirt'); } rect(f.H[0] - 1, y1, f.H2[0] - f.H[0] + 3, 2, 'shorts'); if (look.fem) rect(f.H[0] - 2, y1 + 1, f.H2[0] - f.H[0] + 6, 1, 'shorts'); }
   else line(f.S, f.H, 'shirt', look.fem ? 3 : 4);
-  if (look.fit === 'stripe') { if (front) for (let y = f.S[1] + 1; y < f.H[1]; y += 3) rect(f.S[0] + 2, y, f.S2[0] - f.S[0] - 3, 1, 'extra'); else line([f.S[0], f.S[1] + 1], f.H, 'extra', 1); }
+  if (f.ice) { const y = f.H[1], x0 = f.S[0], w = f.S2[0] - x0 + 1, m = x0 + w / 2 - 1; rect(x0, f.S[1] - 1, w, y - f.S[1] + 3, 'shirt'); rect(x0, y, w, 1, 'white'); if (f.turned === 'away' && !f.plain) { rect(m, f.S[1] + 1, 2, 4, 'white'); rect(m - 1, f.S[1] + 2, 4, 2, 'white'); } }
+  if (look.fit === 'stripe' && !f.ice) { if (front) for (let y = f.S[1] + 1; y < f.H[1]; y += 3) rect(f.S[0] + 2, y, f.S2[0] - f.S[0] - 3, 1, 'extra'); else line([f.S[0], f.S[1] + 1], f.H, 'extra', 1); }
   const turn = HEADS[f.face || 'up'], at = (u, v, c) => { const [x, y] = turn(u, v); px(f.D[0] + x, f.D[1] + y, c); };
-  const looks = front || !!f.turned; drawFace(at, look, looks); if (f.turned === 'away') for (let u = -3; u <= 2; u++) for (let v = -3; v <= 1; v++) at(u, v, look.style === 'bald' ? 'skin' : 'hair'); drawGear(at, look, looks); if (f.turned !== 'away') drawEyes(at, look, looks);
+  const looks = front || !!f.turned; drawFace(at, look, looks); if (f.turned === 'away') for (let u = -3; u <= 2; u++) for (let v = -3; v <= 1; v++) at(u, v, look.style === 'bald' ? 'skin' : 'hair'); drawGear(at, look, looks, f.turned === 'away'); if (f.turned !== 'away') drawEyes(at, look, looks);
   arm(f.S, f.E, f.W);
   if (f.E2) arm(f.S2 || f.S, f.E2, f.W2);
   kit(f.kit);
@@ -384,6 +392,7 @@ POSES.spin = [{ ...rise, S: [14, 20], H: [11, 24], D: [16, 15], K: [17, 26], F: 
 // Winning: stand tall, then throw one fist in the air and hold it there.
 const proud = { E2: [23, 16], W2: [20, 19], bare: true };
 POSES.win = [front({ ...proud, E: [8, 17], W: [8, 21] }), front({ ...proud, E: [7, 15], W: [9, 10] }), front({ ...proud, E: [9, 8], W: [10, 2] }), front({ ...proud, E: [9, 9], W: [10, 3] })];
+POSES.icewin = POSES.win.map(f => ({ ...f, bare: true, ice: true })); // the same in hockey kit
 // Standing and flexing both arms: open, curl in, squeeze.
 const flexed = front({ bare: true, ...both([6, 13], [8, 8]) });
 POSES.flex = [front({ bare: true, ...both([6, 13], [4, 8]) }), flexed, front({ bare: true, ...both([6, 12], [9, 7]) }), flexed];
@@ -413,8 +422,8 @@ POSES.climber = [climber(), climber({ E: [8, 15], W: [8, 10], E2: [23, 8], W2: [
 const shooter = (o = {}) => ({ S: [13, 13], H: [13, 20], K: [12, 24], F: [10, 29], K2: [17, 24], F2: [17, 29], D: [15, 8], E: [15, 18], W: [20, 17], E2: [17, 18], W2: [22, 17], bare: true, ...o });
 POSES.hoops = [shooter(), shooter({ S: [13, 16], H: [12, 22], D: [15, 11], K: [11, 26], K2: [18, 25], E: [15, 20], W: [20, 17], E2: [17, 20], W2: [22, 17] }), shooter({ S: [14, 11], H: [14, 18], D: [15, 6], K: [13, 23], F: [10, 26], K2: [17, 22], F2: [15, 27], E: [18, 8], W: [20, 3], E2: [20, 9], W2: [22, 3] }), shooter({ S: [14, 12], D: [15, 7], E: [19, 9], W: [23, 6], E2: [20, 11], W2: [24, 8] })];
 // Hockey, seen from behind: gliding (two), the stick drawn back, and the follow-through
-const hockey = (a, b, c, o = {}) => front({ bare: true, turned: 'away', K: [11, 25], K2: [21, 25], F: [10, 29], F2: [22, 29], behind: [['line', ...a, ...b, 'bat', 1], ['line', ...b, ...c, 'bat', 2]], ...o });
-POSES.hockey = [hockey([13, 18], [25, 28], [29, 28], { E: [9, 18], W: [13, 20], E2: [23, 18], W2: [22, 21] }), hockey([13, 19], [25, 28], [29, 28], { dy: 1, E: [9, 19], W: [13, 21], E2: [23, 19], W2: [22, 22] }), hockey([19, 17], [28, 5], [30, 7], { E: [15, 17], W: [20, 17], E2: [24, 14], W2: [25, 11] }), hockey([11, 14], [5, 4], [2, 5], { E: [9, 13], W: [8, 9], E2: [16, 17], W2: [11, 13], K2: [21, 24], F2: [24, 27] })];
+const hockey = (a, b, c, o = {}) => front({ bare: true, ice: true, turned: 'away', K: [11, 25], K2: [21, 25], F: [10, 29], F2: [22, 29], behind: [['line', ...a, ...b, 'bat', 1], ['line', ...b, ...c, 'bat', 2]], ...o });
+POSES.hockey = [hockey([13, 18], [25, 28], [29, 28], { E: [9, 18], W: [13, 20], E2: [23, 18], W2: [22, 21] }), hockey([13, 19], [25, 28], [29, 28], { dy: 1, E: [9, 19], W: [13, 21], E2: [23, 19], W2: [22, 22] }), hockey([19, 17], [28, 5], [30, 7], { plain: true, E: [15, 17], W: [20, 17], E2: [24, 14], W2: [25, 11] }), hockey([11, 14], [5, 4], [2, 5], { plain: true, E: [9, 13], W: [8, 9], E2: [16, 17], W2: [11, 13], K2: [21, 24], F2: [24, 27] })];
 // Skipping: two for turning the rope, landing, two in the air, then a hop on each foot and arms crossed. The game draws the rope.
 const turnRope = y => both([9, 17], [7, y]);
 POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ...turnRope(18) }), front({ bare: true, ...turnRope(20), S: [12, 15], S2: [19, 15], D: [16, 10], H: [14, 22], H2: [18, 22], K: [11, 26], K2: [21, 26] }),
@@ -422,7 +431,8 @@ POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ..
   front({ bare: true, ...turnRope(20), K: [12, 24], F: [13, 28], K2: [22, 22], F2: [20, 26] }), front({ bare: true, ...turnRope(20), K: [10, 22], F: [12, 26], K2: [20, 24], F2: [19, 28] }), front({ bare: true, ...turnRope(20), W: [20, 20], W2: [12, 20], K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping', 'keeper', 'barbell', 'climber', 'hockey']);
+const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping', 'keeper', 'barbell', 'climber', 'hockey', 'icewin']);
+export const ICE = new Set(['hockey', 'icewin']); // these wear the hockey kit
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
   { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },
@@ -455,7 +465,7 @@ export const foeArt = (boss, size, cls = '') => hd16()?.hasFoe(boss[0]) ? hd16()
 export function sprite(id, session, look, size = 64, own = false) {
   id = pictureOf(id); if (!POSES[id]) return '';
   const alt = hd16()?.sprite(id, session, look, size); if (alt) return alt;
-  look = { ...look, hat: look.trying ? '' : season.hat, fit: session === 'chef' || look.fit === 'none' ? undefined : look.fit, top: session === 'chef' || look.top === 'none' ? undefined : look.top };
+  look = { ...look, hat: look.trying ? '' : ICE.has(id) ? 'ice' : season.hat, fit: session === 'chef' || look.fit === 'none' ? undefined : look.fit, top: session === 'chef' || look.top === 'none' ? undefined : look.top };
   const near = look.trying && size < 64 && POSES[id][0].D, view = near ? `${Math.round(near[0]) - 9} ${Math.max(0, Math.round(near[1]) - 9)} 17 17` : `0 0 ${N} ${N}`; // small pictures of hats and hair show just the head
   const room = STAGE.has(id) && SCENERY[look.room] || ''; delete look.room; delete look.trying; delete look.pet; delete look.den;
   const key = id + JSON.stringify(look);

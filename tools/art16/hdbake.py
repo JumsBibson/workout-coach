@@ -12,7 +12,7 @@ def bake(key,fs,front=False,spec=HERO,flip=False,pp=False,ys=1.14):
     fn=f'{OUT}/{key}.json'
     if os.path.exists(fn): return
     draw=lambda sp:[shoot(f,front=front,spec=sp,k=K_,flip=flip,ys=ys,box=(58,54)) for f in fs]
-    R=draw(spec);R2=draw(dict(spec,cut='shorts')) if spec.get('cut') else R;U=np.zeros_like(R[0]['i'],bool)
+    R=draw(spec);R2=draw(dict(spec,cut='shorts')) if spec.get('cut') and not fs[0].get('ice') else R;U=np.zeros_like(R[0]['i'],bool)
     for r in R+R2:
         U|=r['i']>0;hx_,hy_=map(int,r['h']);U[max(0,hy_-(25 if r['face']=='up' else 12)):hy_+9,max(0,hx_-20):hx_+18]=True
     ys_,xs_=np.nonzero(U);x0,x1,y0,y1=xs_.min(),xs_.max()+1,ys_.min(),ys_.max()+1;s=max(x1-x0,y1-y0,86)+2;cx=(x0+x1)//2;X=cx-s//2;Y=y1+1-s
@@ -39,7 +39,7 @@ J=[('foe-thug',dict(fs=idle(THG,4,.9),spec=THUG,flip=True)),('foe-thughurt',dict
 for g,sp in(('man',HERO),('fem',WOM)):
     J+=[(f'{g}-guard',dict(fs=idle(G1,6),spec=sp)),(f'{g}-jab',dict(fs=jab(),spec=sp)),(f'{g}-upper',dict(fs=upper(),spec=sp)),(f'{g}-stroll',dict(fs=walk(),spec=sp))]
     from moves import BOX,SPRINT,SKIPPING,SKIP,SPIN,WIN,FLEX
-    J+=[(f'{g}-box',dict(fs=BOX,spec=sp)),(f'{g}-sprint',dict(fs=SPRINT,spec=sp)),(f'{g}-spin',dict(fs=SPIN,spec=sp)),(f'{g}-win',dict(fs=WIN,spec=sp)),(f'{g}-flex',dict(fs=FLEX,front=True,spec=sp)),(f'{g}-skipping',dict(fs=SKIPPING,front=True,spec=sp)),(f'{g}-skip',dict(fs=SKIP,front=True,spec=sp))]
+    J+=[(f'{g}-box',dict(fs=BOX,spec=sp)),(f'{g}-sprint',dict(fs=SPRINT,spec=sp)),(f'{g}-spin',dict(fs=SPIN,spec=sp)),(f'{g}-win',dict(fs=WIN,spec=sp)),(f'{g}-icewin',dict(fs=[dict(q,ice=1) for q in WIN],spec=sp)),(f'{g}-flex',dict(fs=FLEX,front=True,spec=sp)),(f'{g}-skipping',dict(fs=SKIPPING,front=True,spec=sp)),(f'{g}-skip',dict(fs=SKIP,front=True,spec=sp))]
     for k,v in POSES.items():
         if k=='skip': continue
         F=v['f']

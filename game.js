@@ -15,10 +15,10 @@ const food = () => { const i = Math.floor(Math.random() * FOODS.length); return 
 const flick = el => { const l = [...el.querySelectorAll('.fr, .hf')]; let now = -1; return i => { if (i !== now) { now = i; l.forEach((f, j) => { f.style.visibility = i === j ? 'visible' : 'hidden'; }); } }; };
 // The victory pose: standing still, one fist thrown in the air and held there. Call it with the seconds since the win.
 const wide16 = (id, from, look, size) => hd16() ? Math.round(size * hd16().wide(id, look.fem) / hd16().wide(from, look.fem)) : size;
-export const victor = (el, shirt, look, size, flip) => { el.classList.add('still'); el.innerHTML = sprite('win', shirt, look, size, flip); const show = flick(el); show(0); return t => show(t < .28 ? 0 : t < .4 ? 1 : 2 + Math.floor((t - .4) / .5) % 2); };
+export const victor = (el, shirt, look, size, flip, id = 'win') => { el.classList.add('still'); el.innerHTML = sprite(id, shirt, look, size, flip); const show = flick(el); show(0); return t => show(t < .28 ? 0 : t < .4 ? 1 : 2 + Math.floor((t - .4) / .5) % 2); };
 const buzz = n => navigator.vibrate?.(n);
 // The winner's pose at the end of a warm-up. It stays the same size as the picture it takes over from.
-const bow = (me, from, look, size, x, floor) => { const w = wide16('win', from, look, size), pose = victor(me, 'upperA', look, w); put(me, x + (size - w) / 2, floor - w); let s = 0; const id = setInterval(() => { s += .1; pose(s); if (s > 2 || !me.isConnected) clearInterval(id); }, 100); };
+const bow = (me, from, look, size, x, floor) => { const id = from === 'hockey' ? 'icewin' : 'win', w = wide16(id, from, look, size), pose = victor(me, 'upperA', look, w, false, id); put(me, x + (size - w) / 2, floor - w); let s = 0; const tick = setInterval(() => { s += .1; pose(s); if (s > 2 || !me.isConnected) clearInterval(tick); }, 100); };
 // The buttons under a warm-up. list: [name, picture, label]. They light up when it is time to press them.
 const buttons = (on, top, H, list, go, cls = '') => { const p = node('', `pads ${cls}`); p.style.cssText = `top:${top + 8}px;height:${H - top - 16}px`; return Object.fromEntries(list.map(([id, icon, label]) => {
   const b = document.createElement('button'); b.className = `zone z-${id}`; b.dataset.move = id; b.innerHTML = `${icon}<b>${label}</b><i></i>`; p.append(b);

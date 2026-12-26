@@ -48,7 +48,7 @@ test('trying a hat on shows that hat, even on a day with a seasonal one', async 
 
 for (const kind of ['16', 'mix']) test(`the game poses have the same pictures in the same order in 8-bit and ${kind}`, async () => {
   const { loadHd } = await import('../hd.js'), h = await loadHd(kind), count = s => new Set(s.match(/class="(?:fr n\d+ f\d+|hf h\d+[^"]*" style="--i:\d+)"/g)).size;
-  for (const [id, n] of [['box', 12], ['skipping', 8], ['spin', 9], ['win', 4], ['flex', 4], ['rumble', 8], ['keeper', 6], ['barbell', 6], ['climber', 4], ['hoops', 4], ['hockey', 4]]) for (const l of [LOOK, PARTNER]) { assert.equal(count(sprite(id, 'upperA', l)), n); assert.equal(count(h.sprite(id, 'upperA', l)), n); if (['box', 'skipping', 'barbell', 'hoops'].includes(id)) for (let i = 0; i < n; i++) for (const p of h.hands(id, i, l.fem)) assert(p.every(v => v > 0 && v < 1)); }
+  for (const [id, n] of [['box', 12], ['skipping', 8], ['spin', 9], ['win', 4], ['flex', 4], ['rumble', 8], ['keeper', 6], ['barbell', 6], ['climber', 4], ['hoops', 4], ['hockey', 4], ['icewin', 4]]) for (const l of [LOOK, PARTNER]) { assert.equal(count(sprite(id, 'upperA', l)), n); assert.equal(count(h.sprite(id, 'upperA', l)), n); if (['box', 'skipping', 'barbell', 'hoops'].includes(id)) for (let i = 0; i < n; i++) for (const p of h.hands(id, i, l.fem)) assert(p.every(v => v > 0 && v < 1)); }
 });
 for (const kind of ['16', 'mix']) test(`every picture the games ask for exists in 8-bit and ${kind}`, async () => {
   const { loadHd } = await import('../hd.js'), h = await loadHd(kind), ids = [...new Set([...file('game.js').matchAll(/sprite\('([\w-]+)'/g)].map(m => m[1]))]; assert.ok(ids.length > 7);
@@ -68,13 +68,19 @@ test('a beard can be seen in both newer styles', async () => {
 });
 
 test('pants or shorts: every pose has both, in every style, and pants is the usual', async () => {
-  const { loadHd } = await import('../hd.js'), { cleanLook } = await import('../sprites.js'), clean = s => s.replace(/hd\d+/g, '');
+  const { loadHd } = await import('../hd.js'), { cleanLook, ICE } = await import('../sprites.js'), clean = s => s.replace(/hd\d+/g, '');
   assert.equal(cleanLook({}).shorts, false); assert.equal(cleanLook({ shorts: true }).shorts, true); assert.equal(cleanLook({ shorts: 'yes' }).shorts, true);
-  for (const f of ['art', 'blend']) { const a = JSON.parse(file(`hd/${f}.json`)); for (const who of ['man', 'fem']) for (const [id, p] of Object.entries(a[who])) for (const x of p.f) assert.ok(x.s && x.s !== x.d, `${f} ${who} ${id}`); }
+  for (const f of ['art', 'blend']) { const a = JSON.parse(file(`hd/${f}.json`)); for (const who of ['man', 'fem']) for (const [id, p] of Object.entries(a[who])) for (const x of p.f) if (ICE.has(id)) assert.ok(!x.s, `${id}: hockey kit is the same for everyone`); else assert.ok(x.s && x.s !== x.d, `${f} ${who} ${id}`); }
   for (const fem of [false, true]) { setHd(null); const l = { ...LOOK, fem }; assert.notEqual(sprite('squat', 'upperA', l), sprite('squat', 'upperA', { ...l, shorts: true }));
     for (const kind of ['16', 'mix']) { const h = await loadHd(kind); assert.notEqual(clean(h.sprite('squat', 'upperA', l)), clean(h.sprite('squat', 'upperA', { ...l, shorts: true }))); } }
 });
 
 test('an update never pairs new pictures with old drawing code', () => {
   assert.match(file('sw.js'), /hd\(\\\.js\|\\\/\)\/\.test\(e\.request\.url\) \? fetch\(e\.request, \{ cache: 'no-cache' \}\)/);
+});
+
+test('hockey kit: a helmet in every style, whatever else is worn on the head', async () => {
+  const { loadHd } = await import('../hd.js'), clean = s => s.replace(/hd\d+/g, ''), of = (draw, o) => clean(draw('hockey', 'upperA', { ...LOOK, ...o }));
+  setHd(null); assert.equal(of(sprite, { top: 'wizard' }).replace(/<svg[^>]*>/, ''), of(sprite, {}).replace(/<svg[^>]*>/, '')); assert.match(of(sprite, {}), /--p-shirt/);
+  for (const kind of ['16', 'mix']) { const h = await loadHd(kind); assert.equal(of(h.sprite, { top: 'wizard' }), of(h.sprite, {})); assert.notEqual(clean(h.sprite('icewin', 'upperA', LOOK)), clean(h.sprite('win', 'upperA', LOOK))); }
 });

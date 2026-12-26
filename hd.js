@@ -1,5 +1,5 @@
 // The 16-bit look, and the blend of 8-bit and 16-bit. Bodies were drawn ahead of time (hd/art.json and hd/blend.json); heads, hats and colours are put on here, so every look still works.
-import { drawGear, season } from './sprites.js';
+import { drawGear, season, ICE } from './sprites.js';
 
 let art = null, mix2 = false; // mix2: the blend is showing
 const ARTS = {};
@@ -33,7 +33,7 @@ const SHIRT = { upperA: '#e42c34', fullA: '#e42c34', push: '#e42c34', lowerA: '#
 const SHIRT2 = { '#e42c34': '#f04450', '#2c80f0': '#4c98f0', '#f88c1c': '#fc9c3c', '#30b058': '#48b868', '#a848c8': '#a868dc', '#3454c8': '#5474cc', '#50547c': '#5c6494', '#d82838': '#f04450' }; // the same colours, a little softer
 const FIT = { neon: ['#30f890', '#f830a0', '#fff040'], stripe: ['#f0f0fc', '#d82038'], gold: ['#282838', '#f8c020', '#f8c020'], cape: ['#2c68e8', '#2c68e8', '#f8c020'], ninja: ['#383c60', '#383c60', '#787ca0'], space: ['#f0f0fc', '#d0d4ec', '#f08028'], crown: ['#8030c0', '#f0f0fc', '#f8c020'] };
 // The names the 8-bit hats use
-const GEAR = { santa: 'glove', white: 'white', white2: 'grey', plate: 'yellow', plate2: 'gold', water: 'blue', ink: 'dark', lime: 'lime', bat: 'wood', leaf: 'green', party: 'pink', metal: 'steel', witch: 'purple', bball: 'ball' };
+const GEAR = { santa: 'glove', white: 'white', white2: 'grey', plate: 'yellow', plate2: 'gold', water: 'blue', ink: 'dark', lime: 'lime', bat: 'wood', leaf: 'green', party: 'pink', metal: 'steel', witch: 'purple', bball: 'ball', shirt: 'tank' };
 
 /* ---------- heads ---------- */
 const K = { k: ['skin', 0], r: ['skin', 1], t: ['skin', 2], u: ['skin', 3], v: ['skin', 4], w: ['skin', 5], W: ['eyew', 5], G: ['grey', 3], q: ['dark', 0], i: ['iris', 2], I: ['iris', 4], h: ['hair', 1], H: ['hair', 2], R: ['glove', 2] };
@@ -172,9 +172,9 @@ function lock(s, put) {
 }
 const NEAR = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 // Doubles the 8-bit hats in size and rounds off the steps
-function hats(look, front, put, chef) {
+function hats(look, front, put, chef, away) {
   const g = new Map(), set = (u, v, c) => g.set(at(u, v), c);
-  drawGear(set, look, front);
+  drawGear(set, look, front, away);
   if (chef && !look.hat) { for (let u = -3; u <= 2; u++) for (let v = -5; v <= -3; v++) set(u, v, 'white'); for (let u = -4; u <= 3; u++) for (let v = -8; v <= -6; v++) set(u, v, 'white'); for (let u = -2; u <= 2; u++) set(u, -9, 'white'); }
   for (const [k, c] of g) {
     const [u, v] = xy(k), n = (a, b) => g.get(at(u + a, v + b)), [U, D, L, R] = [n(0, -1), n(0, 1), n(-1, 0), n(1, 0)], out = [c, c, c, c];
@@ -196,7 +196,7 @@ function bigHead(o, front, away) {
   else for (const [x, y, c] of cells(art.heads.face[`${v} eyes`])) if (!(o.beard && c[0] === 'skin')) put(x, y, ...c);
   if (o.beard && !away) { const x = front ? -1 : 1; put(x, 3, 'skin', 2); put(x + 1, 3, 'skin', 2); }
   if (o.glasses && !away) { for (const [a, b] of front ? [[-5, -2], [1, 4]] : [[-1, 2], [3, 5]]) for (let x = a; x <= b; x++) for (let y = -2; y <= 2; y++) if ((x === a || x === b || y === -2 || y === 2) && !(x === 5 && !front)) put(x, y, 'dark', 0); if (front) { put(-1, -1, 'dark', 0); put(0, -1, 'dark', 0); } else for (let x = -5; x < -1; x++) put(x, -1, 'dark', 0); }
-  const shift = front ? 1 : 2; hats(o, front, (x, y, m, t) => put(x - shift, y, m, t === 2 ? 2 : 3), o.chef); o.extra?.(put);
+  const shift = front ? 1 : 2; hats(o, front, (x, y, m, t) => put(x - shift, y, m, t === 2 ? 2 : 3), o.chef, away); o.extra?.(put);
   for (const k of [...g.keys()]) { const [x, y] = xy(k); for (const [a, b] of NEAR) if (!g.has(at(x + a, y + b))) g.set(at(x + a, y + b), ['dark', 0]); }
   return g;
 }
@@ -217,7 +217,7 @@ function headOf(o, front, away) {
     for (const [X, Y, r, tie] of cut.balls?.(front) || []) for (let x = Math.floor(X - r); x <= X + r; x++) for (let y = Math.floor(Y - r); y <= Y + r; y++) { // a curl, bead or knot
       const d = Math.hypot(x - X, y - Y); if (d > r) continue; const t = d > r - 1 ? (x - X + y - Y > 0 ? 1 : 2) : x - X + y - Y < -r * .35 ? 4 : 3; if (tie) put(x, y, tie, t); else hairAt(Math.min(t, 3.9))(x, y), t === 4 && g.get(at(wave(x, y), y))?.[0] === hair && g.set(at(wave(x, y), y), [hair, 4]); } }
   if (o.glasses && !away) { const row = o.fem ? 2 : 1; for (const [a, b] of front ? [[-6, -2], [1, 5]] : [[-4, 1], [3, 6]]) for (let x = a; x <= b; x++) for (let y = row - 1; y <= row + 3; y++) if (x === a || x === b || y === row - 1 || y === row + 3) put(x, y, 'dark', 1); if (front) { put(-1, row, 'dark', 1); put(0, row, 'dark', 1); } else { put(2, row, 'dark', 1); for (let x = -7; x < -4; x++) put(x, row, 'dark', 1); } }
-  hats(o, front, put, o.chef); o.extra?.(put);
+  hats(o, front, put, o.chef, away); o.extra?.(put);
   for (const k of [...g.keys()]) { const [x, y] = xy(k); for (const [a, b] of NEAR) if (!g.has(at(x + a, y + b))) g.set(at(x + a, y + b), ['dark', 0]); }
   return g;
 }
@@ -276,9 +276,9 @@ const STAGE = new Set(['skip', 'hero', 'herolift']);
 function hdSprite(id, session, look, size = 64) {
   if (id === 'sofa' || id === 'tv') return home(id, size);
   const set = look.fem && art.fem[id] ? art.fem : art.man, p = set[id]; if (!p) return '';
-  const chef = session === 'chef', l = { ...look, hat: look.trying ? '' : season.hat, fit: chef || look.fit === 'none' ? undefined : look.fit, top: chef || look.top === 'none' ? undefined : look.top, chef };
+  const chef = session === 'chef', l = { ...look, hat: look.trying ? '' : ICE.has(id) ? 'ice' : season.hat, fit: chef || look.fit === 'none' ? undefined : look.fit, top: chef || look.top === 'none' ? undefined : look.top, chef };
   const { room, pet, den, trying, ...rest } = l, key = `${id}|${session}|${JSON.stringify(rest)}`, place = STAGE.has(id) && ROOM[room] || '';
-  return wrap(id, key, p, size, `data-s="${session}"`, () => frames(id, p, palette(l, session), rest, { cape: l.fit === 'cape', uid: '@@' }), place, trying && size < 64); // small hat pictures show just the head
+  return wrap(id, key, p, size, `data-s="${session}"`, () => frames(id, p, palette(l, session), rest, { cape: l.fit === 'cape' && l.hat !== 'ice', uid: '@@' }), place, trying && size < 64); // small hat pictures show just the head
 }
 
 /* ---------- the bosses, as street fighters ---------- */
