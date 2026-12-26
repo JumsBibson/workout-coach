@@ -49,13 +49,14 @@ def shoe_(f,x,y,toe,dark):
     if m<0: R=lambda P,A=np.arctan2(-toe[1],-toe[0]):[(x-(u*np.cos(A)+v*np.sin(A)),y-u*np.sin(A)+v*np.cos(A)) for u,v in P]
     f.lay([R([(-2.8,-4.4),(2,-4.4),(3.6,-2.8),(6.6,-1.8),(7,0),(-3.2,0)])],'shoe',dark=dark,tone=4,shade=1);f.lay([R([(-3.2,-1.1),(7,-1.1),(7,.1),(-3.2,.1)])],'sole',dark=dark,shade=0,light=0,cast=0)
 def arm(f,S,E,W,dark,glove,thin,over=None,sleeve=.52,q=1):
-    g=over or f;k=.86 if thin else 1;glv=glove
+    g=over or f;k=.76 if thin else 1;glv=glove
     f.lay(limb([S,E,W],[5*k,4.5*k,4*k]),'skin',dark=dark);v=nrm(W-E)
     if np.hypot(*(W-E))>4 and not glv: f.lay(limb([W-v*4,W-v*.8],[4.8*k,4.8*k]),'wrap',shade=1,cast=0,dark=dark)
 def slv(f,S,E,dark,thin,q=.52):
-    k=.88 if thin else 1;m=S*(1-q)+E*q;f.lay(limb([S-nrm(E-S)*.8,m],[6.8*k,7.2*k]),'tank',dark=dark)
+    if thin: return f.lay(limb([S-nrm(E-S)*.6,S*.86+E*.14],[4.4,4.2]),'tank',dark=dark) # just a strap: no sleeve
+    k=1;m=S*(1-q)+E*q;f.lay(limb([S-nrm(E-S)*.8,m],[6.8*k,7.2*k]),'tank',dark=dark)
 def hand(f,W,E,dark,glv,thin):
-    x,y=W;b=(1 if glv else 0)-(.35 if thin else 0);m='glove' if glv else 'skin'
+    x,y=W;b=(1 if glv else 0)-(.6 if thin else 0);m='glove' if glv else 'skin'
     f.lay([[(x-2.6-b,y-2.4-b),(x+1.8+b,y-2.8-b),(x+3+b,y-1),(x+2.8+b,y+2+b),(x-1.4,y+2.8+b),(x-3-b,y+1)]],m,dark=dark,tone=3 if glv else 4,shade=1)
     if glv: v=nrm(W-E);n=V(-v[1],v[0]);c=W-v*3.6;f.lay([[tuple(c+n*2.6-v),tuple(c+n*2.6+v),tuple(c-n*2.6+v),tuple(c-n*2.6-v)]],'white',tone=4,dark=dark,shade=0,light=0,cast=0)
 WD=dict(slim=(6.4,4.6,3.6),shorts=(5.8,4.8,4.2)) # how wide the leg is at the hip, knee and ankle
@@ -88,14 +89,15 @@ def draw(p,front,fem=False,cape=False):
         hw=3 if not thin else 2.6;L=[(hm+V(-hw,0),K,F),(hm+V(hw,0),K2,F2)]
         for h,k,t in L:
             t=t+V(0,2.4);side=np.sign(t[0]-hm[0]) or 1;f.lay([[(t[0]-3,t[1]-3),(t[0]+3,t[1]-3),(t[0]+3.8,t[1]),(t[0]-3.8,t[1])]],'shoe',tone=4,shade=1);f.lay([[(t[0]-3.8,t[1]-1),(t[0]+3.8,t[1]-1),(t[0]+3.8,t[1]+.1),(t[0]-3.8,t[1]+.1)]],'sole',shade=0,light=0,cast=0)
-        z=.9 if thin else 1;legs(f,[(h,k,t+V(0,-.6)) for h,k,t in L],[[tuple(hm+V(*q)) for q in((-5,-2.4),(5,-2.4),(5.4,2.4),(0,3.6),(-5.4,2.4))]],z)
+        z=.9 if thin else 1;legs(f,[(h,k,t+V(0,-.6)) for h,k,t in L],[[tuple(hm+V(*q)) for q in(((-4,-2.8),(4,-2.8),(6,.4),(5.6,2.6),(0,3.6),(-5.6,2.6),(-6,.4)) if thin else ((-5,-2.4),(5,-2.4),(5.4,2.4),(0,3.6),(-5.4,2.4)))]],z)
         f.ln([hm+V(0,1),hm+V(0,4)],1,'jean')
         for i,(h,k,t) in enumerate(L): f.ln([h+V(0,1),k+V(0,-1)],5 if i<1 else 4,'jean')
-        x,y=sm;hx,hy=hm;w=0 if not thin else 1
+        x,y=sm;hx,hy=hm;w=0 if not thin else 2
         kitlay=[]
         for i,(s,e,h) in enumerate(((V(x-6+w*.8,y+1.6),E,W),(V(x+6-w*.8,y+1.6),E2,W2))):
             if not up(h) and h[1]>y+3 and 0: pass
-        f.lay([[(x-6.6+w,y+.4),(x-2,y-1.4),(x+2,y-1.4),(x+6.6-w,y+.4),(x+5.6-w*1.4,y+5),(hx+4.6,hy),(hx+5,hy+1.4),(hx+1,hy+.4),(hx-2,hy+1.6),(hx-5,hy+.8),(x-5.4+w*1.4,y+5)]],'tank')
+        if thin: f.lay([[(x-4.8,y+.6),(x-2,y-1),(x+2,y-1),(x+4.8,y+.6),(x+4.6,y+4),(hx+2.9,hy-3.2),(hx+4.2,hy-1),(hx-4.2,hy-1),(hx-2.9,hy-3.2),(x-4.6,y+4)]],'tank')
+        else: f.lay([[(x-6.6+w,y+.4),(x-2,y-1.4),(x+2,y-1.4),(x+6.6-w,y+.4),(x+5.6-w*1.4,y+5),(hx+4.6,hy),(hx+5,hy+1.4),(hx+1,hy+.4),(hx-2,hy+1.6),(hx-5,hy+.8),(x-5.4+w*1.4,y+5)]],'tank')
         f.tone([(x-5,y+4),(x-.6,y+4),(x-1,y+5.6),(x-5,y+5.4)],2,'tank');f.tone([(x+.6,y+4),(x+5,y+4),(x+5,y+5.4),(x+1,y+5.6)],2,'tank');f.tone([(x-5,y+1),(x-1,y+1),(x-1.4,y+3),(x-5,y+3)],4,'tank')
         f.lay([[(x-2.6,y-1.6),(x+2.6,y-1.6),(x,y+1.6)]],'skin',tone=2,cast=0,shade=0,light=0)
         for i,(s,e,h) in enumerate(((V(x-6+w*.8,y+1.6),E,W),(V(x+6-w*.8,y+1.6),E2,W2))):
@@ -122,11 +124,12 @@ def draw(p,front,fem=False,cape=False):
     arm(f,sf,*e2,1,glv,thin);slv(f,sf,e2[0],1,thin);hand(f,e2[1],e2[0],1,glv,thin)
     f.lay(limb([S,c],[5.4,5.6]),'skin',tone=2,cast=0)
     foot(f2,1);legs(f,[(H+fw*1.4,k2,f2)],[],t,1)
-    foot(F,0);legs(f,[(H-fw*.5,K,F)],[[U(-3.8*t,-3),U(4.2*t,-3),U(4.4*t,1.6),U(0,3),U(-4.2*t,1.6)]],t)
+    foot(F,0);legs(f,[(H-fw*.5,K,F)],([[U(-2.8,-3.4),U(3,-3.4),U(4.2,1.2),U(0,3),U(-5,1.6),U(-4.8,-.8)]] if thin else [[U(-3.8,-3),U(4.2,-3),U(4.4,1.6),U(0,3),U(-4.2,1.6)]]),t)
     u=nrm(K-H);v=nrm(F-K);m=V(-u[1],u[0]);m=m if m[1]<0 or (abs(m[1])<.2 and m[0]>0) else -m;f.ln([H+u*2+m*1.6,K-u*2+m*1.6],5,'jean');m=V(-v[1],v[0]);m=m if m[0]>0 else -m;f.ln([K+v*1.4+m*1.6,F-v*3+m*1.6],4,'jean')
     if np.dot(u,v)<.8: f.ln([K-u*1+V(-2,1),K+V(1,0)],1,'jean')
     flow=p.get('flow',1.2);b=0 if not thin else .8
-    f.lay([[T(-4.4+b,.6),T(-1,-1.6),T(4,-1.4),T(6-b*.4,1.4),T(5.4-b,5),U(4.4-b,-1),U(4,.6),U(-3,1),U(-4-flow,1.6),U(-4.4+b,-2)]],'tank')
+    if thin: f.lay([[T(-3,.8),T(-.6,-1.2),T(3.4,-1),T(4.8,1.4),T(5.2,4),T(3.6,6),U(2.6,-3),U(3.6,-.6),U(-3.6,-.4),U(-2.4,-3.2),T(-3,4)]],'tank')
+    else: f.lay([[T(-4.4+b,.6),T(-1,-1.6),T(4,-1.4),T(6-b*.4,1.4),T(5.4-b,5),U(4.4-b,-1),U(4,.6),U(-3,1),U(-4-flow,1.6),U(-4.4+b,-2)]],'tank')
     f.tone([T(1,4),T(6,3.6),T(5,5.6),T(0,6)],2,'tank');f.tone([T(2.6,0),T(5.6,1),T(5,3.4),T(2,3)],4,'tank');f.ln([U(-2,-3),U(2,-1)],2,'tank')
     if face=='up': f.lay([[T(1,-1.6),T(5,-1.6),T(3.6,1.4)]],'skin',tone=2,cast=0,shade=0,light=0)
     for g in(f,o): arm(g,sh,E,W,0,glv,thin);slv(g,sh,E,0,thin)

@@ -92,14 +92,14 @@ function raster(f, look, front) {
     const [dx, dy] = f.toe || [1, 0];
     line(ft, [ft[0] + dx * (front ? 0 : 2), ft[1] + dy * 2], 'shoe', 2);
   };
-  const arm = (s, e, w, far) => { line(s, e, far ? 'skin2' : 'skin', 2); line(e, w, far ? 'skin2' : 'skin', 2); line(s, [(s[0] * 3 + e[0]) / 4, (s[1] * 3 + e[1]) / 4], far ? 'shirt2' : 'shirt', 2); };
+  const arm = (s, e, w, far) => { line(s, e, far ? 'skin2' : 'skin', 2); line(e, w, far ? 'skin2' : 'skin', 2); line(s, [(s[0] * 3 + e[0]) / 4, (s[1] * 3 + e[1]) / 4], look.fem ? far ? 'skin2' : 'skin' : far ? 'shirt2' : 'shirt', 2); };
 
   kit(f.behind);
   if (f.none) return g;
   if (look.fit === 'cape') { const a = front ? [f.S[0], f.S[1]] : [f.S[0] - 1, f.S[1]], b = front ? [f.S2[0], f.S2[1]] : a, dx = front ? 0 : -3; line(a, [f.H[0] - 2 + dx, f.H[1] + 5], 'santa', 3); line([(a[0] + b[0]) / 2, a[1]], [(f.H[0] + (f.H2 || f.H)[0]) / 2 + dx, f.H[1] + 5], 'santa', front ? 5 : 3); line(b, [(f.H2 || f.H)[0] + 2 + dx, f.H[1] + 5], 'santa', 3); }
   if (f.K2) leg(f.H2 || f.H, f.K2, f.F2, !front);
   leg(f.H, f.K, f.F);
-  if (front) { const y0 = f.S[1] - 1, y1 = f.H[1]; for (let y = y0; y <= y1; y++) { const inset = (y > y0 + 4 ? 1 : 0) + (look.fem && y > y0 + 2 && y < y1 - 1 ? 1 : 0); rect(f.S[0] + inset, y, f.S2[0] - f.S[0] + 1 - inset * 2, 1, 'shirt'); } rect(f.H[0] - 1, y1, f.H2[0] - f.H[0] + 3, 2, 'shorts'); }
+  if (front) { const y0 = f.S[1] - 1, y1 = f.H[1]; for (let y = y0; y <= y1; y++) { const inset = (y > y0 + 4 ? 1 : 0) + (look.fem && (y === y0 || y > y0 + 3) ? 1 : 0); rect(f.S[0] + inset, y, f.S2[0] - f.S[0] + 1 - inset * 2, 1, 'shirt'); } rect(f.H[0] - 1, y1, f.H2[0] - f.H[0] + 3, 2, 'shorts'); if (look.fem) rect(f.H[0] - 2, y1 + 1, f.H2[0] - f.H[0] + 6, 1, 'shorts'); }
   else line(f.S, f.H, 'shirt', look.fem ? 3 : 4);
   if (look.fit === 'stripe') { if (front) for (let y = f.S[1] + 1; y < f.H[1]; y += 3) rect(f.S[0] + 2, y, f.S2[0] - f.S[0] - 3, 1, 'extra'); else line([f.S[0], f.S[1] + 1], f.H, 'extra', 1); }
   const turn = HEADS[f.face || 'up'], at = (u, v, c) => { const [x, y] = turn(u, v); px(f.D[0] + x, f.D[1] + y, c); };
