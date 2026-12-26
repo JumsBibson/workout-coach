@@ -412,6 +412,9 @@ const climber = (o = {}) => front({ bare: true, turned: 'away', ...both([8, 12],
 POSES.climber = [climber(), climber({ E: [8, 15], W: [8, 10], E2: [23, 8], W2: [24, 2], K: [10, 22], F: [11, 26], K2: [19, 25], F2: [20, 29] }), climber({ dy: -1, ...both([8, 14], [9, 9]), K: [9, 21], K2: [23, 21], F: [11, 25], F2: [21, 25] }), climber({ E: [8, 16], W: [6, 19], E2: [22, 8], W2: [22, 2], K: [12, 25], F: [10, 29], K2: [19, 25], F2: [21, 29] })];
 const shooter = (o = {}) => ({ S: [13, 13], H: [13, 20], K: [12, 24], F: [10, 29], K2: [17, 24], F2: [17, 29], D: [15, 8], E: [15, 18], W: [20, 17], E2: [17, 18], W2: [22, 17], bare: true, ...o });
 POSES.hoops = [shooter(), shooter({ S: [13, 16], H: [12, 22], D: [15, 11], K: [11, 26], K2: [18, 25], E: [15, 20], W: [20, 17], E2: [17, 20], W2: [22, 17] }), shooter({ S: [14, 11], H: [14, 18], D: [15, 6], K: [13, 23], F: [10, 26], K2: [17, 22], F2: [15, 27], E: [18, 8], W: [20, 3], E2: [20, 9], W2: [22, 3] }), shooter({ S: [14, 12], D: [15, 7], E: [19, 9], W: [23, 6], E2: [20, 11], W2: [24, 8] })];
+// Hockey, seen from behind: gliding (two), the stick drawn back, and the follow-through
+const hockey = (a, b, c, o = {}) => front({ bare: true, turned: 'away', K: [11, 25], K2: [21, 25], F: [10, 29], F2: [22, 29], behind: [['line', ...a, ...b, 'bat', 1], ['line', ...b, ...c, 'bat', 2]], ...o });
+POSES.hockey = [hockey([13, 18], [25, 28], [29, 28], { E: [9, 18], W: [13, 20], E2: [23, 18], W2: [22, 21] }), hockey([13, 19], [25, 28], [29, 28], { dy: 1, E: [9, 19], W: [13, 21], E2: [23, 19], W2: [22, 22] }), hockey([19, 17], [28, 5], [30, 7], { E: [15, 17], W: [20, 17], E2: [24, 14], W2: [25, 11] }), hockey([11, 14], [5, 4], [2, 5], { E: [9, 13], W: [8, 9], E2: [16, 17], W2: [11, 13], K2: [21, 24], F2: [24, 27] })];
 // Skipping: two for turning the rope, landing, two in the air, then a hop on each foot and arms crossed. The game draws the rope.
 const turnRope = y => both([9, 17], [7, y]);
 POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ...turnRope(18) }), front({ bare: true, ...turnRope(20), S: [12, 15], S2: [19, 15], D: [16, 10], H: [14, 22], H2: [18, 22], K: [11, 26], K2: [21, 26] }),
@@ -419,7 +422,7 @@ POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ..
   front({ bare: true, ...turnRope(20), K: [12, 24], F: [13, 28], K2: [22, 22], F2: [20, 26] }), front({ bare: true, ...turnRope(20), K: [10, 22], F: [12, 26], K2: [20, 24], F2: [19, 28] }), front({ bare: true, ...turnRope(20), W: [20, 20], W2: [12, 20], K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping', 'keeper', 'barbell', 'climber']);
+const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping', 'keeper', 'barbell', 'climber', 'hockey']);
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
   { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },

@@ -1,4 +1,4 @@
-"""The ball, robots, plates, fruit, holds and hoop for the later bonus games, added to both picture files without redrawing the rest"""
+"""The ball, robots, plates, fruit, holds, hoop and hockey kit for the later bonus games, added to both picture files without redrawing the rest"""
 from props import *
 from props import T
 @T('ball',26,26)
@@ -61,10 +61,22 @@ for n,(col,pts) in enumerate((('red','6,8 14,3 26,4 33,11 31,21 21,26 9,24 3,16'
     @T(f'hold:{n}',37,29)
     def _(c,col=col,pts=pts):
         c.p(pts,col,puff=7);c.b(17,11,3,3,'ink',tone=1)
-NEW=['ball','bot','drone']+[f'disk:{i}' for i in range(4)]+[f'fruit:{i}' for i in range(5)]+['clock','bball','board','hoop']+[f'hold:{i}' for i in range(4)]
+@T('puck',26,18)
+def _(c):
+    c.p('3,5 8,2 18,2 23,5 23,12 18,16 8,16 3,12','ink',tone=2,puff=2);c.p('4,5 8,3 18,3 22,5 18,8 8,8','iron',line=0)
+@T('pads',66,44)
+def _(c):
+    c.p('6,2 16,0 21,6 20,15 13,19 5,16 2,9','brown',puff=6);c.p('9,5 15,4 17,9 13,13 8,11','bark',line=0,tone=2)
+    c.p('58,12 62,12 56,40 38,42 38,38 53,36','tan',puff=2);c.p('46,3 62,3 63,17 46,17','white',puff=3);c.b(49,7,10,3,'red',line=0);c.b(49,11.5,10,2,'blue',line=0)
+    for x in(13,33):
+        c.p(f'{x+2},10 {x+17},10 {x+19},15 {x+18},40 {x+15},43 {x+3},43 {x},40 {x},15','white',puff=5);c.b(x+3,17,13,3,'blue',line=0);c.b(x+3,25,13,3,'red',line=0);c.b(x+3,33,13,3,'blue',line=0)
+@T('target',30,30)
+def _(c):
+    c.p('9,1 21,1 29,9 29,21 21,29 9,29 1,21 1,9','red',puff=3);c.p('10,5 20,5 25,10 25,20 20,25 10,25 5,20 5,10','white',line=0,tone=4);c.p('15,6 17.6,12 24,12.4 19,16.4 20.6,23 15,19.4 9.4,23 11,16.4 6,12.4 12.4,12','gold',puff=2)
+NEW=['ball','bot','drone']+[f'disk:{i}' for i in range(4)]+[f'fruit:{i}' for i in range(5)]+['clock','bball','board','hoop','puck','pads','target']+[f'hold:{i}' for i in range(4)]
 if __name__=='__main__':
     import json,io,base64,importlib.util,sys
-    P='/home/user/workout-coach/hd/art.json';A=json.load(open(P));s=Image.new('RGB',(1900,360),(60,70,100));x=4
+    P='/home/user/workout-coach/hd/art.json';A=json.load(open(P));s=Image.new('RGB',(2300,360),(60,70,100));x=4
     for n in NEW:
         i=Image.fromarray(O[n]);b=io.BytesIO();i.quantize(64,method=Image.Quantize.FASTOCTREE,dither=0).save(b,'PNG',optimize=True);A['props'][n]=[i.width,i.height,base64.b64encode(b.getvalue()).decode()]
     open(P,'w').write(json.dumps(A,separators=(',',':')))

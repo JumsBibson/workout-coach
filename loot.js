@@ -107,6 +107,10 @@ export const CLOCK = ['yy...e...yy', 'yy.rrrrr.yy', '..rwwwwwr..', '.rwwwkwwwr.'
 export const BBALL = ['...oook...', '.koookook.', '.okookooo.', 'ookookooko', 'kkkkkkkkkk', 'ookookooko', 'ookookooko', '.okookooo.', '.koookook.', '...oook...'];
 export const BOARD = ['www..', 'wwwE.', 'wwwE.', 'wwwE.', 'wrwE.', 'wrwE.', 'wrwE.', 'wwwE.', 'wwwE.', '...E.', '...E.', '...E.', '...E.', '...E.', '...E.', '...E.'];
 export const HOOP = ['oooooooooooo', 'w.w.w..w.w.w', '.w.w.ww.w.w.', '.ww.w..w.ww.', '..w.w..w.w..', '..ww.ww.ww..'];
+// Hockey shoot-out
+export const PUCK = ['..kkkkkk..', '.kEEEEEEk.', 'kkkkkkkkkk', 'kkkkkkkkkk', '.kkkkkkkk.', '..kkkkkk..'];
+export const PADS = ['..nnnn.........wwwwww.', '.nnnnnn........wrrrrw.', '.nnNnnnwwww.wwwwwwwww.', '.nnnnnwwwwwwwwwwwwwwn.', '..nnn.wbbbwwbbbwwwwnn.', '......wwwwwwwwww...nn.', '......wrrrwwrrrw...nn.', '......wwwwwwwwww..nn..', '......wbbbwwbbbw..nn..', '......wwwwwwwwwwnnnn..', '......wwww..wwwwnnn...'];
+export const TARGET = ['...rrrr...', '.rrwwwwrr.', '.rwwyywwr.', 'rwwwyywwwr', 'rwyyyyyywr', 'rwwyyyywwr', 'rwwyyyywwr', '.rwywwywr.', '.rrwwwwrr.', '...rrrr...'];
 export const FOODS = ['.oooo oowoo ooooo ggggg rrrrr NNNNN ooooo .oooo', '..... wwwww wwwww wwwyy wwyyy wwwyy wwwww .wwww', '...gg .gglg gglgg grggg wwwww Wwwww .wwww ..www', '..... ..W.W ...W. wwwww wNNNN wwwww wwwww .wwww', '.OOOO OyyyO yyryy yyyyy .yyry .yyyy ..yyy ....y'].map(M);
 
 // Every week ends the same way: a quick warm-up game, then a boss. The warm-ups come round in this order.
@@ -120,6 +124,7 @@ export const GAMES = [
   ['goal', 'Penalty saves', 'You are in goal. Tap the spot the ball is heading for, on the buttons or on the goal itself. Watch out for the ones that swerve!'],
   ['hoop', 'Hoop shots', 'Press and hold anywhere to wind up your shot, then let go in the green. The gold in the middle is worth three!'],
   ['lift', 'Big lift', 'Get the bar over your head: tap Pull, Dip and Press as they light up. If it tips, tap Left or Right to level it. Every lift gets heavier.'],
+  ['hockey', 'Ice hockey', 'A shoot-out on ice, and this week’s boss is in goal! Flick the puck up at the net, aim for the gap, and hit the star to score double.'],
 ];
 // People who cook with someone sometimes get this as the warm-up instead.
 export const DASH = ['dash', 'Dinner dash', 'You and your partner are in the kitchen. Customers walk in and yell what they want. Tap that dish to serve it.'];

@@ -1,6 +1,6 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
-import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS, HOLDS, FRUIT, CLOCK, BBALL, BOARD, HOOP } from './loot.js';
+import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS, HOLDS, FRUIT, CLOCK, BBALL, BOARD, HOOP, PUCK, PADS, TARGET } from './loot.js';
 import { TUNES, startTune, fanfare, thump, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
@@ -72,7 +72,7 @@ const LANES = [['Push', '#e0344c', 'ArrowLeft'], ['Pull', '#4f8be8', 'ArrowDown'
 const ARROW = pix(['...w...', '..www..', '.wwwww.', 'wwwwwww', '..www..', '..www..', '..www..'], 24);
 const TURN = [-90, 180, 0, 90];
 // How much quicker the music and the fight get as the weeks go by
-const pace = s => 1 + (['boss', 'box', 'bots', 'goal', 'lift', 'climb', 'slash', 'hoop'].includes(s.id) ? Math.min(.08, s.round * .01) : Math.min(.2, s.round * .02));
+const pace = s => 1 + (['boss', 'box', 'bots', 'goal', 'lift', 'climb', 'slash', 'hoop', 'hockey'].includes(s.id) ? Math.min(.08, s.round * .01) : Math.min(.2, s.round * .02));
 // Which exercise comes when: they take turns, without the same lane twice in a row if that can be helped.
 export function chart(moves, len, bar, round) {
   const fast = len * 2 < .31 ? 3 : 2, late = Math.max(.2, .4 - round * .03), // a gallop to start with, then every beat
@@ -283,6 +283,47 @@ const PLAY = {
       show(pose); put(me, homeX, floor - size - lift); put(shot, bx - ball / 2, by - ball / 2); shot.style.zIndex = fly && !fly.loose ? 4 : 1; gauge.classList.toggle('on', state === 'aim'); word.textContent = state === 'ready' ? 'Hold' : ''; pin.style.left = `${power * 100}%`;
       st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; st.classList.toggle('rush', run >= 3);
       bar(1 - t / time); if (t >= time && !fly) { st.style.translate = ''; st.classList.remove('rush'); shot.remove(); word.textContent = ''; bow(me, 'hoops', look, size, homeX, floor); finish(score / Math.max(1, out * .85), `${pts} points! Best run: ${best}`); }
+    };
+  },
+  // A shoot-out on ice against this week's boss. Flick towards the goal and the puck goes the way the finger went.
+  hockey({ pet, st, W, H, look, on, say, bar, finish, stage, sound, audio, tune }) {
+    const hd = hd16(), time = 32, line = Math.round(H * .43), gw = Math.round(W * .66), gx = (W - gw) / 2, gh = Math.round(Math.min(H * .24, gw * .5)), floor = H - 12, size = Math.min(170, W * .44, H * .34), padW = Math.round(gw * .4), foeS = Math.round(gw * (hd?.kind === '16' ? .56 : .42)), puckW = Math.round(W * .1), sweet = Math.round(gw * .19), spot = floor - puckW * .35;
+    const px = hd ? hd.kind === 'mix' ? 3 : 2 : 4, fans = document.createElement('canvas'), top = line - gh - 6; fans.width = Math.ceil(W / px); fans.height = Math.ceil((line - 34) / px); const c = fans.getContext('2d'), dot = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); }; dot(0, 0, fans.width, fans.height, '#171730');
+    // The crowd, row by row, each one a head and a shirt
+    const u = hd ? 9 : 6; for (let y = 2, r = 0; y < fans.height + u; y += u, r++) for (let x = -(r % 2) * u / 2; x < fans.width; x += u) { const col = pick(['#e0344c', '#4f8be8', '#ffcb3d', '#5cc25a', '#f4f4e8', '#8a5bd0']), skin = pick(['#f2c29a', '#c98d62', '#8d5b3c']), h = Math.round(u * .45), w = Math.round(u * .5), X = Math.round(x + u * .25), Y = y + Math.floor(Math.random() * 2); if (hd) dot(X - 1, Y - 1, w + 2, h + 2, '#120610'); dot(X, Y, w, h, skin); dot(X, Y, w, Math.max(1, Math.round(h * .4)), pick(['#6b4224', '#2a2030', '#e0a050'])); dot(X - 1, Y + h, w + 2, u - h, col); }
+    c.fillStyle = 'rgb(10 10 34 / .45)'; c.fillRect(0, 0, fans.width, fans.height); const crowd = node('', 'crowd'); crowd.append(fans); crowd.style.cssText = `width:100%;height:${line - 34}px`;
+    const ad = node(`<b>${'+EXP &nbsp; LEVEL UP &nbsp; '.repeat(5)}</b>`, 'board'); ad.style.top = `${line - 44}px`; const ice = node('<i></i><u></u>', 'ice'); ice.style.cssText = `top:${line - 16}px;height:${H - line + 16}px`; const lamp = node('', 'lamp'); lamp.style.cssText = `left:${W / 2 - 12}px;top:${top - 18}px`;
+    const net = node('', 'net red'); net.style.cssText = `left:${gx}px;top:${line - gh}px;width:${gw}px;height:${gh}px`; const gold = node(prop('target', TARGET, sweet), 'thing');
+    const foe = node(`<div class="goalie">${foeArt(stage.boss, foeS)}</div>`, 'thing'), foeH = foe.offsetHeight, pads = node(prop('pads', PADS, padW), 'thing'), padH = pads.offsetHeight, bot = node(prop('bot', BOT, Math.round(W * .15)), 'thing'), botH = bot.offsetHeight, puck = node(prop('puck', PUCK, puckW), 'thing'), me = node(sprite('hockey', 'upperA', look, size), 'me still'), show = flick(me), tag = node('0 goals', 'kilos left'); bot.hidden = true; if (pet(36)) put(node(pet(36), 'me'), W - 42, floor - 34);
+    let t = 0, goals = 0, pts = 0, out = 0, run = 0, best = 0, clock = 4, state = 'ready', shot = null, from = null, since = 9, jolt = 0, cheer = 0, blocked = 0, ph = 0, gX = W / 2, px0 = W / 2, goal = null, n = 0, botX = -80, botOn = false;
+    const place = () => { n++; px0 = W * (n === 1 ? .5 : rand(.36, .62)); goal = n % 3 === 0 ? gx + gw * pick([.13, .87]) : null; clock = 3.6; state = 'ready'; if (!botOn && t > 15) { botOn = true; bot.hidden = false; say('A robot is on the ice. Shoot around it!'); } };
+    const shoot = (dx, dy) => { if (state !== 'ready' || t >= time) return; if (dy > -12) { say('Flick up, towards the goal'); return; } const y0 = spot, x1 = Math.max(gx - 34, Math.min(gx + gw + 34, px0 + dx / -dy * (y0 - line))); state = 'shot'; since = 0; out++; buzz(18); thump(audio, 'hit'); shot = { t: 0, x0: px0, y0, x1, y1: line - gh * .28, x: px0, y: y0 }; };
+    on(st, 'pointerdown', e => { e.preventDefault(); if (!from) from = [e.clientX, e.clientY, e.pointerId]; });
+    on(st, 'pointermove', e => { if (from?.[2] !== e.pointerId) return; e.preventDefault(); const dx = e.clientX - from[0], dy = e.clientY - from[1]; if (dy < -Math.min(90, H * .17)) { from = null; shoot(dx, dy); } });
+    on(document, 'pointerup', e => { if (from?.[2] !== e.pointerId) return; const dx = e.clientX - from[0], dy = e.clientY - from[1]; from = null; if (Math.hypot(dx, dy) > 16) shoot(dx, dy); else if (state === 'ready') say('Flick the puck at the goal'); }); on(document, 'pointercancel', () => { from = null; });
+    // With a keyboard: an arrow for each side of the net, and up or space for the middle
+    on(document, 'keydown', e => { const to = { ArrowLeft: .14, ArrowUp: .5, ' ': .5, ArrowRight: .86 }[e.key]; if (to && !e.repeat && !(e.key === ' ' && e.target.closest?.('button'))) { e.preventDefault(); shoot(gx + gw * to - px0, line - spot); } }); place(); say('Flick it past the goalie!');
+    return dt => {
+      t += dt; since += dt; jolt -= dt; cheer -= dt; blocked -= dt; const k = Math.min(1, t / time), span = (gw - padW) / 2; tune.speed(1 + Math.round(k * 8) / 50);
+      // The goalie slides from post to post, a little unevenly, and once a shot is on its way leans towards it
+      ph += dt * (1.25 + k * 1.15 + stage.round * .05); let to = W / 2 + Math.sin(ph + Math.sin(ph * .7) * .8) * span; if (shot && !shot.done) to = gX + Math.max(-1, Math.min(1, (shot.x1 - gX) / 20)) * dt * W * (.12 + k * .2); gX = Math.max(W / 2 - span, Math.min(W / 2 + span, shot && !shot.done ? to : gX + (to - gX) * Math.min(1, dt * 7)));
+      const hop = blocked > 0 ? Math.sin(blocked / .4 * Math.PI) * 12 : Math.floor(t * 6) % 2 * 2; put(foe, gX - foeS / 2, line - foeH - padH * .25 - hop); put(pads, gX - padW / 2, line - padH + 6 - hop); put(gold, (goal ?? -200) - sweet / 2, line - gh * .5 - sweet / 2);
+      const lane = line + (spot - line) * .42; if (botOn) { botX = W / 2 + Math.sin(t * 1.3) * W * .36; put(bot, botX - W * .075, lane - botH + 6, Math.cos(t * 1.3) > 0 ? 'scaleX(-1)' : ''); }
+      if (state === 'ready' && t < time && (clock -= dt) <= 0) { out++; run = 0; say(pick(['Take the shot! Flick up', 'The goalie is laughing. Flick the puck!'])); clock = 3; }
+      let X = px0, Y = spot, S = 1; if (shot) { const s = shot; s.t += dt;
+        if (!s.done) { const q = Math.min(1, s.t / .4), was = s.y; s.x = s.x0 + (s.x1 - s.x0) * q; s.y = s.y0 + (s.y1 - s.y0) * q; s.k = 1 - q * .35;
+          const end = (vx, vy) => { s.done = true; s.t = 0; s.vx = vx; s.vy = vy; }, miss = (words, vx, vy) => { run = 0; end(vx, vy); buzz(30); thump(audio); say(pick(words)); };
+          if (botOn && was > lane && s.y <= lane && Math.abs(s.x - botX) < W * .075 + puckW * .2) { miss(['Clang! Off the robot', 'The robot got in the way'], rand(-160, 160), 260); jolt = .1; }
+          else if (q >= 1) { const off = Math.abs(s.x - gX);
+            if (s.x < gx + 4 || s.x > gx + gw - 4) { const post = s.x > gx - 12 && s.x < gx + gw + 12; miss(post ? ['PING! Off the post'] : ['Just wide! Next one', 'Wide of the net. Again'], (s.x < W / 2 ? -1 : 1) * 160, post ? 220 : -30); }
+            else if (off < padW / 2) { blocked = .4; miss(['What a block! Aim for the gap', 'Saved! Wait for the goalie to move', 'Off the pads! Go again'], (s.x < gX ? -1 : 1) * 200, 240); pop(gX, line - gh - 34, 'SAVED!', 'bad'); }
+            else { const g = goal !== null && Math.abs(s.x - goal) < sweet * .62, p = g ? 2 : 1; goals++; pts += p; run++; best = Math.max(best, run); end(0, 0); cheer = .9; jolt = g ? .25 : .14; buzz(g ? 60 : 35); thump(audio, 'big'); sound(g ? [784, 988, 1175, 1568] : [523 * 2 ** (Math.min(run, 14) / 12), 784], .07); pop(Math.max(66, Math.min(W - 66, s.x)), line - gh - 34, g ? 'STAR!' : 'GOAL!', 'gold'); bits(s.x, s.y, g ? ['#ffcb3d', '#e0344c'] : ['#f4f4e8', '#4fd6c8'], g ? 12 : 8); if (g) goal = null; tag.textContent = `${pts} goal${pts === 1 ? '' : 's'}`; say(g ? 'Right on the star! Counts as two' : run % 5 === 0 ? `${run} in a row!` : pick(['GOAL!', 'Top shelf!', 'Past the goalie!', 'Shoots and scores!'])); } } }
+        else { s.x += s.vx * dt; s.y += s.vy * dt; if (s.t > (s.vy || s.vx ? .55 : .45)) { shot = null; if (t < time) place(); else state = 'end'; } }
+        X = s.x; Y = s.y; S = s.k; if (!s.done && Math.floor(s.t * 40) % 2) bits(X, Y + 6, '#ffffff', 1); }
+      show(since < .1 ? 2 : since < .42 ? 3 : Math.floor(t / .35) % 2); const bodyX = px0 - size * .86; put(me, Math.max(-size * .1, bodyX), floor - size); puck.hidden = t >= time && !shot; put(puck, X - puckW / 2, Y - puckW * .35, `scale(${S.toFixed(2)})`);
+      net.classList.toggle('bulge', cheer > .6); lamp.classList.toggle('on', cheer > 0 && Math.floor(cheer * 10) % 2 === 0); crowd.style.transform = `translateY(${cheer > 0 ? Math.floor(cheer * 12) % 2 * -px * 2 : 0}px)`;
+      st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; st.classList.toggle('rush', run >= 5);
+      bar(1 - t / time); if (t >= time && !shot) { st.style.translate = ''; st.classList.remove('rush'); puck.remove(); bow(me, 'hockey', look, size, Math.max(4, bodyX), floor); finish(goals / Math.max(1, out * .8), `${pts} goal${pts === 1 ? '' : 's'}! Best run: ${best}`); }
     };
   },
   // Robots roll in along the ground and fly in at head height, from both sides. Punch the high ones, kick the low ones, and hit both ways when two arrive together.
