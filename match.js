@@ -13,7 +13,7 @@ const ACT = { // pose: [flags, words]. h = counts as hard training for food, l =
   bowl: ['', 'bowling,bowls,ten pin bowling,boules,petanque,curling'], toss: ['hl', 'rugby,rugby league,touch rugby,tag rugby,american football,nfl,flag football,afl,aussie rules,australian football,gaelic football,frisbee,ultimate frisbee,dodgeball,disc golf,shot put,discus,javelin,darts'],
   fish: ['', 'fishing,angling,fly fishing'], dig: ['', 'gardening,garden,allotment,digging,landscaping'], walk: ['', 'walking,walk,dog walking,power walking,nordic walking,steps'],
   handstand: ['h', 'gymnastics,gymnastic,handstand,acrobatics,parkour,free running,freerunning,tumbling,circus'], hula: ['', 'hula hoop,hula hooping,hooping,hula'], archery: ['', 'archery,bow and arrow,shooting'], sword: ['hl', 'fencing,sword fighting,kendo,hema,larp'],
-  tramp: ['hl', 'trampolining,trampoline,rebounding,bouncing'], skip: ['hl', 'skipping,jump rope,skipping rope,double dutch'], ohp: ['h', 'crossfit,weightlifting,weight lifting,powerlifting,olympic lifting,strongman,weights,bodypump,hyrox,kettlebells,kettlebell'],
+  tramp: ['hl', 'trampolining,trampoline,rebounding,bouncing'], skip: ['hl', 'skipping,jump rope,skipping rope,double dutch'], gym: ['h', 'gym,gym session,gym class,workout,work out,working out,lifting,lifting weights,weights,weight training,strength training,resistance training,personal training,f45'], ohp: ['h', 'crossfit,weightlifting,weight lifting,powerlifting,olympic lifting,strongman,bodypump,hyrox,kettlebells,kettlebell'],
   pullup: ['h', 'calisthenics,pull ups,street workout'], pushup: ['h', 'push ups,press ups,bootcamp,circuits,circuit training,hiit,burpees,military fitness'],
 };
 const HURT = { // area: words

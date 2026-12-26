@@ -401,12 +401,16 @@ POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ..
   front({ bare: true, ...turnRope(20), K: [12, 24], F: [13, 28], K2: [22, 22], F2: [20, 26] }), front({ bare: true, ...turnRope(20), K: [10, 22], F: [12, 26], K2: [20, 24], F2: [19, 28] }), front({ bare: true, ...turnRope(20), W: [20, 20], W2: [12, 20], K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
+const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
   { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },
   { S: [20, 18], H: [16, 23], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [23, 14], E: [22, 21], W: [24, 18], behind: matK }] });
 POSES.stroll = POSES.walk.map(({ kit, ...p }) => ({ ...p, E2: [10, 15], W2: [9, 19] })); // the same walk without the dog
+// The gym: dumbbell curls, one arm then the other, with the dumbbell rack behind
+const rack = [['rect', 1, 20, 1, 11, 'metal2'], ['rect', 30, 20, 1, 11, 'metal2'], ['rect', 1, 24, 30, 1, 'metal2'], ['rect', 1, 29, 30, 1, 'metal2'], ...[22, 27].flatMap(y => [3, 6, 24, 27].map(x => ['rect', x, y, 2, 2, 'plate']))];
+const curlUp = { E: [9, 17], W: [8, 12], E2: [21, 17], W2: [23, 21], behind: rack, kit: [['db', 8, 11], ['db', 23, 22]] };
+POSES.gym = [front(curlUp), front({ E: [10, 17], W: [8, 21], E2: [22, 17], W2: [23, 12], behind: rack, kit: [['db', 8, 22], ['db', 23, 11]] })];
 export const SPRITES = Object.keys(POSES);
 
 export const season = { hat: null }; // everyone wears this hat while it is set: santa, witch or party

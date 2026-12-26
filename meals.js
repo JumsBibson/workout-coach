@@ -1,8 +1,8 @@
 // Weekly meal plan. Reads the training calendar, sets each day's calories, picks meals that suit it,
 // then sizes the portions. All weights are raw or dry unless the name says otherwise.
 import { PROGRAM, WEEK } from './program.js';
-import { parse, planFor, monday, addDays, activitiesOn, daysBetween, teamDamage } from './coach.js';
-import { SPORTS, cleanText } from './plan.js';
+import { parse, planFor, monday, addDays, activitiesOn, daysBetween, teamDamage, anyDay } from './coach.js';
+import { SPORTS, cleanText, ANY_WEEK } from './plan.js';
 
 // name, kcal and protein per 100 g, aisle, contains, [unit name, grams each]
 const I = (name, kcal, prot, aisle, has = '', unit) => ({ name, kcal, prot, aisle, has: has.split(' ').filter(Boolean), unit });
@@ -175,7 +175,9 @@ export function dayKind(state, date) {
 // What each weekday usually is, Sunday first. Different weeks have different numbers of training days, so targets are scaled to keep the average right.
 export const weekKinds = state => WEEK.map((w, i) => { const a = state.sports.filter(s => state.sportDays[s]?.includes(i)); return (w !== 'rest' && liftKind(w)) || (a.some(s => SPORTS[s].hard) ? 'sport' : a.length ? 'easy' : 'rest'); });
 const average = kinds => kinds.reduce((n, k) => n + KIND[k].mult, 0) / 7;
-const balance = state => state.program ? average(weekKinds(state)) : 1;
+// With no usual days, count on a normal week of activities, so ticked days don't push the week over.
+const usual = state => anyDay(state) ? weekKinds(state).map((k, i) => i < ANY_WEEK && state.sports.length ? (state.sports.some(s => SPORTS[s].hard) ? 'sport' : 'easy') : k) : weekKinds(state);
+const balance = state => state.program ? average(usual(state)) : 1;
 
 /* ---------- cooking for two ---------- */
 // The partner is stored as { name, kcal, protein, diet, avoid, week: kinds by weekday, slots: meals eaten together }.

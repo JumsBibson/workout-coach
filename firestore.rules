@@ -20,5 +20,22 @@ service cloud.firestore {
         && request.resource.data.at is timestamp;
       allow delete: if request.auth != null && resource != null && resource.data.o == request.auth.uid;
     }
+    // Feedback. Anyone signed in can send a message, and can only see or delete their own. The owner can read and delete them all.
+    // Nobody can change one after it is sent. The long code is the SHA-256 of the owner's email, the same as OWNER in config.js.
+    function runsApp() {
+      return request.auth.token.email_verified == true
+        && hashing.sha256(request.auth.token.email.lower()).toHexString().lower() == '0bf0977e54dba6a99e06f572790f8c6ba5d5cf33e0af47dcd05ca1c1b76a62fe';
+    }
+    match /feedback/{id} {
+      allow read, delete: if request.auth != null && (resource.data.o == request.auth.uid || runsApp());
+      allow create: if request.auth != null && id.size() == 22
+        && request.resource.data.keys().hasOnly(['o', 'k', 'm', 'n', 'v', 'e', 'at']) && request.resource.data.o == request.auth.uid
+        && request.resource.data.k in ['idea', 'bug', 'other']
+        && request.resource.data.m is string && request.resource.data.m.size() > 0 && request.resource.data.m.size() <= 1000
+        && request.resource.data.n is string && request.resource.data.n.size() <= 12
+        && request.resource.data.v is string && request.resource.data.v.size() <= 40
+        && (!('e' in request.resource.data) || request.resource.data.e == request.auth.token.email)
+        && request.resource.data.at is timestamp;
+    }
   }
 }

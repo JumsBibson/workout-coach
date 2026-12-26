@@ -131,3 +131,19 @@ test('new people pick an art style first, and people redoing their plan skip it'
   Q.move(d, 1); assert.match(Q.setupView(d, h), /Who are you/); Q.move(d, -1); assert.match(Q.setupView(d, h), /Pick your art style/);
   const r = Q.newSetup({ redo: true }); Q.move(r, 1); const w = Q.setupView(r, { ...h, redo: true }); assert.match(w, /Who are you/); assert.match(w, />1\/\d+</); Q.move(r, -1); assert.equal(r.step, 0);
 });
+test('activities with no days: any three fill the week, and a plan with days works as before', () => {
+  const a = A({ mode: 'moves', level: null, place: null, days: [], sports: ['gym', 'pilates'], sportDays: {} }), s = C.emptyState();
+  Object.assign(s, { me: a, program: P.buildPlan(a), planFrom: '2027-01-04', sports: a.sports, sportDays: a.sportDays, onboarded: true }); useProgram(s.program);
+  assert.ok(C.anyDay(s)); assert.match(P.reasons(a).join(' '), /any 3 activities/i); assert.deepEqual(C.weekProgress(s, '2027-01-04'), { done: 0, total: 3, full: false });
+  const rest = F.dayTarget(s, '2027-01-05').kcal; s.act = { gym: { '2027-01-05': true, '2027-01-10': true }, pilates: {} }; assert.ok(F.dayTarget(s, '2027-01-05').kcal > rest); assert.equal(C.progress(s).level, 1);
+  s.act.pilates['2027-01-05'] = true; assert.equal(C.progress(s).level, 2); assert.equal(C.nextStage(s, '2027-01-10').week, '2027-01-04');
+  assert.equal(C.weekProgress({ ...s, planFrom: '2027-01-10' }, '2027-01-10').total, 1); // joined on a Sunday
+  assert.equal(C.remindersFor(s, new Date(2027, 0, 11), '07:00').length, 0);
+  s.sportDays = { gym: [1, 3, 5, 6] }; assert.ok(!C.anyDay(s)); assert.equal(C.weekProgress(s, '2027-01-04').total, 4); useProgram(null); assert.ok(!C.anyDay(s));
+});
+test('a typed-in Gym becomes the one on the list with nothing lost', () => {
+  const s = C.emptyState(); Object.assign(s, { own: ['Gym', 'Darts'], sports: ['own-gym', 'pilates'], sportDays: { 'own-gym': [2] }, act: { 'own-gym': { '2027-01-05': true }, gym: { '2027-01-06': true } }, actNotes: { 'own-gym': { '2027-01-05': 'Legs' } }, me: A({ mode: 'moves', sports: ['pilates'] }) });
+  s.me.sports = ['own-gym']; s.me.sportDays = { 'own-gym': [2] };
+  const b = C.validate(JSON.parse(JSON.stringify(s))); assert.deepEqual(b.sports, ['gym', 'pilates']); assert.deepEqual(b.sportDays.gym, [2]); assert.deepEqual(Object.keys(b.act.gym).sort(), ['2027-01-05', '2027-01-06']); assert.equal(b.actNotes.gym['2027-01-05'], 'Legs'); assert.deepEqual(b.me.sports, ['gym']); assert.deepEqual(b.me.sportDays.gym, [2]);
+  for (const w of ['gym session', 'Weights', 'workout']) assert.equal(P.SPORTS[P.addOwn(w)].pose, 'gym');
+});

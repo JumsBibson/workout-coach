@@ -82,6 +82,20 @@ export async function pairPut(id, text) {
 }
 export async function pairDrop(id) { await call(spot(id), { method: 'DELETE', headers: { authorization: `Bearer ${await bearer()}` } }); }
 
+/* ---------- feedback: anyone signed in can send it, only the owner can read it all (see firestore.rules) ---------- */
+const ROOT = () => `${DOCS}${FIREBASE.projectId}/databases/(default)/documents`, str = v => ({ stringValue: v });
+export async function feedbackSend({ k, m, n, v, reply }) {
+  const id = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, '-').replace(/\//g, '_').slice(0, 22), t = await bearer();
+  await call(`${ROOT()}/feedback?documentId=${id}`, { method: 'POST', headers: { authorization: `Bearer ${t}`, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { o: str(me.uid), k: str(k), m: str(m), n: str(n), v: str(v), ...(reply && { e: str(me.email) }), at: { timestampValue: new Date().toISOString() } } }) });
+}
+const feedbackFind = async (id, query) => (await call(`${ROOT()}:runQuery`, { method: 'POST', headers: { authorization: `Bearer ${id}`, 'content-type': 'application/json' }, body: JSON.stringify({ structuredQuery: { from: [{ collectionId: 'feedback' }], ...query } }) })).filter(r => r.document).map(r => r.document);
+const feedbackGone = (id, name) => call(`${ROOT()}/feedback/${name}`, { method: 'DELETE', headers: { authorization: `Bearer ${id}` } });
+export async function feedbackList() {
+  const l = await feedbackFind(await bearer(), { orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }], limit: 300 });
+  return l.map(({ name, fields: f }) => ({ id: name.split('/').pop(), k: f.k.stringValue, m: f.m.stringValue, n: f.n.stringValue, v: f.v.stringValue, e: f.e?.stringValue || '', at: f.at.timestampValue }));
+}
+export const feedbackDrop = async id => feedbackGone(await bearer(), id);
+
 let timer, busy = null, again = false;
 export function changed() { if (!me) return; if (!me.dirty) { me.dirty = true; keep(); } clearTimeout(timer); timer = setTimeout(() => sync(false), 3000); }
 export function sync(look = true) {
@@ -132,6 +146,8 @@ export async function remove(password, pair) {
   const s = signedIn(await post('signInWithPassword', { email: me.email, password, returnSecureToken: true }));
   clearTimeout(timer); await busy;
   if (pair) await call(spot(pair), { method: 'DELETE', headers: { authorization: `Bearer ${s.id}` } }).catch(e => { if (e.status !== 403 && e.status !== 404) throw e; });
+  try { for (const d of await feedbackFind(s.id, { where: { fieldFilter: { field: { fieldPath: 'o' }, op: 'EQUAL', value: str(s.uid) } } })) await feedbackGone(s.id, d.name.split('/').pop()); }
+  catch (e) { if (e.status !== 403) throw e; }
   await call(doc(s.uid), { method: 'DELETE', headers: { authorization: `Bearer ${s.id}` } });
   await post('delete', { idToken: s.id }); forget();
 }

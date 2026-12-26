@@ -1,6 +1,6 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
-import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME } from './plan.js';
+import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME, ANY_WEEK } from './plan.js';
 import { LOOT, PRICE, TEAM, EGGS, EGG, eggChance, stageFor, kitchen, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
 import { baseTargets, cleanFood, cleanMate, okLink } from './meals.js';
@@ -178,10 +178,13 @@ export function setsDone(state, s, base) {
 export const exercisesDone = (state, s) => sessionEx(s).filter(b => setsDone(state, s, b) >= setCount(b, s.light)).length;
 // Counts by workout, not by day, so doing Saturday's session on Friday still counts.
 export const noLifts = () => !Object.keys(PROGRAM).length;
+// Activities only, with no usual days picked: any few in the week will do.
+export const anyDay = state => noLifts() && !state.sports.some(id => state.sportDays?.[id]?.length);
 export function weekProgress(state, date) {
   if (noLifts()) { // no workouts: the week is done when each activity has been done as often as planned
     const m = monday(date), days = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => !state.planFrom || d >= state.planFrom); let done = 0, total = 0;
     for (const id of state.sports) { const plan = days.filter(d => state.sportDays?.[id]?.includes(parse(d).getDay())).length; total += plan; done += Math.min(plan, days.filter(d => didActivity(state, id, d)).length); }
+    if (anyDay(state)) { total = Math.min(ANY_WEEK, days.length); done = Math.min(total, days.reduce((n, d) => n + Object.keys(state.act || {}).filter(id => didActivity(state, id, d)).length, 0)); }
     return { done, total, full: total > 0 && done >= total };
   }
   const m = monday(date), left = everySession(state).filter(s => monday(s.date) === m && !(state.planFrom && s.date < state.planFrom)).map(s => ({ w: s.workout, n: exercisesDone(state, s) })).sort((a, b) => b.n - a.n);
@@ -485,12 +488,19 @@ export function merge(mine, theirs) {
   return out;
 }
 
+// Gym used to be something people typed in themselves. Now it is on the list, so their ticks, notes and days move over.
+function moveGym(raw) {
+  const own = 'own-gym', name = l => Array.isArray(l) ? [...new Set(l.map(x => x === own ? 'gym' : x))] : l;
+  const keys = (o, join) => { if (!o || typeof o !== 'object' || !Object.hasOwn(o, own)) return o; const { [own]: was, ...rest } = o; return { ...rest, gym: rest.gym ? join(was, rest.gym) : was }; };
+  const both = (a, b) => ({ ...obj(a), ...obj(b) }), days = (a, b) => [...new Set([a, b].flat())], fix = o => ({ ...o, sports: name(o.sports), sportDays: keys(o.sportDays, days) });
+  return { ...fix(raw), act: keys(raw.act, both), actNotes: keys(raw.actNotes, both), ...(raw.me && typeof raw.me === 'object' && { me: fix(raw.me) }) };
+}
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a +EXP backup file.');
   if (raw.version !== 1) throw new Error('That backup is from a different version of the app.');
   if (!Array.isArray(raw.sessions) || !raw.sessions.every(goodSession)) throw new Error('The training log in that file is damaged.');
   if (!Array.isArray(raw.body) || !raw.body.every(b => b && isDate(b.date) && (b.kg == null || n(b.kg, 20, 400)) && (b.waist == null || n(b.waist, 30, 300)))) throw new Error('The body measurements in that file are damaged.');
-  const s = { ...emptyState(), ...raw };
+  raw = moveGym(raw); const s = { ...emptyState(), ...raw };
   s.overrides = Object.fromEntries(Object.entries(obj(raw.overrides)).filter(([d, w]) => isDate(d) && (w === 'rest' || Object.hasOwn(NAMES, w))));
   s.targets = Object.fromEntries(Object.entries(obj(raw.targets)).filter(([, t]) => t && isDate(t.after) && okSets(t.sets) && t.sets.length));
   s.steps = Object.fromEntries(Object.entries(obj(raw.steps)).filter(([, v]) => n(v, 0.1, 100)));
