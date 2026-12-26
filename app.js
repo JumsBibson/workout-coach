@@ -1359,7 +1359,7 @@ const ACT = {
   delbody: async d => { if (await ask('Delete this entry?', C.longDate(d.d), 'Delete')) { state.body = state.body.filter(b => b.date !== d.d); save(); render(); } },
   backup: () => { state.lastBackup = today(); save(); download(`plus-exp-${today()}.json`, JSON.stringify(state, null, 1), 'application/json'); render(); toast('Backup saved to Downloads'); },
   raw: () => download('plus-exp-raw.txt', broken, 'text/plain'),
-  import: () => $('#file').click(),
+  import: () => { ui.picking = Date.now(); $('#file').click(); },
   md: () => download(`plus-exp-${today()}.md`, C.toMarkdown(state, today()), 'text/markdown'),
   copymd: async () => { try { await navigator.clipboard.writeText(C.toMarkdown(state, today())); toast('Copied'); } catch { toast('Could not copy. Save the file instead.'); } },
   update: () => ui.update?.postMessage('update'),
@@ -1419,10 +1419,21 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(reg => {
     const ready = w => { ui.update = w; upBar(); if (locked()) render(); };
     reg.getNotifications?.({ tag: 'update' }).then(l => l.forEach(n => n.close())).catch(() => {}); // they are here now
-    // Phones keep apps open for days, so look for a new version when someone comes back to it.
-    let last = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600000) { last = Date.now(); reg.update().catch(() => {}); } });
-    if (reg.waiting && had) ready(reg.waiting);
-    reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) ready(w); }); });
+    // Phones keep apps open for days, so look for a new version on coming back, on getting a signal and every ten minutes.
+    let last = Date.now(), opened = Date.now(), touched = false, away;
+    const shown = () => document.visibilityState === 'visible';
+    const look = () => { if (shown() && Date.now() - last > 60000) { last = Date.now(); reg.update().catch(() => {}); } };
+    // It installs itself when nobody would notice: as the app opens, or once it has been out of sight for a bit. Anything half done waits for the bar instead.
+    const calm = () => !state.active && !ui.setup && !ui.acct && !$('#dlg').open && !['party', 'game', 'scene'].some(id => !$(`#${id}`).hidden) && !(Date.now() - ui.picking < 600000) && !ui.feed?.m
+      && ![...document.querySelectorAll('#app input, #app textarea')].some(x => x === document.activeElement || (x.type !== 'checkbox' && x.value !== x.defaultValue));
+    const quietly = () => { if (ui.update && calm() && (!shown() || (!touched && Date.now() - opened < 15000))) ui.update.postMessage('update'); };
+    const got = w => { ready(w); quietly(); }, watch = w => { const check = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) got(w); }; w?.addEventListener('statechange', check); if (w) check(); };
+    document.addEventListener('pointerdown', () => { touched = true; }, true);
+    document.addEventListener('visibilitychange', () => { clearTimeout(away); if (shown()) { opened = Date.now(); touched = false; look(); quietly(); } else away = setTimeout(quietly, 20000); });
+    window.addEventListener('online', look); setInterval(look, 600000);
+    if (reg.waiting && had) got(reg.waiting);
+    watch(reg.installing); // the phone may have found it before this line ran
+    reg.addEventListener('updatefound', () => watch(reg.installing));
   }).catch(() => {});
   let once; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once) { once = true; location.reload(); } });
 }
