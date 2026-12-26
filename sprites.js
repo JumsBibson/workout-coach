@@ -394,6 +394,19 @@ POSES.sprint = [{ ...dashing, ...armBack, K: [19, 22], F: [21, 28], K2: [11, 23]
   { ...dashing, E: [19, 15], W: [23, 13], E2: [13, 14], W2: [10, 17], K: [19, 19], F: [23, 22], K2: [11, 22], F2: [6, 22] }, { bare: true, S: [9, 22], H: [13, 27], D: [8, 17], K: [18, 25], F: [24, 28], K2: [17, 28], F2: [22, 29], E: [5, 25], W: [5, 29], E2: [13, 23], W2: [16, 20] },
   { ...dashing, S: [15, 12], D: [17, 7], E: [10, 14], W: [13, 10], E2: [18, 16], W2: [21, 12], K: [18, 23], F: [20, 29], K2: [10, 24], F2: [6, 28] }, { ...dashing, S: [17, 12], D: [19, 7], E: [22, 12], W: [27, 12], E2: [15, 16], W2: [18, 13], K: [19, 23], F: [21, 29], K2: [10, 24], F2: [5, 28] },
   { bare: true, S: [17, 15], H: [13, 21], D: [20, 11], E: [21, 18], W: [25, 20], E2: [19, 12], W2: [23, 10], K: [17, 25], F: [16, 29], K2: [9, 24], F2: [5, 27] }];
+// Robot rumble: two for the guard, then winding up and punching high, lifting the knee and kicking low, both arms at once, and a stumble
+const brawler = (o = {}) => ({ S: [12, 12], H: [11, 19], K: [14, 24], F: [15, 29], K2: [9, 24], F2: [7, 29], D: [14, 7], E: [13, 17], W: [17, 12], E2: [16, 16], W2: [20, 11], bare: true, ...o });
+POSES.rumble = [brawler(), brawler({ S: [12, 13], D: [14, 8], E: [13, 18], W: [17, 13], E2: [16, 17], W2: [20, 12] }), brawler({ S: [11, 12], D: [13, 7], E: [8, 15], W: [11, 12] }), brawler({ S: [15, 12], D: [16, 7], H: [12, 19], E: [21, 11], W: [27, 8], K: [16, 24], F: [17, 29] }),
+  brawler({ D: [13, 7], K: [18, 18], F: [16, 23], K2: [11, 24], F2: [10, 29], E: [9, 16], W: [13, 14] }), brawler({ S: [10, 13], D: [11, 8], H: [12, 19], K: [18, 21], F: [25, 23], K2: [11, 24], F2: [10, 29], E: [7, 16], W: [11, 15], E2: [14, 17], W2: [18, 14] }),
+  brawler({ S: [14, 13], D: [15, 8], H: [14, 19], E: [8, 13], W: [2, 12], E2: [20, 13], W2: [27, 12], K: [18, 24], F: [21, 29], K2: [10, 24], F2: [7, 29] }), brawler({ S: [12, 14], D: [10, 9], H: [14, 20], K: [18, 24], F: [22, 28], K2: [11, 25], F2: [8, 29], E: [8, 17], W: [5, 13], E2: [17, 16], W2: [21, 18] })];
+// Penalty saves, facing the ball: two for waiting, a crouch, the high save, stretched out for a dive (the game lays it flat), and a catch
+const keeper = (o = {}) => front({ bare: true, K: [12, 25], F: [11, 29], K2: [20, 25], F2: [21, 29], ...both([8, 17], [6, 14]), ...o });
+POSES.keeper = [keeper(), keeper({ dy: 1, ...both([8, 18], [6, 15]), K: [12, 25], F: [11, 29], K2: [20, 25], F2: [21, 29] }), keeper({ dy: 3, ...both([8, 20], [6, 18]), K: [11, 26], F: [11, 29], K2: [21, 26], F2: [21, 29] }),
+  keeper({ K: [11, 23], F: [8, 26], K2: [17, 24], F2: [14, 28], E: [8, 15], W: [6, 19], E2: [23, 9], W2: [26, 3] }), keeper({ K: [13, 25], F: [13, 29], K2: [19, 25], F2: [19, 29], ...both([10, 8], [12, 2]) }), keeper({ dy: 1, ...both([9, 18], [13, 16]), K: [12, 25], F: [11, 29], K2: [20, 25], F2: [21, 29] })];
+// Big lift: gripping the bar, pulled to the thighs, caught in a squat, standing with it, overhead, and holding it there
+const lifter = (y, o) => front({ bare: true, kit: [['rect', 1, y, 30, 1, 'metal']], ...o });
+POSES.barbell = [lifter(26, { dy: 5, ...both([9, 22], [9, 26]), K: [10, 26], F: [12, 29], K2: [22, 26], F2: [20, 29] }), lifter(21, both([9, 17], [9, 21])), lifter(17, { dy: 4, ...both([9, 21], [9, 17]), K: [10, 26], F: [12, 29], K2: [22, 26], F2: [20, 29] }),
+  lifter(13, both([9, 17], [9, 13])), lifter(3, both([9, 8], [9, 3])), lifter(4, { dy: 1, ...both([8, 9], [9, 4]) })];
 // Skipping: two for turning the rope, landing, two in the air, then a hop on each foot and arms crossed. The game draws the rope.
 const turnRope = y => both([9, 17], [7, y]);
 POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ...turnRope(18) }), front({ bare: true, ...turnRope(20), S: [12, 15], S2: [19, 15], D: [16, 10], H: [14, 22], H2: [18, 22], K: [11, 26], K2: [21, 26] }),
@@ -401,7 +414,7 @@ POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ..
   front({ bare: true, ...turnRope(20), K: [12, 24], F: [13, 28], K2: [22, 22], F2: [20, 26] }), front({ bare: true, ...turnRope(20), K: [10, 22], F: [12, 26], K2: [20, 24], F2: [19, 28] }), front({ bare: true, ...turnRope(20), W: [20, 20], W2: [12, 20], K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping']);
+const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping', 'keeper', 'barbell']);
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
   { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },

@@ -22,7 +22,7 @@ def bake(key,fs,front=False,spec=HERO,flip=False,pp=False,ys=1.14):
         P=np.pad(r['i'],pad)[Y+pad:Y+pad+s,X+pad:X+pad+s];hx_,hy_=int(round(r['h'][0]))-X,int(round(r['h'][1]))-Y
         ov=np.pad(r['over'],pad)[Y+pad:Y+pad+s,X+pad:X+pad+s]&(P>0);yy,xx=np.mgrid[0:s,0:s];ov&=(abs(xx-hx_)<24)&(abs(yy-hy_)<24)
         f=dict(d=idat(P),h=[hx_,hy_],m=r['face'],r=r['head'] if r['head'] is not None else int(r['front']),S=[round(r['S'][0]-X),round(r['S'][1]-Y)],H=[round(r['H'][0]-X),round(r['H'][1]-Y)])
-        if key.split('-')[1] in ('box','skipping'): f['W']=[[round(q[0]-X),round(q[1]-Y)] for q in r['W']]
+        if key.split('-')[1] in ('box','skipping','barbell'): f['W']=[[round(q[0]-X),round(q[1]-Y)] for q in r['W']]
         if r['hb']: f['b']=r['hb']
         if ov.any(): f['o']=idat(np.where(ov,P,0))
         if r2 is not r: # the same picture in shorts, and what passes in front of the head if that differs

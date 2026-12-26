@@ -157,7 +157,7 @@ def bake(key,fs,front=0,pp=0,fem=False):
     cut=lambda a:np.pad(a,P)[Y+P:Y+P+s,X+P:X+P+s];r1=lambda q:[int(round(q[0]))-X,int(round(q[1]))-Y];out=[]
     for r,r2 in zip(R,R2):
         g=dict(d=idat(cut(r['a'])),s=idat(cut(r2['a'])),h=r1(r['h']),m=r['m'],r=int(r['r']),S=r1(r['S']),H=r1(r['H']))
-        if key in('box','skipping'): g['W']=[r1(q) for q in r['W']]
+        if key in('box','skipping','barbell'): g['W']=[r1(q) for q in r['W']]
         if r['hb']: g['b']=r['hb']
         if r['b'].any(): g['o']=idat(cut(r['b']))
         if (r['b']!=r2['b']).any(): g['so']=idat(cut(r2['b']))

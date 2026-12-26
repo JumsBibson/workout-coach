@@ -95,6 +95,11 @@ export const DOUBLE = ['...w...', '..www..', '.wwwww.', 'wwwwwww', '...w...', '.
 export const SHIELD = ['wwwwwwwwwww', 'wbbbbwbbbbw', 'wbbbbwbbbbw', 'wbbbbwbbbbw', 'wwwwwwwwwww', 'wbbbbwbbbbw', '.wbbbwbbbw.', '..wbbwbbw..', '...wbwbw...', '....www....'];
 export const POW = ['.....o......', '.o..oo..oo..', '..ooyyoooo..', '..oyyyyyo...', 'ooyywwyyyoo.', '.oyywwwyyooo', '..oyywwyyo..', '.ooyyyyyyoo.', '.o.ooyyoo.o.', '....oo.oo...', '....o...o...'];
 export const GLOVE = ['....rrrrrr..', '...rrrrwwrr.', 'ww.rrrrrrwrr', 'wwrrrrrrrrrr', 'wwrRRRRrrrrr', 'wwrRrrrRrrrr', 'wwrrRRRrrrr.', '...rrrrrrr..'];
+// Robot rumble, penalty saves and the big lift
+export const BALL = ['...kkkk...', '.kkwwwwkk.', '.kwwwwwwk.', 'kkwwkkwwkk', 'kwwkkkkwwk', 'kwwkkkkwwk', 'kwwwkkwwwk', '.kwwwwwwk.', '.kkwwwwkk.', '...kkkk...'];
+export const BOT = ['.........rr..', '.........E...', '..eeeeeeeee..', '..ekkkkkkee..', '..ekrkrkkee..', '..ekkkkkkee..', 'EEooooooooo..', '..eeeeeeeee..', '.EEEEEEEEEEE.', '.EkEEkEEkEEE.', '.EEEEEEEEEEE.', '..E.EE.EE.E..'];
+export const DRONE = ['wwwww..wwwww', '..E......E..', '.eeyyyyyyee.', 'eeeeeeeeeeee', 'ekkkkkeeeeee', 'ekttkkeeeeEe', '.eeeeeeeeEe.', '..eeeeeeee..', '...E....E...'];
+export const DISKS = ['r', 'b', 'y', 'g'].map(c => ['.' + c, ...Array(6).fill(c + c), '.' + c]);
 export const FOODS = ['.oooo oowoo ooooo ggggg rrrrr NNNNN ooooo .oooo', '..... wwwww wwwww wwwyy wwyyy wwwyy wwwww .wwww', '...gg .gglg gglgg grggg wwwww Wwwww .wwww ..www', '..... ..W.W ...W. wwwww wNNNN wwwww wwwww .wwww', '.OOOO OyyyO yyryy yyyyy .yyry .yyyy ..yyy ....y'].map(M);
 
 // Every week ends the same way: a quick warm-up game, then a boss. The warm-ups come round in this order.
@@ -102,6 +107,9 @@ export const GAMES = [
   ['run', 'Street run', 'Run the city streets. Tap Jump, Slide or Punch when it lights up, to clear what is in the way. Grab coins as you go. It gets faster!'],
   ['rope', 'Skipping rope', 'Tap each move as it lights up, before the rope comes round: jump, left foot, right foot, cross and double. It gets faster as you go.'],
   ['box', 'Boxing', 'Your coach calls the moves. Tap each spot when it lights up: left, right, hook, uppercut and duck.'],
+  ['bots', 'Robot rumble', 'The gym robots have gone haywire! Punch the ones in the air, kick the ones on the ground, and hit both sides when two come at once.'],
+  ['goal', 'Penalty saves', 'You are in goal. Tap the spot the ball is heading for, on the buttons or on the goal itself. Watch out for the ones that swerve!'],
+  ['lift', 'Big lift', 'Get the bar over your head: tap Pull, Dip and Press as they light up. If it tips, tap Left or Right to level it. Every lift gets heavier.'],
 ];
 // People who cook with someone sometimes get this as the warm-up instead.
 export const DASH = ['dash', 'Dinner dash', 'You and your partner are in the kitchen. Customers walk in and yell what they want. Tap that dish to serve it.'];

@@ -1,6 +1,6 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
-import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD } from './loot.js';
+import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS } from './loot.js';
 import { TUNES, startTune, fanfare, thump, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
@@ -35,6 +35,13 @@ const street8 = (n, w, h) => {
 };
 const floorMat = (top, H) => { const m = node('', 'mat'); m.style.cssText = `top:${top - 12}px;height:${H - top + 12}px`; return m; };
 
+// The city behind a game, standing still
+const skyline = (names, floor, st) => { const hd = hd16(), px = hd ? 2 : 4; for (const n of names) { const el = node('', `strip s-${n}`), h = n === 'far' ? floor : hd ? 260 : 200, [w, full] = hd ? { far: [640, 480], near: [960, 260] }[n] : { far: [360, 480], near: [480, 200] }[n]; el.style.cssText = `top:${floor - h}px;height:${h}px`; el.style.backgroundImage = `url(${hd ? `hd/${hd.kind === 'mix' ? 'mix-' : ''}run-${n}.png` : street8(n, w / px, full / px)})`; el.style.backgroundSize = `${w}px ${full}px`; } };
+// Words and bits that fly off and are gone in a moment
+const pop = (x, y, text, cls = '') => { const p = node(text, `pop ${cls}`); p.style.left = `${Math.round(x - 40)}px`; p.style.top = `${Math.round(y)}px`; setTimeout(() => p.remove(), 600); };
+const bits = (x, y, col, n = 9) => { for (let i = 0; i < n; i++) { const d = node('', 'dust'); d.style.cssText = `left:${x}px;top:${y}px;background:${pick([].concat(col))};box-shadow:none;--x:${rand(-80, 80)}px;--y:${rand(-90, 40)}px`; setTimeout(() => d.remove(), 600); } };
+const keys = (on, map, go) => on(document, 'keydown', e => { const id = map[e.key]; if (id && !e.repeat && !(e.key === ' ' && e.target.closest?.('button'))) { e.preventDefault(); go(id); } });
+
 // o: { stage, look, partner: [look, name], pet: size => picture, moves, boost, power, sound, audio }. Gives a score from 0 to 1, or null if it was skipped.
 export function play(o) {
   const root = document.querySelector('#game'), s = o.stage, boss = s.id === 'boss';
@@ -65,7 +72,7 @@ const LANES = [['Push', '#e0344c', 'ArrowLeft'], ['Pull', '#4f8be8', 'ArrowDown'
 const ARROW = pix(['...w...', '..www..', '.wwwww.', 'wwwwwww', '..www..', '..www..', '..www..'], 24);
 const TURN = [-90, 180, 0, 90];
 // How much quicker the music and the fight get as the weeks go by
-const pace = s => 1 + (s.id === 'boss' || s.id === 'box' ? Math.min(.08, s.round * .01) : Math.min(.2, s.round * .02));
+const pace = s => 1 + (['boss', 'box', 'bots', 'goal', 'lift'].includes(s.id) ? Math.min(.08, s.round * .01) : Math.min(.2, s.round * .02));
 // Which exercise comes when: they take turns, without the same lane twice in a row if that can be helped.
 export function chart(moves, len, bar, round) {
   const fast = len * 2 < .31 ? 3 : 2, late = Math.max(.2, .4 - round * .03), // a gallop to start with, then every beat
@@ -176,6 +183,108 @@ const PLAY = {
       }
       if (ph > Math.PI) { ph -= Math.PI * 2; passed = false; }
       bar(1 - t / time); if (t >= time && !fast && (air > long)) { for (const id of ids) { lit(zone[id], false); zone[id].classList.remove('soon'); } for (const c of [back, front]) c.clearRect(0, 0, c.canvas.width, c.canvas.height); bow(me, 'skipping', look, size, W / 2 - size / 2, floor); finish(hits / Math.max(1, n * .88), `${hits} skips! Best run: ${best}`); }
+    };
+  },
+  // Robots roll in along the ground and fly in at head height, from both sides. Punch the high ones, kick the low ones, and hit both ways when two arrive together.
+  bots({ pet, st, W, H, look, on, say, bar, finish, stage, sound, audio, tune }) {
+    const ring = Math.round(Math.min(H * .58, H - 190)), size = Math.min(230, W * .56, ring * .74), unit = size / 32, floor = ring - 6, time = 30, homeX = (W - size) / 2;
+    skyline(['far', 'near'], ring - 14, st); floorMat(ring + 4, H).classList.add('street');
+    const friend = pet(40) ? node(pet(40), 'me') : null; if (friend) put(friend, 4, floor - 38);
+    const me = node(`<div class="turn">${sprite('rumble', 'upperA', look, size)}</div>`, 'me still'), turn = me.firstChild, show = flick(me), pow = node(prop('pow', POW, Math.round(unit * 9)), 'pow');
+    const MOVES = { pl: ['Punch', -1, 'high'], pr: ['Punch', 1, 'high'], kl: ['Kick', -1, 'low'], both: ['Both!', 0, 'high'], kr: ['Kick', 1, 'low'] }, ids = Object.keys(MOVES), KIND = { high: ['drone', DRONE, 10.5, 8.5], low: ['bot', BOT, 9.5, 25.5] };
+    const glove = prop('glove', GLOVE, 36), icon = { pl: `<span class="pad-art flip">${glove}</span>`, pr: glove, kl: `<span class="pad-art flip">${prop('shoe', SHOE, 38)}</span>`, kr: prop('shoe', SHOE, 38), both: `<span class="pad-art"><span class="pad-art flip">${prop('glove', GLOVE, 28)}</span>${prop('glove', GLOVE, 28)}</span>` };
+    let t = 0, next = .6, hits = 0, out = 0, run = 0, best = 0, act = null, at = 0, side = 1, jolt = 0, last = '', count = 0; const live = {}, all = [];
+    const zone = buttons(on, ring + 4, H, ids.map(id => [id, icon[id], MOVES[id][0]]), id => go(id), 'five'); for (const id of ids) zone[id].setAttribute('aria-label', { pl: 'Punch left', pr: 'Punch right', kl: 'Kick left', kr: 'Kick right', both: 'Hit both sides' }[id]);
+    const off = id => { delete live[id]; lit(zone[id], false); };
+    // Where a robot has to be for the hit to land
+    const reach = (s, w) => W / 2 + s * size * .36 - w / 2 + s * w * .3;
+    const make = (s, h, secs, id) => { const [n, rows, w, y] = KIND[h], px = Math.round(w * unit), el = node(`<div class="${s < 0 ? 'flip' : ''}">${prop(n, rows, px)}</div>`, 'thing'), high = px * rows.length / rows[0].length, o = { el, id, s, h, w: px, from: s > 0 ? W + 6 : -px - 6, y: h === 'low' ? floor - high : floor - size + y * unit - high / 2, secs, t: 0 }; all.push(o); return o; };
+    const go = id => {
+      const z = live[id]; if (!z || t >= time) return; const quick = z.left > z.all * .45; off(id); hits++; run++; best = Math.max(best, run); act = id; at = 0; side = MOVES[id][1] || side; light(zone[id]); buzz(id === 'both' ? 45 : 25); thump(audio, id === 'both' || MOVES[id][2] === 'low' ? 'big' : 'hit'); sound([523 * 2 ** (Math.min(run, 14) / 12)], .05); jolt = id === 'both' ? .24 : .12;
+      for (const o of z.bots) { o.hit = 0; o.x = reach(o.s, o.w); o.vx = o.s * rand(300, 420); o.vy = o.h === 'low' ? -430 : -260; o.spin = 0; bits(o.x + o.w / 2, o.y + o.w * .3, ['#ffcb3d', '#9aa0bd', '#5d6383', '#4fd6c8'], 7); }
+      const o = z.bots[0], s = unit * 9; put(pow, reach(o.s, o.w) + o.w / 2 - s / 2 - o.s * o.w * .3, o.y + o.w * .35 - s / 2); pow.classList.remove('on'); void pow.offsetWidth; pow.classList.add('on');
+      say(run % 5 === 0 ? `${run} in a row!` : id === 'both' ? pick(['Double trouble!', 'Two at once!']) : quick ? pick(['POW!', 'CRUNCH!', 'KA-BOOM!']) : pick(['Scrap metal!', 'Nice hit!', 'Down it goes!']));
+    };
+    keys(on, { ArrowLeft: 'pl', ArrowRight: 'pr', a: 'kl', d: 'kr', ' ': 'both', ArrowUp: 'both' }, go); say('Here come the robots!');
+    return dt => {
+      t += dt; next -= dt; at += dt; jolt -= dt; const k = Math.min(1, t / time), open = Object.keys(live), most = t > 9 ? 2 : 1; tune.speed(1 + Math.round(k * 8) / 50);
+      if (next <= 0 && t < time - 1.5 && open.length < most && !live.both) {
+        const two = t > 7 && !open.length && ++count % 5 === 0, id = two ? 'both' : pick(ids.filter(i => i !== 'both' && !live[i] && (i !== last || open.length)));
+        const all = Math.max(.95, 1.85 - t * .026 - stage.round * .04) * (two ? 1.12 : 1), [name, s, h] = MOVES[id]; last = id; out++; live[id] = { left: all, all, bots: two ? [make(-1, 'high', all, id), make(1, 'high', all, id)] : [make(s, h, all, id)] }; lit(zone[id], true); say(two ? 'Both sides!' : `${name} ${s < 0 ? 'left' : 'right'}!`); next = two ? .5 : Math.max(.34, .75 - t * .013);
+      }
+      for (const id of Object.keys(live)) { const z = live[id]; z.left -= dt; zone[id].style.setProperty('--left', Math.max(0, z.left / z.all)); if (z.left > 0) continue; off(id); run = 0; act = 'ouch'; at = 0; side = -(MOVES[id][1] || 1) * -1; jolt = .14; buzz(30); thump(audio, 'big'); say(pick(['Bonk! No harm done', 'Oof! Shake it off', 'Cheeky robot! Keep going'])); pop(W / 2, floor - size, 'BONK!', 'bad'); for (const o of z.bots) { o.hit = 0; o.x = reach(o.s, o.w); o.vx = o.s * 220; o.vy = -160; o.spin = 0; } next = Math.min(next, .45); }
+      for (let i = all.length; i--;) { const o = all[i], to = reach(o.s, o.w);
+        if (o.hit === undefined) { o.t += dt; const q = Math.min(1, o.t / o.secs); o.x = o.from + (to - o.from) * q; put(o.el, o.x, o.y + (o.h === 'high' ? Math.sin(t * 9 + i) * 4 : Math.floor(t * 12) % 2)); }
+        else { o.hit += dt; o.vy += 900 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.spin += o.s * 620 * dt; put(o.el, o.x, o.y, `rotate(${Math.round(o.spin / 45) * 45}deg)`); if (o.hit > .8) { o.el.remove(); all.splice(i, 1); } } }
+      const low = act && MOVES[act]?.[2] === 'low', step = act && act !== 'ouch' ? at < .04 ? 0 : at < .24 ? 1 : 0 : 0;
+      show(act === 'ouch' ? 7 : act === 'both' ? 6 : act ? (low ? 4 : 2) + step : Math.floor(t / .3) % 2); if (act && at > (act === 'ouch' ? .4 : act === 'both' ? .36 : .28)) act = null;
+      const face = act ? side : open.length ? MOVES[open[0]][1] || side : side; side = face; turn.classList.toggle('flip', side < 0); put(me, homeX + (act && act !== 'both' ? side * (act === 'ouch' ? -8 : 8) : 0), floor - size);
+      st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; st.classList.toggle('rush', run >= 10);
+      bar(1 - t / time); if (t >= time) { ids.forEach(off); all.forEach(o => o.el.remove()); st.style.translate = ''; st.classList.remove('rush'); turn.classList.remove('flip'); bow(me, 'rumble', look, size, homeX, floor); finish(hits / Math.max(1, out * .88), `${hits} smashed! Best run: ${best}`); }
+    };
+  },
+  // Penalties. Each shot heads for one of five spots: tap it, on the buttons or on the goal, before the ball gets there. Later on some shots swerve.
+  goal({ pet, st, W, H, look, on, say, bar, finish, stage, sound, audio, tune }) {
+    const ring = Math.round(Math.min(H * .6, H - 186)), line = ring - 34, gx = Math.round(W * .05), gw = W - gx * 2, gh = Math.round(Math.min(line - 46, gw * .72)), size = Math.min(gh * .82, gw * .46, 190), time = 30, big = Math.round(size * .3), homeX = (W - size) / 2, homeY = line - size;
+    skyline(['far'], line, st); const ad = node(`<b>${'+EXP &nbsp; LEVEL UP &nbsp; '.repeat(5)}</b>`, 'board'); ad.style.top = `${line - 46}px`; const grass = node('', 'grass'); grass.style.cssText = `top:${line - 20}px;height:${H - line + 20}px`;
+    const net = node('', 'net'); net.style.cssText = `left:${gx}px;top:${line - gh}px;width:${gw}px;height:${gh}px`; const chalk = node('', 'chalk'); chalk.style.cssText = `top:${line - 2}px`; if (pet(36)) put(node(pet(36), 'me'), 2, ring - 36);
+    const me = node(`<div class="turn">${sprite('keeper', 'upperA', look, size)}</div>`, 'me still'), turn = me.firstChild, show = flick(me); put(me, homeX, homeY);
+    // Each spot: its name, which side, the pose, and where the ball ends up
+    const hiY = line - gh + big * .75, loY = line - size * .18, SPOT = { hl: ['High left', -1, 3, gx + gw * .17, hiY], hr: ['High right', 1, 3, gx + gw * .83, hiY], ll: ['Low left', -1, 4, gx + gw * .12, loY], mid: ['Middle', 0, 5, W / 2, homeY + size * .52], lr: ['Low right', 1, 4, gx + gw * .88, loY] }, ids = Object.keys(SPOT);
+    const aim = d => `<span class="pad-art" style="rotate:${d}deg">${ARROW}</span>`, icon = { hl: aim(-45), hr: aim(45), ll: aim(-90), lr: aim(90), mid: prop('ball', BALL, 34) };
+    let t = 0, next = .7, hits = 0, out = 0, run = 0, best = 0, n = 0, ball = null, dive = null, jolt = 0, last = '', bulge = 0; const loose = [];
+    const go = id => { if (!ball || ball.saved || ball.id !== id || ball.turnTo || t >= time) return; const b = ball; b.saved = true; b.zip = b.t; b.x0 = b.x; b.y0 = b.y; b.k0 = b.k; lit(zone[id], false); light(zone[id]); buzz(20); thump(audio, 'duck'); dive = { id, t: 0 }; };
+    const zone = buttons(on, ring, H, ids.map(id => [id, icon[id], SPOT[id][0]]), go, 'five');
+    // Tapping the goal itself counts as the nearest spot
+    on(st, 'pointerdown', e => { const r = st.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (y > ring) return; e.preventDefault(); go(ids.map(id => [Math.hypot(SPOT[id][3] - x, SPOT[id][4] - y), id]).sort((a, b) => a[0] - b[0])[0][1]); });
+    keys(on, { ArrowLeft: 'll', ArrowRight: 'lr', ArrowUp: 'mid', ' ': 'mid', q: 'hl', e: 'hr' }, go); say('Get ready to save!');
+    const shoot = () => { const id = pick(ids.filter(i => i !== last)), all = Math.max(.86, 1.75 - t * .028 - stage.round * .04), swerve = t > 14 && ++n % 4 === 0; last = id; out++; const el = node(prop('ball', BALL, big), 'thing shot'); let to = null; if (swerve) { to = id; last = to; } const first = swerve ? pick(ids.filter(i => i !== id && SPOT[i][1] !== SPOT[id][1])) : id;
+      ball = { el, id: first, turnTo: to, t: 0, all: all * (swerve ? 1.35 : 1), x: W / 2, y: ring + 6, k: 1.7 }; if (!swerve) { lit(zone[id], true); say(`${SPOT[id][0]}!`); } else say('Watch it swerve...'); thump(audio, 'hit'); bits(W / 2, ring - 4, '#5cc25a', 4); };
+    return dt => {
+      t += dt; jolt -= dt; bulge -= dt; const k = Math.min(1, t / time); tune.speed(1 + Math.round(k * 8) / 50);
+      if (!ball && (next -= dt) <= 0 && t < time - 1.5) shoot();
+      if (ball) { const b = ball; b.t += dt;
+        if (b.turnTo && b.t > b.all * .36) { b.id = b.turnTo; b.turnTo = null; b.x0 = b.x; b.y0 = b.y; b.from = b.t; b.k0 = b.k; lit(zone[b.id], true); say(`${SPOT[b.id][0]}!`); }
+        const [, side, , tx, ty] = SPOT[b.id], start = b.saved ? b.zip : b.from || 0, end = b.saved ? b.zip + Math.min(.17, b.all - b.zip) : b.all, q = Math.min(1, (b.t - start) / Math.max(.01, end - start)), x0 = b.x0 ?? W / 2, y0 = b.y0 ?? ring + 6, k0 = b.k0 ?? 1.7, far = b.turnTo ? .55 : 1; b.x = x0 + (tx - x0) * q * far; b.y = y0 + (ty - y0) * q * far - Math.sin(q * Math.PI) * (b.saved || b.from ? 0 : 26); b.k = k0 + (1 - k0) * q; put(b.el, b.x - big / 2, b.y - big / 2, `scale(${b.k.toFixed(2)}) rotate(${Math.floor(b.t * 14) * 45}deg)`);
+        if (!b.saved && !b.turnTo) zone[b.id].style.setProperty('--left', Math.max(0, 1 - q));
+        if (q >= 1 && !b.turnTo) { ball = null; next = Math.max(.24, .6 - t * .011); lit(zone[b.id], false);
+          if (b.saved) { hits++; run++; best = Math.max(best, run); jolt = .12; thump(audio, side ? 'big' : 'hit'); sound([523 * 2 ** (Math.min(run, 14) / 12)], .06); bits(b.x, b.y, '#f4f4e8', 6); pop(Math.max(44, Math.min(W - 44, b.x)), b.y - 46, 'SAVE!', 'gold'); say(run % 5 === 0 ? `${run} saves in a row!` : side ? pick(['What a save!', 'Fingertips!', 'Flying!']) : pick(['Safe hands!', 'Got it!'])); if (side) loose.push({ el: b.el, x: b.x, y: b.y, vx: side * rand(120, 220), vy: -300, t: 0 }); else { b.el.remove(); } }
+          else { run = 0; bulge = .3; buzz(30); thump(audio); say(pick(['Goal! Next one is yours', 'It slipped past. Go again', 'In it goes. Shake it off'])); loose.push({ el: b.el, x: b.x, y: b.y, vx: 0, vy: 0, t: .3 }); next = Math.max(next, .45); } } }
+      for (let i = loose.length; i--;) { const o = loose[i]; o.t += dt; o.vy += 900 * dt; o.x += o.vx * dt; o.y = Math.min(line - big / 2, o.y + o.vy * dt); put(o.el, o.x - big / 2, o.y - big / 2, `rotate(${Math.floor(o.t * 12) * 45}deg)`); if (o.t > .75) { o.el.remove(); loose.splice(i, 1); } }
+      net.classList.toggle('bulge', bulge > 0);
+      // Fly to the spot, hold it, then hurry back to the middle
+      let x = homeX, y = homeY, pose = ball && !ball.saved ? 2 * (ball.t < .12) : Math.floor(t / .3) % 2, spin = '';
+      if (dive) { dive.t += dt; const [, side, p, tx, ty] = SPOT[dive.id], hx = p === 3 ? .8 : .94, hy = p === 3 ? .1 : .5, X = side ? side > 0 ? tx - hx * size : tx - (1 - hx) * size : homeX, Y = side ? ty - hy * size : homeY, q = dive.t < .15 ? dive.t / .15 : dive.t < .42 ? 1 : Math.max(0, 1 - (dive.t - .42) / .16); x += (X - x) * q; y += (Y - y) * q - (p === 4 ? Math.sin(q * Math.PI) * 14 : 0); pose = q < .3 ? 2 : p; if (pose === 4) spin = `rotate(${side * 90}deg)`; turn.classList.toggle('flip', side < 0 && pose !== 4); if (dive.t > .58) { dive = null; turn.classList.remove('flip'); } }
+      show(pose); put(me, x, y, spin); st.style.translate = jolt > 0 ? `${Math.round(rand(-2, 2))}px ${Math.round(rand(-2, 2))}px` : ''; st.classList.toggle('rush', run >= 10);
+      bar(1 - t / time); if (t >= time && !ball && !dive) { for (const id of ids) lit(zone[id], false); loose.forEach(o => o.el.remove()); st.style.translate = ''; st.classList.remove('rush'); bow(me, 'keeper', look, size, homeX, line); finish(hits / Math.max(1, out * .88), `${hits} saves! Best run: ${best}`); }
+    };
+  },
+  // Lifting a loaded bar over your head, one move at a time, then keeping it level. Every lift goes up in weight and asks for quicker hands.
+  lift({ pet, st, W, H, look, on, say, bar, finish, stage, sound, audio, tune }) {
+    const ring = Math.round(Math.min(H * .6, H - 186)), size = Math.min(230, W * .62, ring - 40), hd = hd16(), floor = ring - 4, time = 32, homeX = (W - size) / 2; floorMat(ring, H);
+    const MOVES = { left: ['Left'], press: ['Press'], right: ['Right'], pull: ['Pull'], dip: ['Dip'] }, ids = Object.keys(MOVES), art = d => `<span class="pad-art" style="rotate:${d}deg">${ARROW}</span>`;
+    const me = node(`<div class="lean">${sprite('barbell', 'upperA', look, size)}${[0, 1, 2, 3].flatMap(i => [-1, 1].map(s => `<div class="disk" data-i="${i}" data-s="${s}">${prop(`disk:${i}`, DISKS[i], Math.round(size * .066))}</div>`)).join('')}</div>`, 'me still'), lean = me.firstChild, show = flick(me), disks = [...lean.querySelectorAll('.disk')], tag = node('', 'kilos'); put(me, homeX, floor - size); if (pet(40)) put(node(pet(40), 'me'), 4, floor - 38);
+    // How high the bar is in each picture, and where the plates go on it
+    const HIGH = [26.5, 21.5, 17.5, 13.5, 3.5, 5.5], level = [0, 1, 2, 3, 4, 5].map(i => hd ? (h => (h[0][1] + h[1][1]) / 2)(hd.hands('barbell', i, look.fem)) : HIGH[i] / 32), half = !hd ? 15 / 32 : (hd.kind === 'mix' ? 20 : 39) / hd.wide('barbell', look.fem), wide = .066, tall = wide * 4;
+    let t = 0, pose = 0, todo = [], cur = null, wait = .5, hits = 0, out = 0, run = 0, lifts = 0, kg = 40, top = 0, tip = 0, want = 0, jolt = 0, fall = 0, since = 0, busy = 0;
+    const seen = {}, plates = () => Math.min(4, 1 + lifts), dress = () => { tag.textContent = `${kg} kg`; for (const d of disks) d.hidden = +d.dataset.i >= plates(); }, rack = p => { for (const d of disks) { const i = +d.dataset.i, s = +d.dataset.s, x = .5 + s * (half - (plates() - i - .5) * wide * .82) - wide / 2; d.style.left = `${x * 100}%`; d.style.top = `${(level[p] - tall / 2) * 100}%`; } };
+    // Three kinds of lift, then a wobble or two at the top
+    const plan = () => { const kind = lifts < 1 ? 0 : lifts < 2 ? 1 : pick([0, 1, 2]), wob = Array.from({ length: Math.min(4, 1 + Math.floor((lifts + 1) / 2)) }, (_, i) => pick(['left', 'right'])); todo = [...[['pull', 'dip', 'press'], ['pull', 'press'], ['pull', 'dip', 'press', 'dip', 'press']][kind], ...wob]; say(`${kg} kilos. ${['Clean and press', 'Straight up', 'Press it twice'][kind]}!`); dress(); rack(0); };
+    const go = id => { if (!cur || cur.id !== id || t >= time + 4) return; const steady = id === 'left' || id === 'right', quick = cur.left > cur.all * .5; cur = null; lit(zone[id], false); light(zone[id]); hits++; run++; buzz(steady ? 12 : 25); thump(audio, steady ? 'duck' : id === 'press' ? 'big' : 'hit'); sound([523 * 2 ** (Math.min(run, 14) / 12)], .05); since = 0;
+      if (steady) { want = 0; say(pick(['Steady!', 'Level!', 'Hold it!'])); } else { pose = { pull: 1, dip: 2, press: 4 }[id]; if (id === 'press') jolt = .1; say(run % 5 === 0 ? `${run} in a row!` : quick ? pick(['Power!', 'Easy!', 'Strong!']) : pick(['Nice!', 'Good!', 'Up it goes!'])); }
+      wait = Math.max(.14, .34 - t * .005); if (!todo.length) { wait = .55; busy = 1; } };
+    const zone = buttons(on, ring, H, ids.map(id => [id, { left: art(-90), right: art(90), press: art(0), pull: `<span class="pad-art">${pix(DOUBLE, 24)}</span>`, dip: art(180) }[id], MOVES[id][0]]), go, 'heavy');
+    keys(on, { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'press', ArrowDown: 'dip', ' ': 'pull' }, go); plan();
+    return dt => {
+      t += dt; since += dt; jolt -= dt; const k = Math.min(1, t / time); tune.speed(1 + Math.round(k * 6) / 50);
+      if (fall > 0) { fall -= dt; if (fall <= 0) { if (t < time) { plan(); wait = .3; } } }
+      else if (busy) { wait -= dt; if (wait <= 0) { busy = 0; top = kg; lifts++; pose = 0; tip = want = 0; fall = .55; jolt = .22; buzz(50); thump(audio, 'big'); sound([784, 1047, 1319], .06); bits(homeX + size * .1, floor - 10, ['#c9b89a', '#8f8068'], 5); bits(homeX + size * .9, floor - 10, ['#c9b89a', '#8f8068'], 5); pop(W / 2, floor - size * .95, `${kg} KG!`, 'gold'); say(pick(['Good lift!', 'Three white lights!', 'Boom!'])); kg += 20; } }
+      else if (cur) { cur.left -= dt; zone[cur.id].style.setProperty('--left', Math.max(0, cur.left / cur.all)); if (cur.left <= 0) { const id = cur.id; cur = null; lit(zone[id], false); run = 0; buzz(25); jolt = .1; thump(audio); if (id === 'left' || id === 'right') { want = 0; say(pick(['Wobbly! You kept it up', 'Phew! That was close'])); if (!todo.length) { busy = 1; wait = .5; } } else { todo.unshift(id); say(pick(['Heavy! Go again', 'Deep breath. Once more', 'Nearly! Same again'])); } wait = Math.max(wait, .4); } }
+      else if ((wait -= dt) <= 0 && t < time) { const id = todo.shift(), all = Math.max(.72, 1.7 - t * .026 - stage.round * .04), steady = id === 'left' || id === 'right'; out++; cur = { id, left: all, all }; if (id === 'dip' && pose === 4) pose = 3; if (steady) want = id === 'left' ? 9 : -9; lit(zone[id], true); say(steady ? `It is tipping! ${MOVES[id][0]}!` : `${MOVES[id][0]}!`); }
+      // Tips to the right when it needs pulling left, and the other way round
+      tip += (want - tip) * Math.min(1, dt * (want ? 4 : 14)); const shake = pose === 4 && !want ? Math.sin(t * 34) * .5 : 0, p = pose === 4 && (since > .5 || want) ? 4 + Math.floor(t / .22) % 2 : pose; show(p); rack(p); lean.style.transform = `rotate(${(Math.round((tip + shake) * 2) / 2).toFixed(1)}deg)`;
+      st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; st.classList.toggle('rush', run >= 10);
+      bar(1 - t / time); if (t >= time && !busy && fall <= 0) { for (const id of ids) lit(zone[id], false); st.style.translate = lean.style.transform = ''; st.classList.remove('rush'); tag.remove(); bow(me, 'barbell', look, size, homeX, floor); finish(hits / Math.max(1, out * .88), top ? `${top} kilos over your head!` : 'Great effort!'); }
     };
   },
   box({ pet, st, W, H, look, say, bar, finish, stage, audio, on }) {

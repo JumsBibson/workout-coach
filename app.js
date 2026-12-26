@@ -762,7 +762,7 @@ function owner() {
   return isOwner;
 }
 const tester = () => (owner(), isTester);
-const gameTests = () => `${[...GAMES, DASH].map((g, i) => `<button class="btn" data-act="testgame" data-v="${i % 3}" data-b="${g[0]}">${g[1]}</button>`).join('')}${BOSSES.map((b, i) => `<button class="btn" data-act="testgame" data-v="${i}" data-b="boss">Boss: ${b[0]}</button>`).join('')}<button class="btn" data-act="testteam">Team boss</button>`;
+const gameTests = () => `${[...GAMES, DASH].map((g, i) => `<button class="btn" data-act="testgame" data-v="${i % GAMES.length}" data-b="${g[0]}">${g[1]}</button>`).join('')}${BOSSES.map((b, i) => `<button class="btn" data-act="testgame" data-v="${i}" data-b="boss">Boss: ${b[0]}</button>`).join('')}<button class="btn" data-act="testteam">Team boss</button>`;
 // Everyone can pick 8-bit, the blend or 16-bit while the final look is being decided. The choice stays on this phone and nothing in the log changes.
 const ART = 'workout-coach:art', ARTS = { 8: '8-bit', mix: 'Blend', 16: '16-bit' }, artWanted = () => { const v = localStorage.getItem(ART); return Object.hasOwn(ARTS, v ?? '') ? v : '8'; };
 let artLoad = null, artFailed = false;

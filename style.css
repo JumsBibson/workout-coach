@@ -291,7 +291,7 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 #scene .home { image-rendering: pixelated; }
 /* Warm-up buttons and extras for the shakes and the rope */
 .z-jump { --l: #b8780a; } .z-cross { --l: #8a44c8; grid-column: span 3; } .z-twice { --l: #2f8a4a; grid-column: span 3; } #game .zone.soon:not(.on) { color: #fff; box-shadow: 0 0 0 3px var(--l); } .zone.soon:not(.on) svg { opacity: .7; }
-.stage > .pop { width: 80px; text-align: center; font: 16px var(--disp); color: #fff; text-shadow: 2px 2px 0 #12121f; pointer-events: none; z-index: 3; animation: pop .6s steps(8) both; } .pop.gold { color: #ffcb3d; } .pop.bad { color: #ff8a9a; } .pop.dim { font-size: 10px; color: #a9adc6; } @keyframes pop { to { translate: 0 -34px; opacity: 0; } }
+.stage > .pop { width: 80px; white-space: nowrap; text-align: center; font: 16px var(--disp); color: #fff; text-shadow: 2px 2px 0 #12121f; pointer-events: none; z-index: 3; animation: pop .6s steps(8) both; } .pop.gold { color: #ffcb3d; } .pop.bad { color: #ff8a9a; } .pop.dim { font-size: 10px; color: #a9adc6; } @keyframes pop { to { translate: 0 -34px; opacity: 0; } }
 .stage.rush { box-shadow: inset 0 0 0 5px #ffcb3d; }
 /* The boss hits back: three buttons under the lanes, a warning, and whatever it throws */
 #game.g-boss .stage { max-height: 630px; } .pads.three { grid-template: 1fr / repeat(3, 1fr); padding: 0 4px; } .pads.three .zone { grid-column: auto; grid-auto-flow: column; justify-content: center; gap: 8px; } .pads.three .zone b { font-size: 10px; } .z-block { --l: #3f7be0; } .z-counter { --l: #b8780a; }
@@ -313,3 +313,12 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 #up b { font: 13px/1.5 var(--disp); color: #ffcb3d; } #up p { line-height: 1.15; margin-top: 2px; } #up .grow { flex: 1 0 100%; } #up .btn { width: auto; flex: none; padding: 0 12px; background: #ffcb3d; color: #12121f; } #up .link { color: #c9cad6; flex: none; } .has-up main { padding-bottom: 210px; }
 .said { white-space: pre-wrap; overflow-wrap: anywhere; } .feed .link { overflow-wrap: anywhere; margin-right: 24px; } .feed .tag { display: inline-block; padding: 0 8px; background: #ffcb3d; color: #1a1a2e; }
 @media (max-width: 359px) { .chips.two-up .chip:has(svg, .hd) { gap: 6px; padding-left: 6px; padding-right: 4px; font-size: 14px; letter-spacing: -.5px; } }
+/* Robot rumble, penalty saves and the big lift */
+.flip { scale: -1 1; } .stage .turn, .stage .lean { position: relative; } .lean { transform-origin: 50% 100%; } .stage .shot { z-index: 2; } .pad-art { display: inline-flex; } .pads .pad-art.flip svg, .pads .pad-art.flip .hdp { scale: 1 1; }
+.pads.five .zone:nth-child(-n+2) { grid-column: span 3; } .z-pl, .z-kl, .z-hl, .z-ll { --l: #3f7be0; } .z-pr, .z-kr { --l: #2f8a4a; } .z-hr, .z-lr { --l: #e0344c; } .z-both, .z-mid { --l: #8a44c8; }
+.pads.heavy .zone:nth-child(n+4) { grid-column: span 3; } .heavy .z-left, .heavy .z-right { --l: #3f7be0; } .z-press { --l: #e0344c; } .z-pull { --l: #b8780a; } .z-dip { --l: #2f8a4a; } .heavy .z-right svg { scale: 1 1; }
+#game .mat.street { background: linear-gradient(#6f7599 0 4px, #3d4170 4px 14px, #23243f 14px); }
+.stage > .grass { width: 100%; background: repeating-linear-gradient(90deg, #2f7d3c 0 36px, #37893f 36px 72px); } .stage > .chalk { width: 100%; height: 4px; background: #f4f4e8; }
+.stage > .board { width: 100%; height: 28px; overflow: hidden; white-space: nowrap; background: #171730; box-shadow: 0 -3px 0 #ffcb3d; } .board b { font: 14px/28px var(--disp); color: #ffcb3d; }
+.stage > .net { box-sizing: border-box; border: 6px solid #f4f4e8; border-bottom: 0; box-shadow: 0 0 0 2px #12121f; background: repeating-linear-gradient(90deg, rgb(255 255 255 / .28) 0 2px, transparent 2px 14px), repeating-linear-gradient(rgb(255 255 255 / .28) 0 2px, transparent 2px 14px); } .net.bulge { background-size: 104% 106%; background-color: rgb(255 255 255 / .18); }
+.lean .disk { position: absolute; } .lean .disk > * { display: block; } .stage > .kilos { left: auto; right: 8px; top: 8px; padding: 6px 8px; font: 14px var(--disp); color: #ffcb3d; background: #171730; box-shadow: 0 0 0 3px #4d5080; }
