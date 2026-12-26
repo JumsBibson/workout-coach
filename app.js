@@ -1,6 +1,7 @@
 import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx, similar } from './program.js';
 import * as C from './coach.js';
 import { sprite, foeArt, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M, FITS, ROOMS, unlockedAt, nextUnlock } from './sprites.js';
+import { warmupFor } from './warm.js';
 import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
@@ -129,7 +130,7 @@ const activities = d => {
   }).join('');
 };
 function planList(w, light, d) {
-  return `<ul class="list">${C.usual(state, w).map((e, i) => {
+  return `<details data-keep="warm" ${ui.open?.warm ? 'open' : ''}><summary>Warm-up, about 5 minutes</summary><ul class="list">${warmList(w).map(m => warmRow(m, w)).join('')}</ul></details><ul class="list">${C.usual(state, w).map((e, i) => {
     const t = C.targetFor(state, e), why = t?.why || t?.note;
     return `<li class="item"><span class="fig">${sprite(e.id, w, state.look)}<span class="dim small">${C.setCount(e, light)}&times;${e.lo}-${e.hi}</span></span><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, C.setCount(e, light)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span>${d ? markBtn(i, false, e.name, `data-w="${w}" data-d="${d}"`) : ''}</li>`;
   }).join('')}</ul>${C.usual(state, w).some(e => !C.targetFor(state, e)) ? '<button class="btn" data-act="lifts">Enter my lifts</button>' : ''}`;
@@ -168,11 +169,21 @@ function viewToday() {
 const jotBox = (e, en) => { const last = C.logFor(state, e.id).filter(x => x.note && x.date <= state.active.date).pop(); return `<label>What did you do today?<textarea rows="2" maxlength="${C.NOTE}" data-jot placeholder="How it felt, what you changed">${esc(en.note || '')}</textarea></label>${last ? `<p class="dim small">Your note from ${C.longDate(last.date).slice(0, -5)}:</p><p class="wrote">${esc(last.note)}</p>` : ''}`; };
 const howTo = (e, open) => TIPS[e.id] ? `<details data-keep="tips" ${ui.open?.tips ?? open ? 'open' : ''}><summary>How to do it</summary><ul class="cues">${TIPS[e.id].map(t => `<li>${t}</li>`).join('')}</ul></details>` : '';
 const noteBox = e => `<label>Reminder for every time<input data-note="${e.id}" maxlength="200" autocomplete="off" value="${esc(state.notes[e.id] || '')}" placeholder="Seat height, grip, anything to remember"></label>`;
+// The movement warm-up, shown once at the start of a session. `warm` holds the moves ticked so far, or true once it is over.
+const warmList = w => { const me = state.me?.place ? state.me : null; return warmupFor(w, me ? kitOf(me) : new Set(['bands']), me ? sparing(me) : []); };
+const warming = a => !a.prior && a.warm !== true && a.date === today() && !a.entries.some(x => x.sets.length || x.done);
+const warmRow = (m, w, tick = '') => `<li class="${tick ? 'pair' : 'item'}">${tick ? '<div class="item">' : ''}${sprite(m.pose, w, state.look, 48)}<span class="grow"><b>${m.name}</b><span>${m.amount}</span><br><span class="dim small">${m.tip}</span></span>${tick ? '</div>' + tick : ''}</li>`;
+function warmCard(a) {
+  const did = Array.isArray(a.warm) ? a.warm : [];
+  return `<section class="card lift"><h2>Warm up</h2><p class="dim">About 5 minutes. Keep it easy, and leave out anything that hurts.</p>
+    <ul class="list">${warmList(a.workout).map(m => { const on = did.includes(m.id); return warmRow(m, a.workout, `<button class="tick" role="checkbox" aria-checked="${on}" aria-label="${m.name} done" data-act="warmtick" data-id="${m.id}">${tickBox(on)}</button>`); }).join('')}</ul>
+    <button class="btn main" data-act="warmdone">${did.length ? 'Start lifting' : 'Skip the warm-up'}</button></section>`;
+}
 // Only for the first two lifts, and only until the first set is logged.
 function warmHtml(e, w) {
   const a = state.active, list = C.warmups(e, w, a.cur === 0);
   if (!list.length) return '';
-  return `<p><b>Warm up first</b></p><ul class="cues">${list.map(s => { const p = e.bar && s.w > e.bar ? C.plates(s.w, e.bar) : null; return `<li>${e.unit === 'body' && !s.w ? 'Bodyweight' : e.bar === s.w ? `Empty bar (${s.w} kg)` : C.weightText(e, s.w)} x ${s.r}${p ? ` <span class="dim">(${p.join(' + ')} each side)</span>` : ''}</li>`; }).join('')}</ul><p class="dim small">Easy reps with a short rest between. Don't log these.</p>`;
+  return `<p><b>Lighter sets first</b></p><ul class="cues">${list.map(s => { const p = e.bar && s.w > e.bar ? C.plates(s.w, e.bar) : null; return `<li>${e.unit === 'body' && !s.w ? 'Bodyweight' : e.bar === s.w ? `Empty bar (${s.w} kg)` : C.weightText(e, s.w)} x ${s.r}${p ? ` <span class="dim">(${p.join(' + ')} each side)</span>` : ''}</li>`; }).join('')}</ul><p class="dim small">Easy reps with a short rest between. Don't log these.</p>`;
 }
 const wantsWarm = (e, i) => i < 2 && (e.main || e.compound) && !state.active.entries[i].sets.length && !state.active.entries[i].done;
 function draft(i, k) {
@@ -184,7 +195,8 @@ function draft(i, k) {
 function viewSession() {
   const a = state.active, i = a.cur, e = i >= 0 ? activeEx(i) : null, total = a.entries.reduce((n, _, k) => n + need(k), 0), got = a.entries.reduce((n, x, k) => n + (x.done ? need(k) : Math.min(x.sets.length, need(k))), 0);
   let card;
-  if (e) {
+  if (warming(a)) card = warmCard(a);
+  else if (e) {
     const en = a.entries[i], n = need(i), k = ui.edit ?? (en.done ? n : en.sets.length), full = k >= n, v = full ? null : draft(i, k), t = C.targetFor(state, e), base = sessionEx(a)[i];
     const prev = C.historyFor(state, e.id).pop();
     const lastIso = !e.compound && k === n - 1;
@@ -925,7 +937,13 @@ const ACT = {
   edit: d => { ui.edit = +d.j; render(); },
   unedit: () => { ui.edit = null; render(); },
   delset: () => { const en = state.active.entries[state.active.cur]; en.sets.splice(ui.edit, 1); delete en.mark; delete en.done; ui.edit = null; ui.doneMsg = null; save(); render(); },
-  go: d => { state.active.cur = +d.i; ui.edit = ui.doneMsg = null; save(); render(true); },
+  warmtick: d => {
+    const a = state.active, did = Array.isArray(a.warm) ? a.warm : []; a.warm = did.includes(d.id) ? did.filter(x => x !== d.id) : [...did, d.id];
+    if (warmList(a.workout).every(m => a.warm.includes(m.id))) { a.warm = true; ui.doneMsg = ['Warmed up', 'Your first lift is ready.']; }
+    save(); render(a.warm === true);
+  },
+  warmdone: () => { state.active.warm = true; save(); render(true); },
+  go: d => { state.active.warm = true; state.active.cur = +d.i; ui.edit = ui.doneMsg = null; save(); render(true); },
   rest: d => { const a = state.active; if (!a) return; a.restEnd = +d.n ? Math.max(a.restEnd, +d.n > 0 ? Date.now() : 0) + d.n * 1000 : null; if (+d.n > 0) beeped = false; save(); tick(); },
   mark: async d => {
     unlockAudio();

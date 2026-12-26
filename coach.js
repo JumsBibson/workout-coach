@@ -525,6 +525,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   if (isDate(p.deficitStart)) s.plan.deficitStart = p.deficitStart;
   if (Array.isArray(p.daily)) s.plan.daily = p.daily.filter(x => Array.isArray(x) && x.length === 2);
   if (!goodSession(raw.active)) s.active = null;
+  else if (s.active.warm !== true) { if (Array.isArray(s.active.warm)) s.active.warm = s.active.warm.filter(x => typeof x === 'string').slice(0, 20); else delete s.active.warm; }
   for (const x of [...s.sessions, ...(s.active ? [s.active] : [])]) for (const e of x.entries) if (typeof e.note === 'string' && e.note.trim()) e.note = e.note.slice(0, NOTE); else delete e.note;
   return s;
 }

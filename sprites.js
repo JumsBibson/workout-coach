@@ -401,6 +401,7 @@ const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
   { S: [12, 13], H: [12, 20], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [13, 8], E: [15, 16], W: [16, 13], behind: matK },
   { S: [20, 18], H: [16, 23], K: [13, 28], F: [6, 29], toe: [-.5, 0], D: [23, 14], E: [22, 21], W: [24, 18], behind: matK }] });
+POSES.stroll = POSES.walk.map(({ kit, ...p }) => ({ ...p, E2: [10, 15], W2: [9, 19] })); // the same walk without the dog
 export const SPRITES = Object.keys(POSES);
 
 export const season = { hat: null }; // everyone wears this hat while it is set: santa, witch or party
