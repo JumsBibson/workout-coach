@@ -1,5 +1,5 @@
 // Turns someone's answers into a training week, calories and protein.
-import { LIB } from './program.js';
+import { LIB, NAMES, focus, bigLift } from './program.js';
 import { matchActivity, matchInjury } from './match.js';
 
 export const GOALS = { lose: 'Lose fat', build: 'Build muscle', strong: 'Get stronger', fit: 'Keep fit' };
@@ -10,7 +10,7 @@ export function ageOn(dob, today) {
   return today.slice(0, 4) - m[1] - (today.slice(5) < dob.slice(5) ? 1 : 0);
 }
 export const LEVELS = { fresh: 'New to it', some: '6 months to 2 years', exp: 'More than 2 years' };
-export const MODES = { full: 'Full workout plan', moves: 'Just my activities and meals' };
+export const MODES = { full: 'Full workout plan', own: 'Build my own workouts', moves: 'Just my activities and meals' };
 export const PLACES = { gym: 'Full gym', home: 'Some equipment', none: 'No equipment' };
 export const KIT = { dumbbells: 'Dumbbells', bench: 'Bench', barbell: 'Barbell and plates', rack: 'Squat rack', pullbar: 'Pull-up bar', bands: 'Resistance bands', machines: 'Cables and machines' };
 export const SORE = { k: 'Knees', b: 'Lower back', s: 'Shoulders', n: 'Neck', e: 'Elbows', w: 'Wrists or hands', h: 'Hips or hamstrings', a: 'Ankles or feet', c: 'Stomach or ribs' };
@@ -119,11 +119,40 @@ export function buildPlan(a) {
   for (const w of splitFor(a)) ex[w] ||= exercises(w, a);
   return { ex, week };
 }
+// Workouts someone put together themselves: [{ name, days, ex: [{ id, sets, lo, hi }] }].
+export const OWN_MAX = 6, OWN_EX = 12, OWN_NAME = 18;
+const SLOTS = { lower: 'legs lowerA lowerB', push: 'push upperA upperB', pull: 'pull upperA upperB', upper: 'upperA upperB push pull', full: 'fullA fullB fullC' };
+export function ownPlan(build) {
+  const ex = {}, names = {}, week = Array(7).fill('rest'), all = Object.keys(NAMES);
+  build.forEach((w, i) => {
+    const k = [...SLOTS[focus(w.ex.map(e => e.id))].split(' '), ...all].find(x => !ex[x]); let big = 0;
+    ex[k] = w.ex.map(e => { const compound = bigLift(e.id); return { id: e.id, sets: e.sets, lo: e.lo, hi: e.hi, main: compound && ++big <= 2, compound, swaps: [] }; });
+    names[k] = cleanText(w.name, OWN_NAME) || `Workout ${i + 1}`;
+    for (const d of w.days) week[d] = k;
+  });
+  return { ex, week, names };
+}
+export function ownProblem(build) {
+  const name = (w, i) => cleanText(w.name, OWN_NAME) || `Workout ${i + 1}`, seen = new Set();
+  for (const [i, w] of build.entries()) {
+    if (!w.ex.length) return `Add an exercise to ${name(w, i)}.`;
+    if (!w.days.length) return `Pick a day for ${name(w, i)}.`;
+    if (seen.has(name(w, i).toLowerCase())) return `Two workouts are called ${name(w, i)}. Rename one.`; seen.add(name(w, i).toLowerCase());
+  }
+  return '';
+}
 export const listOf = areas => areas.map(s => SORE[s].toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' and $1');
-export function reasons(a) {
+export function reasons(a, plan) {
   const r = [], c = calories(a), n = a.days.length;
   const food = a.goal === 'lose' && !c.cut ? 'Food is set to keep your weight steady rather than lose, which is the safer choice for your age or weight.' : `About ${c.kcal} calories and ${c.protein} g protein a day.`;
   if (a.mode === 'moves') return ['No workouts to follow. Just tick off what you do.', 'Do everything you planned for the week to level up.', 'Meals follow your week, with more food on harder days.', food];
+  if (a.mode === 'own') {
+    const areas = sparing(a), hit = [...new Set(Object.values(plan.ex).flat().map(e => e.id))].filter(id => [...LIB[id].avoid].some(t => areas.includes(t))), doc = (a.hurt || []).filter(h => matchInjury(h).doctor);
+    r.push(`${n} training day${n > 1 ? 's' : ''} a week, set up your way.`, 'Hit the top of your reps on every set and the weight goes up next time.', 'Every workout starts with a warm-up to match.');
+    if (hit.length) r.push(`These load your ${listOf(areas)}: ${hit.map(id => LIB[id].name.toLowerCase()).join(', ')}. Go light, or go back and swap them.`);
+    if (doc.length) r.push(`You mentioned ${doc.join(', ')}. Check with a doctor or physio before you start.`);
+    return [...r, food];
+  }
   r.push(n <= 3 ? `${n} days a week, so every session trains your whole body.` : n === 4 ? '4 days a week, split into upper and lower body.' : `${n} days a week, split so each muscle rests before it works again.`);
   r.push({ gym: 'Uses the full gym.', home: 'Only uses the equipment you have.', none: 'No equipment needed. You progress by adding reps.' }[a.place]);
   if (a.level === 'fresh') r.push('Starts with simpler lifts and fewer sets while you learn the movements.');

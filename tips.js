@@ -79,3 +79,64 @@ bar-curl|Hands about shoulder width|Keep your elbows still|Stand tall instead of
 cable-curl|Stand a step back from the machine|Keep your elbows by your sides|Lower slowly to straight arms
 leg-raise|Press your lower back into the floor|Lower your legs only as far as your back stays flat|Bend your knees to make it easier
 `.trim().split('\n').map(l => { const [id, ...t] = l.split('|'); return [id, t]; }));
+// How to hold it: which way your palms face and how far apart your hands go. Shown first, above the cues.
+export const GRIP = Object.fromEntries(`
+bench|Palms facing your feet, hands a bit wider than your shoulders. Your forearms should be upright when the bar is on your chest. Wrap your thumbs around the bar
+decline|Palms facing your feet, hands a bit wider than your shoulders. Wrap your thumbs around the bar
+incline-bar|Palms facing your feet, hands a bit wider than your shoulders. Wrap your thumbs around the bar
+db-bench|Palms facing your feet, or turned slightly in if that's kinder on your shoulders
+incline-db|Palms facing your feet, or turned slightly in if that's kinder on your shoulders
+db-fly|Palms facing each other
+chest-press|Use the handles level with mid-chest, wrists straight. Palms down works your chest most. Palms facing each other is often easier on your shoulders
+pec-fly|Palms facing each other or forward, depending on the handles. Hold them lightly
+dips|Palms facing in, hands just outside your hips, wrists straight
+pushup|Hands flat, a bit wider than your shoulders, fingers pointing forward
+inc-pushup|Hands flat, a bit wider than your shoulders, fingers pointing forward
+close-pushup|Hands flat under your shoulders, fingers pointing forward
+pike|Hands flat, about shoulder width, fingers pointing forward
+cs-row|Palms facing each other, dumbbells hanging straight down from your shoulders
+db-row|Palm facing your body
+cable-row|With the V handle, palms face each other. With a straight bar, palms down and hands shoulder width
+machine-row|Palms facing each other is easiest on the shoulders. Palms down works your upper back more
+bar-row|Palms facing you, hands just wider than your shoulders
+band-row|Palms facing each other, one end of the band in each hand
+pullup|Palms facing away from you, hands a bit wider than your shoulders. Wrap your thumbs around the bar. Palms facing you makes it a chin-up, which uses your biceps more
+chinup|Palms facing you, hands about shoulder width. Wrap your thumbs around the bar
+pulldown|Palms facing away from you, hands a bit wider than your shoulders. There's no need to go right to the ends of the bar
+close-pulldown|Palms facing each other on the V handle. On a straight bar, palms facing you and hands shoulder width
+band-pulldown|Palms facing each other or forward, hands about shoulder width
+ohp|Palms facing forward, hands just outside your shoulders, with your forearms upright. Rest the bar on the heel of your hand
+machine-press|Palms facing forward, or facing each other if that's kinder on your shoulders
+db-press|Palms facing forward, or turned slightly in if that's kinder on your shoulders
+lateral|Palms facing your body at the bottom and the floor at the top
+cable-lateral|Palm facing your body. With one cable, hold the handle on the far side so it runs across you
+band-lateral|Palms facing your body at the bottom and the floor at the top
+face-pull|Hold the ends of the rope with your thumbs pointing back at you
+rear-fly|Palms facing each other
+rev-fly|Palms facing each other or down, whichever your machine allows
+pull-apart|Palms facing down, hands about shoulder width
+pushdown|On a bar, palms down and hands about shoulder width. On a rope, palms facing each other
+db-tri|Both palms flat against the underside of the top plate, thumbs around the handle
+cable-tri|On a rope, palms facing each other
+skull|Palms facing each other
+curl|Palms facing forward at the bottom and your shoulders at the top. Or start with them facing in and turn them as you lift
+hammer|Palms facing each other the whole way, like holding a hammer
+bar-curl|Palms facing up, hands about shoulder width. On a bent bar, use the angled parts if a straight bar hurts your wrists
+cable-curl|Palms facing up, hands about shoulder width
+band-curl|Palms facing up, one end of the band in each hand
+squat|Palms facing forward, hands just outside your shoulders, as close as is comfortable. Pull the bar tight onto your upper back
+front-squat|Fingers under the bar just outside your shoulders, palms up. Or cross your arms and rest your hands on top
+smith-squat|Palms facing forward, hands just outside your shoulders
+goblet|Cup the top end of one dumbbell with both palms
+hip-thrust|Palms down, hands just outside your hips, to keep the bar steady
+rdl|Palms facing you, hands just outside your legs
+db-rdl|Palms facing your legs, dumbbells in front of you
+sl-rdl|Palm facing your leg
+deadlift|Palms facing you, hands just outside your legs. If your grip gives out on heavy sets, use lifting straps
+trap-bar|Palms facing in, holding the middle of each handle
+split-squat|Palms facing in, dumbbells hanging by your sides
+lunge|Palms facing in, dumbbells hanging by your sides
+db-calf|Palms facing in, dumbbells hanging by your sides
+crunch|Palms facing each other, one end of the rope beside each ear
+knee-raise|Palms facing away from you, hands about shoulder width
+`.trim().split('\n').map(l => l.split('|')));

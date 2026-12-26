@@ -1,6 +1,6 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
-import { SPORTS, poseOf, addOwn, calories, cleanAnswers } from './plan.js';
+import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME } from './plan.js';
 import { LOOT, PRICE, TEAM, EGGS, EGG, eggChance, stageFor, kitchen, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
 import { baseTargets, cleanFood, cleanMate, okLink } from './meals.js';
@@ -45,7 +45,7 @@ export function remindersFor(state, now, time, days = 42) {
     if (at <= now || beforeStart(state, date) || (full[monday(date)] ??= weekProgress(state, date).full) || state.active?.date === date) continue;
     const acts = (state.planFrom && date < state.planFrom ? [] : activitiesOn(state, date)).filter(id => !didActivity(state, id, date)).map(id => SPORTS[id].name), lift = PROGRAM[w] && !state.sessions.some(s => s.done && s.date === date) && still(date, w);
     if (!lift && !acts.length) continue;
-    const title = `${[...(lift ? [NAMES[w]] : []), ...acts].join(' and ')} today`;
+    const title = `${[...(lift ? [PROGRAM[w].name] : []), ...acts].join(' and ')} today`;
     out.push({ date, at: Math.floor(at / 1000), title, body: lift ? nudge(state, date, first) : 'Tick it off when you’re done.' });
   }
   return out;
@@ -435,7 +435,7 @@ export function toMarkdown(state, today) {
   L.push('## Log', '');
   const byId = loggedExercises(state);
   for (const s of finished(state).reverse()) {
-    L.push(`### ${longDate(s.date)}: ${NAMES[s.workout]}${s.light ? ' (lighter week)' : ''}`, '', '| Exercise | Sets | Note |', '|---|---|---|');
+    L.push(`### ${longDate(s.date)}: ${s.name || NAMES[s.workout]}${s.light ? ' (lighter week)' : ''}`, '', '| Exercise | Sets | Note |', '|---|---|---|');
     for (const en of s.entries) { const e = byId.get(en.id); if (e && (en.sets.length || en.done || en.note)) L.push(`| ${e.name} | ${en.sets.length ? setsText(e, en.sets) : en.done ? 'Done, no weight logged' : 'Not completed'} | ${flat(en.note || '')} |`); }
     if (s.note) L.push('', s.note.replace(/\n/g, ' '));
     L.push('');
@@ -503,10 +503,11 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.sports = Array.isArray(raw.sports) ? [...new Set(raw.sports)].filter(k => Object.hasOwn(SPORTS, k)) : ['pilates'];
   s.sportDays = Object.fromEntries(Object.entries(obj(raw.sportDays)).filter(([k, v]) => Object.hasOwn(SPORTS, k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(d => n(d, 0, 6))]));
   s.program = goodProgram(raw.program) ? raw.program : null;
+  if (s.program?.names !== undefined) s.program = { ...s.program, names: Object.fromEntries(Object.entries(obj(s.program.names)).filter(([k]) => Object.hasOwn(NAMES, k)).map(([k, v]) => [k, cleanText(v, OWN_NAME)]).filter(([, v]) => v)) };
   s.planFrom = isDate(raw.planFrom) ? raw.planFrom : null;
   s.banked = Array.isArray(raw.banked) ? raw.banked.filter(isDate) : [];
   const me = raw.me ? cleanAnswers(raw.me) : null;
-  s.me = me && me.sex && me.age && me.cm && me.kg && me.goal && (me.mode === 'moves' || (me.level && me.place && me.days.length > 1)) ? me : null;
+  s.me = me && me.sex && me.age && me.cm && me.kg && me.goal && (me.mode === 'moves' || (me.mode === 'own' && me.place && me.days.length) || (me.level && me.place && me.days.length > 1)) ? me : null;
   s.onboarded = raw.onboarded === true;
   s.look = cleanLook(raw.look);
   s.food = cleanFood(raw.food); s.mate = cleanMate(raw.mate); s.pair = okLink(raw.pair) ? raw.pair : null;
@@ -526,6 +527,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   if (Array.isArray(p.daily)) s.plan.daily = p.daily.filter(x => Array.isArray(x) && x.length === 2);
   if (!goodSession(raw.active)) s.active = null;
   else if (s.active.warm !== true) { if (Array.isArray(s.active.warm)) s.active.warm = s.active.warm.filter(x => typeof x === 'string').slice(0, 20); else delete s.active.warm; }
+  for (const x of [...s.sessions, ...(s.active ? [s.active] : [])]) { const own = cleanText(x.name, OWN_NAME); if (own) x.name = own; else delete x.name; }
   for (const x of [...s.sessions, ...(s.active ? [s.active] : [])]) for (const e of x.entries) if (typeof e.note === 'string' && e.note.trim()) e.note = e.note.slice(0, NOTE); else delete e.note;
   return s;
 }

@@ -2,14 +2,14 @@ import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx
 import * as C from './coach.js';
 import { sprite, foeArt, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M, FITS, ROOMS, unlockedAt, nextUnlock } from './sprites.js';
 import { warmupFor } from './warm.js';
-import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText } from './plan.js';
+import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText, ownPlan, ownProblem, OWN_MAX, OWN_EX } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Cloud from './cloud.js';
 import * as Remind from './remind.js';
 import { OWNER, TESTERS } from './config.js';
-import { TIPS } from './tips.js';
+import { TIPS, GRIP } from './tips.js';
 import { HATS, PETS, DECOR, LOOT, COIN, PRICE, GAMES, DASH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
 import { play } from './game.js';
 
@@ -62,7 +62,7 @@ function ask(title, text, ok) {
 }
 
 /* ---------- helpers ---------- */
-const sName = w => NAMES[w] || 'Rest';
+const sName = (w, s) => s ? s.name || NAMES[s.workout] : PROGRAM[w]?.name || NAMES[w] || 'Rest'; // a logged session keeps the name it had
 const partner = () => state.look.fem ? [PARTNER_M, 'him'] : [PARTNER, 'her'];
 const dayName = d => C.parse(d).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 const doneOn = d => state.sessions.find(s => s.done && s.date === d);
@@ -95,7 +95,7 @@ function weekStrip() {
   const m = C.monday(ui.day);
   return `<div class="week">${[...Array(7)].map((_, i) => {
     const d = C.addDays(m, i), done = doneOn(d), w = done?.workout || C.planFor(state, d);
-    return `<button class="day ${d === today() ? 'today' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === ui.day}" aria-label="${dayName(d)}, ${sName(w)}${done ? ', done' : ''}${state.sports.filter(a => C.didActivity(state, a, d)).map(a => `, ${SPORTS[a].name} done`).join('')}"><span>${'MTWTFSS'[i]} ${C.parse(d).getDate()}</span>${w === 'rest' && C.noLifts() && C.activitiesOn(state, d).length && !C.beforeStart(state, d) ? plateIcon('act', state.sports.some(a => C.didActivity(state, a, d)) ? 'done' : '') : w === 'rest' ? '<i class="rest"></i>' : plateIcon(w, done ? 'done' : '')}<i class="pil ${state.sports.some(a => C.didActivity(state, a, d)) ? 'on' : ''}"></i></button>`;
+    return `<button class="day ${d === today() ? 'today' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === ui.day}" aria-label="${dayName(d)}, ${sName(w, done)}${done ? ', done' : ''}${state.sports.filter(a => C.didActivity(state, a, d)).map(a => `, ${SPORTS[a].name} done`).join('')}"><span>${'MTWTFSS'[i]} ${C.parse(d).getDate()}</span>${w === 'rest' && C.noLifts() && C.activitiesOn(state, d).length && !C.beforeStart(state, d) ? plateIcon('act', state.sports.some(a => C.didActivity(state, a, d)) ? 'done' : '') : w === 'rest' ? '<i class="rest"></i>' : plateIcon(w, done ? 'done' : '')}<i class="pil ${state.sports.some(a => C.didActivity(state, a, d)) ? 'on' : ''}"></i></button>`;
   }).join('')}</div>`;
 }
 function alerts() {
@@ -159,7 +159,7 @@ function viewToday() {
   return `<div class="stack">
     <div class="row between"><button class="link" data-act="day" data-d="${C.addDays(d, -7)}">Previous week</button>${d !== t ? `<button class="link" data-act="day" data-d="${t}">Today</button>` : ''}<button class="link" data-act="day" data-d="${C.addDays(d, 7)}">Next week</button></div>
     ${weekStrip()}
-    <div class="hero" data-s="${moves ? 'act' : w}">${plateIcon(moves ? 'act' : w, 'big')}<div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${moves ? moves : done || p ? sName(w) : C.beforeStart(state, d) ? 'Not started' : 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
+    <div class="hero" data-s="${moves ? 'act' : w}">${plateIcon(moves ? 'act' : w, 'big')}<div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${moves ? moves : done || p ? sName(w, done) : C.beforeStart(state, d) ? 'Not started' : 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
     ${alerts()}${activities(d)}${body}
     ${done || C.noLifts() ? '' : `<label>Change this day<select data-act="plan" data-d="${d}">${[...Object.keys(PROGRAM), 'rest'].map(k => `<option value="${k}" ${k === w ? 'selected' : ''}>${sName(k)}</option>`).join('')}</select></label>`}
   </div>`;
@@ -167,7 +167,7 @@ function viewToday() {
 
 /* ---------- session ---------- */
 const jotBox = (e, en) => { const last = C.logFor(state, e.id).filter(x => x.note && x.date <= state.active.date).pop(); return `<label>What did you do today?<textarea rows="2" maxlength="${C.NOTE}" data-jot placeholder="How it felt, what you changed">${esc(en.note || '')}</textarea></label>${last ? `<p class="dim small">Your note from ${C.longDate(last.date).slice(0, -5)}:</p><p class="wrote">${esc(last.note)}</p>` : ''}`; };
-const howTo = (e, open) => TIPS[e.id] ? `<details data-keep="tips" ${ui.open?.tips ?? open ? 'open' : ''}><summary>How to do it</summary><ul class="cues">${TIPS[e.id].map(t => `<li>${t}</li>`).join('')}</ul></details>` : '';
+const howTo = (e, open) => TIPS[e.id] ? `<details data-keep="tips" ${ui.open?.tips ?? open ? 'open' : ''}><summary>How to do it</summary>${GRIP[e.id] ? `<p><b>Grip:</b> ${GRIP[e.id]}.</p>` : ''}<ul class="cues">${TIPS[e.id].map(t => `<li>${t}</li>`).join('')}</ul></details>` : '';
 const noteBox = e => `<label>Reminder for every time<input data-note="${e.id}" maxlength="200" autocomplete="off" value="${esc(state.notes[e.id] || '')}" placeholder="Seat height, grip, anything to remember"></label>`;
 // The movement warm-up, shown once at the start of a session. `warm` holds the moves ticked so far, or true once it is over.
 const warmList = w => { const me = state.me?.place ? state.me : null; return warmupFor(w, me ? kitOf(me) : new Set(['bands']), me ? sparing(me) : []); };
@@ -224,7 +224,7 @@ function viewSession() {
     </section>`;
   } else card = `<section class="card lift"><h2>That's every set</h2><p>Finish to save the session and set your next targets.</p></section>`;
   return `<div class="stack" data-s="${a.workout}">
-    <div class="row between"><div><p class="dim">${dayName(a.date)}${a.light ? ', lighter week' : ''}</p><h1>${sName(a.workout)}</h1></div><span class="count">${got}/${total}</span></div>
+    <div class="row between"><div><p class="dim">${dayName(a.date)}${a.light ? ', lighter week' : ''}</p><h1>${sName(a.workout, a)}</h1></div><span class="count">${got}/${total}</span></div>
     ${bar(got, total)}
     ${ui.doneMsg ? note('good', ui.doneMsg[0], ui.doneMsg[1]) : ''}
     ${card}
@@ -304,7 +304,7 @@ function viewProgress() {
     <div class="card"><h2>${e.unit === 'reps' ? 'Best set' : 'Estimated one-rep max'}</h2>${bw == null ? '<p class="dim">Log your body weight first so this can include it.</p>' : chart(pts, e.unit === 'reps' ? 'reps' : e.unit === 'stack' ? '(stack)' : 'kg')}${e.unit === 'reps' ? '' : `<p class="dim small">Worked out from your best set each session${e.unit === 'body' ? ', using your latest body weight' : ''}. Good for spotting a trend, not a number to attempt.</p>`}</div>
     <div class="card"><h2>History</h2><p>Next: ${targetLine(e)}</p>${best ? `<p><b>Personal best:</b> ${C.setsText(e, [best])} on ${C.longDate(best.date).slice(4)}</p>` : ''}${log.length ? `<table><tr><th>Date</th><th>Sets and notes</th></tr>${[...log].reverse().map(x => `<tr><td>${C.longDate(x.date).slice(4, -5)}</td><td>${x.sets.length ? C.setsText(e, x.sets) : x.done ? 'Done, no weight logged' : 'Not completed'}${x.light ? ' <span class="dim">(lighter week)</span>' : ''}${wrote(x.note)}</td></tr>`).join('')}</table>` : '<p class="dim">Nothing logged yet.</p>'}</div>
     <div class="card stack">${noteBox(e)}${howTo(e, true)}</div>
-    <h2>Sessions</h2>${past.length ? `<ul class="list">${past.map(s => `<li><button class="item" data-act="open" data-d="${s.date}"><span><b>${sName(s.workout)}</b><span class="dim small">${dayName(s.date)}</span></span><span class="count">${s.entries.reduce((n, x) => n + x.sets.length, 0)} sets</span></button></li>`).join('')}</ul>` : '<p class="dim">Finished sessions show up here.</p>'}
+    <h2>Sessions</h2>${past.length ? `<ul class="list">${past.map(s => `<li><button class="item" data-act="open" data-d="${s.date}"><span><b>${sName(s.workout, s)}</b><span class="dim small">${dayName(s.date)}</span></span><span class="count">${s.entries.reduce((n, x) => n + x.sets.length, 0)} sets</span></button></li>`).join('')}</ul>` : '<p class="dim">Finished sessions show up here.</p>'}
     ${acts.length ? `<div class="card"><h2>Activities</h2><table><tr><th>Date</th><th>Activity</th></tr>${acts.slice(0, 60).map(([d, id]) => `<tr><td>${C.longDate(d).slice(0, -5)}</td><td>${SPORTS[id].name}${wrote(C.activityNote(state, id, d))}</td></tr>`).join('')}</table></div>` : ''}
   </div>`;
 }
@@ -743,7 +743,7 @@ function viewMore() {
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>` : ''}
     ${artCard()}
     ${remindCard()}${alertCard()}
-    <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button></div>
+    <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button><button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
@@ -768,7 +768,7 @@ function scene() {
   const s = $('#scene'), key = sceneKey(), going = s.classList.contains('go');
   document.body.classList.toggle('at-welcome', ui.setup?.step === 0 && !ui.acct);
   if (going) return;
-  s.hidden = !ui.setup || !!ui.acct;
+  s.hidden = !ui.setup || !!ui.acct || !!ui.setup.only;
   if (ui.setup && key !== sceneLook) { s.innerHTML = Q.sceneArt(state.look); sceneLook = key; s.classList.toggle('room16', !!hd16()); }
 }
 // Add what was typed under "Other". Returns false, and says why, if it can't be used.
@@ -808,7 +808,7 @@ function render(top) {
   if (ui.acct) { $('#app').innerHTML = viewAccount(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   if (ui.setup) {
     try { sessionStorage.setItem(DRAFT, JSON.stringify(ui.setup.redo ? {} : { ...ui.setup, look: state.look })); } catch { /* only a convenience */ }
-    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, redo: ui.setup.redo, art: artWanted(), artName: ARTS[artWanted()], artBusy: !!artLoad, artFailed: artWanted() !== '8' && artFailed, online: Cloud.ready(), email: Cloud.account()?.email });
+    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, open: ui.open, redo: ui.setup.redo, art: artWanted(), artName: ARTS[artWanted()], artBusy: !!artLoad, artFailed: artWanted() !== '8' && artFailed, online: Cloud.ready(), email: Cloud.account()?.email });
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
@@ -852,7 +852,7 @@ function tick() {
   const left = Math.ceil((end - Date.now()) / 1000);
   if (left < -300) { state.active.restEnd = null; save(); el.hidden = true; return; }
   if (left <= 0 && !beeped) { beeped = true; beep(); }
-  if (el.hidden || !el.firstChild) el.innerHTML = '<div class="in"><strong></strong><button data-act="rest" data-n="-15">-15</button><button data-act="rest" data-n="15">+15</button><button data-act="rest" data-n="0">Skip</button></div>';
+  if (el.hidden || !el.firstChild) el.innerHTML = '<div class="in"><strong></strong><button data-act="rest" data-n="-15">-15</button><button data-act="rest" data-n="15">+15</button><button data-act="rest" data-n="0">Done</button></div>';
   el.hidden = false; el.classList.toggle('over', left <= 0);
   el.querySelector('strong').textContent = left > 0 ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` : 'Go';
 }
@@ -904,6 +904,8 @@ function unfill(en) { if (en.mark !== undefined) en.sets.length = Math.min(en.se
 
 /* ---------- actions ---------- */
 const readNum = sel => { const v = $(sel).value.trim().replace(',', '.').replace('\u2212', '-'); return v === '' ? NaN : Number(v); };
+// The current workouts in the shape the builder edits, with any lasting swaps already made.
+const myBuild = () => { const l = Object.keys(PROGRAM).map(k => ({ name: PROGRAM[k].name, days: WEEK.flatMap((w, i) => w === k ? [i] : []), ex: C.usual(state, k).map(e => ({ id: e.id, sets: e.sets, lo: e.lo, hi: e.hi })).filter(e => LIB[e.id]) })).filter(w => w.ex.length).slice(0, OWN_MAX); return l.length ? l : undefined; };
 const ACT = {
   tab: d => { ui.tab = d.t; if (d.t === 'meals' || d.t === 'mate') pair(); if (d.t === 'today' || d.t === 'meals') ui.day = today(); ui.edit = null; render(true); },
   day: d => { ui.day = d.d; render(); },
@@ -912,7 +914,7 @@ const ACT = {
   start: d => {
     if (doneOn(d.d)) return toast('That day already has a session. Edit it instead.');
     unlockAudio();
-    state.active = { id: String(Date.now()), date: d.d, workout: d.w, ...(state.program && { plan: state.program.ex[d.w] }), light: C.isLight(state, d.d), note: '', cur: 0, restEnd: null, entries: C.usual(state, d.w).map(e => ({ id: e.id, ...(e.id !== e.baseId && { sub: e.baseId }), sets: [] })) };
+    state.active = { id: String(Date.now()), date: d.d, workout: d.w, ...(PROGRAM[d.w].name !== NAMES[d.w] && { name: PROGRAM[d.w].name }), ...(state.program && { plan: state.program.ex[d.w] }), light: C.isLight(state, d.d), note: '', cur: 0, restEnd: null, entries: C.usual(state, d.w).map(e => ({ id: e.id, ...(e.id !== e.baseId && { sub: e.baseId }), sets: [] })) };
     ui.edit = ui.doneMsg = null; save(); navigator.storage?.persist?.(); render(true);
   },
   bump: d => {
@@ -1059,7 +1061,7 @@ const ACT = {
     const a = state.active, got = a.entries.some(x => x.sets.length || x.done), missing = a.entries.filter((x, i) => !isDone(i)).length;
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
-    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.plan && { plan: a.plan }), light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
+    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.name && { name: a.name }), ...(a.plan && { plan: a.plan }), light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
     a.entries.forEach(x => { if (x.sets.length && !a.light && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
     state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true); toast('Session saved. Next targets are set.'); checkBadges();
   },
@@ -1083,7 +1085,7 @@ const ACT = {
     const s = state.sessions.find(x => x.id === d.id); if (!s) return;
     state.sessions = state.sessions.filter(x => x !== s);
     const entries = sessionEx(s).map(b => { const en = C.entryFor(s, b); return en ? { ...en, sets: en.sets.map(x => ({ ...x })) } : { id: b.id, sets: [] }; });
-    state.active = { id: s.id, date: s.date, workout: s.workout, light: !!s.light, note: s.note || '', ...(s.plan && { plan: s.plan }), cur: 0, restEnd: null, entries, prior: s };
+    state.active = { id: s.id, date: s.date, workout: s.workout, ...(s.name && { name: s.name }), light: !!s.light, note: s.note || '', ...(s.plan && { plan: s.plan }), cur: 0, restEnd: null, entries, prior: s };
     save(); render(true);
   },
   activity: d => {
@@ -1116,13 +1118,39 @@ const ACT = {
     if (state.active) return toast('Finish the current session first.');
     const m = state.me, kg = C.latestWeight(state);
     ui.oldLook = { ...state.look };
-    ui.setup = Q.newSetup({ ...(m || {}), redo: true, name: state.name, cm: m?.cm ?? state.plan.heightCm ?? '', kg: kg ?? m?.kg ?? '', ...Q.splitDob(state.dob, state.birthday), target: m?.target ?? state.plan.goalHigh ?? '', own: [...state.own], sports: [...state.sports], sportDays: structuredClone(state.sportDays), diet: state.food.diet, avoid: [...state.food.avoid] });
+    ui.setup = Q.newSetup({ ...(m || {}), redo: true, build: myBuild(), name: state.name, cm: m?.cm ?? state.plan.heightCm ?? '', kg: kg ?? m?.kg ?? '', ...Q.splitDob(state.dob, state.birthday), target: m?.target ?? state.plan.goalHigh ?? '', own: [...state.own], sports: [...state.sports], sportDays: structuredClone(state.sportDays), diet: state.food.diet, avoid: [...state.food.avoid] });
     render(true);
+  },
+  // Straight to the builder, without the other questions, for anyone whose equipment we already know.
+  ownedit: () => {
+    if (state.active) return toast('Finish the current session first.');
+    if (state.me && !state.me.place) { ACT.redo(); ui.setup.mode = 'own'; return; }
+    ui.setup = Q.newSetup({ ...(state.me || { place: 'gym' }), redo: true, only: true, mode: 'own', build: myBuild(), step: Q.BUILD }); render(true);
+  },
+  own: async d => {
+    const q = ui.setup, w = q.build[+d.i], v = +d.v;
+    if (d.do === 'day') { const on = w.days.includes(v); q.build.forEach(x => { x.days = x.days.filter(y => y !== v); }); if (!on) w.days.push(v); }
+    if (d.do === 'pick') q.pick = +d.i;
+    if (d.do === 'done') q.pick = null;
+    if (d.do === 'add') q.build.push({ name: '', days: [], ex: [] });
+    if (d.do === 'drop' && w.ex.length && !await ask('Remove this workout?', 'Its exercises are taken off your list. Nothing you have logged is lost.', 'Remove')) return;
+    if (d.do === 'drop') q.build.splice(+d.i, 1);
+    if (d.do === 'up') w.ex.splice(v - 1, 0, ...w.ex.splice(v, 1));
+    if (d.do === 'cut') w.ex.splice(v, 1);
+    if (d.do === 'ex') { const at = w.ex.findIndex(x => x.id === d.v); if (at >= 0) w.ex.splice(at, 1); else if (w.ex.length >= OWN_EX) return toast(`${OWN_EX} exercises is the most for one workout.`); else w.ex.push(Q.ownEx(d.v, q.goal)); }
+    render(['pick', 'done'].includes(d.do)); if (d.do === 'done') $(`#own-${d.i}`)?.scrollIntoView({ block: 'start' });
+  },
+  ownsave: () => {
+    const q = ui.setup, bad = ownProblem(q.build), t = today(); if (bad) return toast(bad);
+    state.banked = C.fullWeeks(state); state.program = ownPlan(q.build); state.always = {}; state.planFrom = t; delete state.mdHead;
+    if (state.me) Object.assign(state.me, { mode: 'own', days: Q.ownDays(q) });
+    state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
+    useProgram(state.program); ui.setup = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0].ex[0].id; save(); render(true); toast('Your workouts are saved');
   },
   qdone: () => {
     const q = ui.setup, a = Q.answers(q), food = Q.calories(a), t = today();
     state.banked = C.fullWeeks(state);
-    Object.assign(state, { me: a, program: Q.buildPlan(a), always: {}, planFrom: t, dob: Q.dobOf(q), birthday: `${q.bm}-${q.bd}`, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
+    Object.assign(state, { me: a, program: Q.planOf(q, a), always: {}, planFrom: t, dob: Q.dobOf(q), birthday: `${q.bm}-${q.bd}`, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
     state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
     state.food = { ...state.food, kcal: food.kcal, protein: food.protein, diet: q.diet, avoid: q.avoid, swaps: {} }; delete state.food.tuned;
     state.plan = { heightCm: a.cm, ...(food.cut && a.target && { goalLow: a.target, goalHigh: a.target }) }; delete state.mdHead;
@@ -1208,6 +1236,7 @@ const ACT = {
   update: () => ui.update?.postMessage('update'),
 };
 const CHANGE = {
+  ownset: (d, v) => { const e = ui.setup.build[+d.i].ex[+d.j]; if (d.k === 'sets') e.sets = +v; else [e.lo, e.hi] = v.split('-').map(Number); keepDraft(); },
   remindtime: (d, v) => { if (v && Remind.on()) Remind.start(state, v).then(() => toast(`Reminders at ${v}`), () => toast('Saved. It will update when you have a signal.')); },
   plan: (d, v) => { v === WEEK[C.parse(d.d).getDay()] ? delete state.overrides[d.d] : state.overrides[d.d] = v; save(); render(); },
   diet: (d, v) => { state.food.diet = v; state.food.swaps = {}; save(); render(); },
@@ -1233,12 +1262,13 @@ const CHANGE = {
   },
   step: (d, v) => { const n = Number(v.replace(',', '.')); if (!(n >= .1 && n <= 100)) { toast('Use a number from 0.1 to 100.'); return; } state.steps[d.id] = n; save(); toast('Saved'); },
 };
+const keepDraft = () => { try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } };
 const showPlates = () => { const p = $('#plates'), h = $('#warm'), e = (p || h) && activeEx(state.active.cur); if (p) p.innerHTML = plateHtml(readNum('#w'), e.bar); if (h) h.innerHTML = warmHtml(e, readNum('#w')); };
 document.addEventListener('click', e => { const b = e.target.closest('button[data-act], #scene[data-act]'); if (b && !b.disabled) { e.preventDefault(); ACT[b.dataset.act]?.(b.dataset); } });
 document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
-document.addEventListener('input', e => { const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; try { if (!ui.setup.redo) sessionStorage.setItem(DRAFT, JSON.stringify({ ...ui.setup, look: state.look })); } catch { /* only a convenience */ } } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('input', e => { const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {

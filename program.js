@@ -148,17 +148,31 @@ const MOVES = [
   'pullup chinup pulldown close-pulldown band-pulldown', 'ohp db-press machine-press pike', 'lateral cable-lateral band-lateral', 'face-pull rev-fly rear-fly pull-apart',
   'pushdown cable-tri db-tri skull close-pushup dips', 'curl hammer bar-curl cable-curl band-curl', 'crunch floor-crunch knee-raise leg-raise dead-bug',
 ].map(l => l.split(' '));
+// The same lists by body part, for people picking their own exercises. An exercise shows once, under the first part it belongs to.
+export const PARTS = Object.entries({ Legs: [0, 1, 2, 3, 4, 5], Chest: [6], Back: [7, 8], Shoulders: [9, 10, 11], Arms: [12, 13], Core: [14] })
+  .reduce((out, [name, at]) => { const seen = new Set(Object.values(out).flat()); out[name] = [...new Set(at.flatMap(i => MOVES[i]))].filter(x => !seen.has(x)); return out; }, {});
+const PULL = new Set([7, 8, 11, 13].flatMap(i => MOVES[i])), ISOLATED = new Set('leg-ext seated-curl leg-curl db-leg-curl slide-curl nordic pec-fly db-fly'.split(' '));
+export const bigLift = id => (PARTS.Legs.includes(id) && !MOVES[5].includes(id) || PARTS.Chest.includes(id) || PARTS.Back.includes(id) || MOVES[9].includes(id)) && !ISOLATED.has(id);
+// What a list of exercises mostly trains: lower, push, pull, upper or full.
+export function focus(ids) {
+  const l = ids.filter(id => !PARTS.Core.includes(id)), legs = l.filter(id => PARTS.Legs.includes(id)).length, pull = l.filter(id => PULL.has(id)).length;
+  if (!l.length) return 'full';
+  if (legs / l.length > 2 / 3) return 'lower';
+  if (legs / l.length >= 1 / 3) return 'full';
+  return !legs && pull === l.length ? 'pull' : !legs && !pull ? 'push' : 'upper';
+}
 export const similar = id => [...new Set(MOVES.filter(l => l.includes(id)).sort((a, b) => a.indexOf(id) - b.indexOf(id)).flat())].filter(x => x !== id);
 export const NAMES = { upperA: 'Upper A', lowerA: 'Lower A', upperB: 'Upper B', lowerB: 'Lower B', fullA: 'Full Body A', fullB: 'Full Body B', fullC: 'Full Body C', push: 'Push', pull: 'Pull', legs: 'Legs' };
 
 /* ---------- the program in use ---------- */
 // An empty ex means no lifting: just activities and meals.
 // A stored plan is { ex: { workoutId: [{ id, sets, lo, hi, main, compound, swaps: [id] }] }, week: [Sunday..Saturday] }.
+// Workouts people build themselves use the ids above too, picked by what they train, so colours, meals and warm-ups fit. names holds what they called them.
 export const PROGRAM = {}, WEEK = [];
 export const fullEx = p => ({ bar: undefined, each: undefined, ...LIB[p.id], sets: p.sets, lo: p.lo, hi: p.hi, main: !!p.main, compound: !!p.compound, swaps: p.swaps?.length ? p.swaps.map(id => ({ bar: undefined, each: undefined, ...LIB[id] })) : undefined });
 export function useProgram(p) {
   for (const k of Object.keys(PROGRAM)) delete PROGRAM[k];
-  if (p) for (const [k, list] of Object.entries(p.ex)) PROGRAM[k] = { name: NAMES[k], ex: list.map(fullEx) };
+  if (p) for (const [k, list] of Object.entries(p.ex)) PROGRAM[k] = { name: p.names?.[k] || NAMES[k], ex: list.map(fullEx) };
   else Object.assign(PROGRAM, ORIGINAL);
   WEEK.splice(0, 7, ...(p ? p.week : ORIGINAL_WEEK));
 }

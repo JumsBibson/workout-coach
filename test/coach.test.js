@@ -159,6 +159,8 @@ test('personal bests need something to beat, and count once per lift per session
 });
 test('every exercise has two or three form tips', async () => {
   const { TIPS } = await import('../tips.js'), { LIB } = await import('../program.js');
+  const { GRIP } = await import('../tips.js'), handsFree = 'superman leg-press bw-squat glute-bridge sl-bridge bw-lunge step-up leg-ext leg-curl calf bw-calf dead-bug floor-crunch seated-curl db-leg-curl slide-curl nordic hack-squat seated-calf leg-raise'.split(' ');
+  assert.deepEqual([...Object.keys(GRIP), ...handsFree].sort(), Object.keys(LIB).sort()); assert.ok(Object.values(GRIP).every(g => /palm|hand|thumb/i.test(g) && !g.endsWith('.')));
   assert.deepEqual(Object.keys(TIPS).sort(), Object.keys(LIB).sort()); assert.ok(Object.values(TIPS).every(t => t.length > 1 && t.length < 4));
 });
 test('streaks, badges and special days', () => {
