@@ -2,7 +2,7 @@ import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx
 import * as C from './coach.js';
 import { sprite, foeArt, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M, FITS, ROOMS, unlockedAt, nextUnlock } from './sprites.js';
 import { warmupFor } from './warm.js';
-import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText, ownPlan, ownProblem, OWN_MAX, OWN_EX } from './plan.js';
+import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText, ownPlan, ownProblem, OWN_MAX, OWN_EX, FOCUS_MAX, buildPlan } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
@@ -105,7 +105,7 @@ function alerts() {
   const extra = C.stagesWaiting(state).length; if (extra) out.push(note('good', `${extra > 1 ? `${extra} boss fights are` : 'Your boss fight is'} ready. `, `Beat ${C.nextStage(state, t).foe} and open your chest.`, '<button class="btn" data-act="play">Play</button>'));
   if (C.teamBoss(state, t)?.waiting) out.push(note('good', `You and ${esc(state.mate.name)} wore down ${C.teamBoss(state, t).boss[0]}! `, 'Land the final blow for a team chest.', '<button class="btn" data-act="playteam">Final blow</button>'));
   if (special && ui.day === t) out.push(note('good', ...special));
-  if (ui.update) out.push(note('', 'An update is ready. ', 'Your log is not affected.', '<button class="btn" data-act="update">Update now</button>'));
+  if (ui.update && ui.later) out.push(note('', 'An update is ready. ', 'Your log is not affected.', '<button class="btn" data-act="update">Update now</button>'));
   if (!broken && !state.sessions.length && !state.active && !Object.keys(state.known).length && state.program && Object.values(PROGRAM).some(w => w.ex.some(e => e.unit !== 'reps'))) out.push(note('', 'Know your weights?', 'Add recent lifts and every session starts with a target. Otherwise just pick a weight as you go.', '<button class="btn" data-act="lifts">Enter my lifts</button>'));
   const fall = C.fallingLifts(state, t), weeks = C.trainedWeeksSinceLight(state, t), light = C.isLight(state, t);
   if (light) out.push(note('good', 'Lighter week. ', 'Half the sets at about the same weights. Targets stay where they are.', '<button class="link" data-act="light">Go back to a normal week</button>'));
@@ -782,7 +782,7 @@ function viewMore() {
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>` : ''}
     ${artCard()}
     ${remindCard()}${alertCard()}
-    <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button><button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
+    <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button>${C.noLifts() ? '' : '<button class="btn" data-act="focusedit">Change my muscle focus</button>'}<button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
@@ -837,7 +837,14 @@ function runToGym(then) {
   s.onend = then; s.dataset.act = 'endrun'; s.hidden = false; s.classList.add('go'); goT = setTimeout(endRun, 3000);
 }
 
+// A new version is waiting. The bar shows on every tab, but never over a workout, the questions or signing in.
+function upBar() {
+  const el = $('#up'), on = !!ui.update && !ui.later && !state.active && !ui.setup && !ui.acct && !locked();
+  document.body.classList.toggle('has-up', on); if (el.hidden === !on) return;
+  el.hidden = !on; el.innerHTML = on ? '<div class="grow"><b>Update ready</b><p>Refresh to get the latest version. Your log is safe.</p></div><button class="link" data-act="uplater">Later</button><button class="btn main" data-act="update">Refresh</button>' : '';
+}
 function render(top) {
+  upBar();
   pickArt();
   const day = C.hatFor(state, today()); season.hat = ui.hat || (day === 'birthday' ? 'party' : day);
   const root = document.documentElement.style; root.setProperty('--skin', SKINS[state.look.skin]); root.setProperty('--hair', HAIRS[state.look.hair]);
@@ -1148,6 +1155,7 @@ const ACT = {
   q: d => {
     const q = ui.setup, v = /^\d+$/.test(d.v) ? +d.v : d.v, flip = l => l.includes(v) ? l.filter(x => x !== v) : [...l, v];
     if (d.k.startsWith('sd:')) { const k = d.k.slice(3); q.sportDays[k] = flip(q.sportDays[k] || []); }
+    else if (d.k === 'focus' && !q.focus.includes(v) && q.focus.length >= FOCUS_MAX) return toast(`Pick up to ${FOCUS_MAX}. Tap one to take it off first.`);
     else if (Array.isArray(q[d.k])) q[d.k] = flip(q[d.k]);
     else q[d.k] = v;
     if (d.k === 'sex') Object.assign(state.look, v === 'f' ? { fem: true, style: 'tail', beard: false } : v === 'm' ? { fem: false, style: 'short' } : {});
@@ -1170,6 +1178,18 @@ const ACT = {
     if (state.active) return toast('Finish the current session first.');
     if (state.me && !state.me.place) { ACT.redo(); ui.setup.mode = 'own'; return; }
     ui.setup = Q.newSetup({ ...(state.me || { place: 'gym' }), redo: true, only: true, mode: 'own', build: myBuild(), step: Q.BUILD }); render(true);
+  },
+  // Same answers as before, with a new split or focus. Anyone we don't have full answers for goes through the questions.
+  focusedit: () => {
+    if (state.active) return toast('Finish the current session first.');
+    if (!state.me?.level || !state.me.place || state.me.days.length < 2) return ACT.redo();
+    ui.setup = Q.newSetup({ ...structuredClone(state.me), redo: true, only: 'focus', mode: 'full', step: 1 }); render(true);
+  },
+  focussave: () => {
+    const a = cleanAnswers(ui.setup), t = today();
+    state.banked = C.fullWeeks(state); state.me = a; state.program = buildPlan(a); state.always = {}; state.planFrom = t; delete state.mdHead;
+    state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
+    useProgram(state.program); ui.setup = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0].ex[0].id; save(); render(true); toast('Your new week is ready');
   },
   own: async d => {
     const q = ui.setup, w = q.build[+d.i], v = +d.v;
@@ -1278,6 +1298,7 @@ const ACT = {
   md: () => download(`plus-exp-${today()}.md`, C.toMarkdown(state, today()), 'text/markdown'),
   copymd: async () => { try { await navigator.clipboard.writeText(C.toMarkdown(state, today())); toast('Copied'); } catch { toast('Could not copy. Save the file instead.'); } },
   update: () => ui.update?.postMessage('update'),
+  uplater: () => { ui.later = true; render(); },
 };
 const CHANGE = {
   ownset: (d, v) => { const e = ui.setup.build[+d.i].ex[+d.j]; if (d.k === 'sets') e.sets = +v; else [e.lo, e.hi] = v.split('-').map(Number); keepDraft(); },
@@ -1330,7 +1351,10 @@ takeLink(); render(); offerMate(); Cloud.sync().then(() => pair()); remindNow();
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
-    const ready = w => { ui.update = w; if (!state.active && !ui.setup && ui.tab === 'today') render(); };
+    const ready = w => { ui.update = w; upBar(); if (locked()) render(); };
+    reg.getNotifications?.({ tag: 'update' }).then(l => l.forEach(n => n.close())).catch(() => {}); // they are here now
+    // Phones keep apps open for days, so look for a new version when someone comes back to it.
+    let last = Date.now(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - last > 600000) { last = Date.now(); reg.update().catch(() => {}); } });
     if (reg.waiting && had) ready(reg.waiting);
     reg.addEventListener('updatefound', () => { const w = reg.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) ready(w); }); });
   }).catch(() => {});

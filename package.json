@@ -1,1 +1,1 @@
-{ "name": "workout-coach", "private": true, "type": "module", "scripts": { "test": "node --test test/coach.test.js test/meals.test.js test/plan.test.js test/loot.test.js test/hd.test.js test/warm.test.js test/own.test.js" } }
+{ "name": "workout-coach", "private": true, "type": "module", "scripts": { "test": "node --test test/coach.test.js test/meals.test.js test/plan.test.js test/loot.test.js test/hd.test.js test/warm.test.js test/own.test.js test/focus.test.js" } }

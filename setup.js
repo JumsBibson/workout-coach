@@ -1,6 +1,6 @@
 // First-run screens: welcome, questions and plan summary. Returns HTML; app.js handles the taps.
 import { PROGRAM, NAMES, LIB, PARTS, bigLift } from './program.js';
-import { ageOn, GOALS, MODES, LEVELS, PLACES, KIT, SORE, SPORTS, DAYS, buildPlan, reasons, maxDays, calories, cleanAnswers, poseOf, listOf, sparing, kitOf, ownPlan, ownProblem, OWN_MAX, OWN_EX, OWN_NAME } from './plan.js';
+import { ageOn, GOALS, MODES, SPLITS, FOCUS, FOCUS_MAX, partsFit, LEVELS, PLACES, KIT, SORE, SPORTS, DAYS, buildPlan, reasons, maxDays, calories, cleanAnswers, poseOf, listOf, sparing, kitOf, ownPlan, ownProblem, OWN_MAX, OWN_EX, OWN_NAME } from './plan.js';
 import { matchActivity, matchInjury } from './match.js';
 import { sprite } from './sprites.js';
 import { DIETS, AVOID } from './meals.js';
@@ -25,7 +25,7 @@ export const dobProblem = d => { const a = ageOn(dobOf(d), now()); return !dobOf
 export const dobBoxes = (d, attr) => { const p = n => String(n).padStart(2, '0'), y = +now().slice(0, 4), pick = (k, first, l) => `<select ${attr}="${k}" aria-label="${first} of birth"><option value="">${first}</option>${l.map(([v, t]) => `<option value="${v}" ${v === d[k] ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   return `<div class="dob"><p>Date of birth</p><div>${pick('bd', 'Day', [...Array(31)].map((_, i) => [p(i + 1), i + 1]))}${pick('bm', 'Month', MONTHS.map((t, i) => [p(i + 1), t]))}${pick('by', 'Year', [...Array(83)].map((_, i) => [String(y - h18 - i), y - h18 - i]))}</div></div>`; };
 const h18 = 18; // accounts are for adults, and the app needs one
-export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, bd: '', bm: '', by: '', cm: '', kg: '', target: '', goal: null, mode: null, level: null, place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], pick: null, ...from, build: from.build || [{ name: '', days: [], ex: [] }] });
+export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, bd: '', bm: '', by: '', cm: '', kg: '', target: '', goal: null, mode: null, level: null, split: 'mix', focus: [], place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], pick: null, ...from, build: from.build || [{ name: '', days: [], ex: [] }] });
 
 // "Other": type anything, see straight away what the app makes of it.
 export function preview(kind, text, char) {
@@ -61,6 +61,13 @@ function pickView(d, h) {
     ${Object.entries(PARTS).map(([part, ids]) => { const l = ids.filter(id => has.has(id) || LIB[id].needs.every(k => kit.has(k))), n = l.filter(id => has.has(id)).length, on = h.open?.[`pt-${part}`]; return `<details class="card" data-keep="pt-${part}" ${on ? 'open' : ''}><summary>${part}${n ? `: ${n} picked` : ''}</summary><div class="chips">${l.map(id => { const hurt = [...LIB[id].avoid].filter(t => sore.includes(t)); return own('ex', i, id, `${sprite(id, 'upperA', h.char, 48)}<span>${esc(LIB[id].name)}${hurt.length ? `<small>Loads your ${listOf(hurt)}</small>` : ''}</span>`, has.has(id)); }).join('')}</div></details>`; }).join('')}
     ${own('done', i, 0, 'Done', null, 'class="btn main"')}</div>`;
 }
+const weekList = (a, p) => `<ul class="list">${[1, 2, 3, 4, 5, 6, 0].map(i => { const w = p.week[i], s = a.sports.filter(x => a.sportDays[x].includes(i)).map(x => SPORTS[x].name).join(', '); return `<li class="planday" data-s="${w}"><b>${DAYS[i].slice(0, 3)}</b><span class="grow">${w === 'rest' ? (s ? '' : '<span class="dim">Rest</span>') : `<span class="tag">${esc(p.names?.[w] || NAMES[w])}</span><span class="dim small">${p.ex[w].map(e => LIB[e.id].name).join(', ')}</span>`}${s ? `<span class="small">${s}</span>` : ''}</span></li>`; }).join('')}</ul>`;
+/* ---------- how the week is split, and which muscles get extra ---------- */
+function focusBody(d, a) {
+  const n = a.days.length, fits = partsFit(a), parts = fits && d.split === 'parts';
+  return `<p class="dim">How should your week be split?</p><div class="chips">${chip('split', 'mix', `${SPLITS.mix}<small>${n < 4 ? 'Whole body every session' : n === 4 ? 'Upper body and lower body days' : 'Upper, lower, push and pull days'}. Suits most people, as most muscles get worked twice a week.</small>`, !parts)}${fits ? chip('split', 'parts', `${SPLITS.parts}<small>${{ 3: 'Chest and triceps, back and biceps, legs and shoulders', 4: 'Chest, back, legs and shoulders days', 5: 'Chest, back, legs, shoulders and arms days' }[Math.min(n, 5)]}.</small>`, parts) : ''}</div>${fits ? '' : `<p class="dim small">${n < 3 ? 'With 3 days or more you can also train a muscle group each day.' : 'Training a muscle group each day needs more equipment, or fewer sore spots, than you have right now.'}</p>`}
+    <p class="dim">Anything to focus on? Pick up to ${FOCUS_MAX}, or none.</p>${many(d, 'focus', FOCUS)}<p class="dim small">These get more sets and come earlier in your sessions. Everything else is still trained.</p>`;
+}
 const between = (v, a, b) => v !== null && v >= a && v <= b;
 const STEPS = [
   null,
@@ -83,6 +90,7 @@ const STEPS = [
       <p class="dim">How long is a session?</p><div class="chips three-up">${[30, 45, 60].map(m => chip('mins', m, `${m} min`, d.mins === m)).join('')}</div>`,
     check: d => d.days.length < 2 ? 'Pick at least 2 days.' : d.days.length > maxDays(d) && `Pick ${maxDays(d)} days at most.` },
   { lift: true, title: 'Anything sore or injured?', body: (d, h) => `<div class="chips two-up">${Object.entries(SORE).map(([v, l]) => chip('sore', v, l, d.sore.includes(v))).join('')}${d.hurt.map(x => chip('hurt', esc(x), esc(x), true)).join('')}${otherChip('hurt', h.other)}</div>${otherBox('hurt', h.other, h.char)}<p class="dim">Leave blank if you're fine. ${d.mode === 'own' ? 'The app points out exercises that load these.' : 'The plan will avoid the lifts that load these most.'}</p><p class="dim small">This is general fitness guidance, not medical advice. If you have an injury, a health condition or are pregnant, check with a doctor or physio first, and stop if something hurts.</p>` },
+  { lift: true, auto: true, title: 'What do you want to work on?', body: d => focusBody(d, answers(d)) },
   { own: true, title: 'Build your workouts', body: buildBody, check: d => ownProblem(d.build) },
   { title: d => d.mode === 'moves' ? 'What do you do?' : 'Do you do anything else?', check: d => d.mode === 'moves' && (!d.sports.length ? 'Pick at least one activity.' : !d.sports.some(s => d.sportDays[s]?.length) && 'Pick at least one day.'), body: (d, h) => `<div class="chips two-up">${Object.entries(SPORTS).filter(([k, s]) => !s.own || d.own.includes(s.name) || d.sports.includes(k)).map(([k, s]) => chip('sports', k, s.name, d.sports.includes(k), sprite(poseOf(k), 'upperA', h.char, 48))).join('')}${otherChip('sports', h.other)}</div>${otherBox('sports', h.other, h.char)}
       ${d.sports.length ? `<h2>Which days?</h2><p class="dim">${d.mode === 'moves' ? 'Do all of these in a week to level up.' : 'Optional. Your plan works around them.'}</p>${d.sports.map(s => `<p>${SPORTS[s].name}</p>${dayRow(`sd:${s}`, d.sportDays[s] || [])}`).join('')}` : `<p class="dim">Each one gets its own tick box, and EXP.${d.mode === 'moves' ? '' : ' Skip this if you just lift.'}</p>`}${d.mode === 'moves' ? '<p class="dim small">This is general fitness guidance, not medical advice. If you have an injury, a health condition or are pregnant, check with a doctor or physio first, and stop if something hurts.</p>' : ''}` },
@@ -90,7 +98,7 @@ const STEPS = [
   { title: 'Your plan', body: (d, h) => {
     const a = answers(d), p = planOf(d, a);
     return `<ul class="why">${reasons(a, p).map(r => `<li>${esc(r)}</li>`).join('')}</ul>
-      <ul class="list">${[1, 2, 3, 4, 5, 6, 0].map(i => { const w = p.week[i], s = a.sports.filter(x => a.sportDays[x].includes(i)).map(x => SPORTS[x].name).join(', '); return `<li class="planday" data-s="${w}"><b>${DAYS[i].slice(0, 3)}</b><span class="grow">${w === 'rest' ? (s ? '' : '<span class="dim">Rest</span>') : `<span class="tag">${esc(p.names?.[w] || NAMES[w])}</span><span class="dim small">${p.ex[w].map(e => LIB[e.id].name).join(', ')}</span>`}${s ? `<span class="small">${s}</span>` : ''}</span></li>`; }).join('')}</ul>
+      ${weekList(a, p)}
       ${h.redo ? '<p class="dim">This replaces your current plan from today. Your log, EXP and level are kept.</p>' : ''}`;
   } },
 ];
@@ -106,6 +114,7 @@ export function setupView(d, h) {
   if (d.step === 0) return `<div class="welcome"><div class="logo"><h1>+EXP</h1><p>Training Master</p></div>
     <div class="stack"><button class="btn main" data-act="qnext">Press start</button>${h.redo ? '<button class="link center" data-act="qcancel">Back to my app</button>' : `${h.online ? h.email ? `<p class="center">Signed in as ${esc(h.email)}</p>` : '<button class="btn" data-act="acct" data-m="in">Sign in</button><button class="link center" data-act="acct" data-m="up">New here? Sign up</button>' : ''}<button class="link center" data-act="import">I have a backup file</button>`}</div></div>`;
   if (d.step === BUILD && d.pick != null && d.build[d.pick]) return pickView(d, h);
+  if (d.only === 'focus') { const a = cleanAnswers(d); return `<div class="stack setup"><h1>Muscle focus</h1>${focusBody(d, a)}<h2>Your new week</h2>${weekList(a, buildPlan(a))}<p class="dim">This replaces your current workouts from today. Your log, EXP and level are kept.</p><div class="row"><button class="btn" data-act="qcancel">Cancel</button><button class="btn main" data-act="focussave">Save</button></div></div>`; }
   if (d.only) return `<div class="stack setup"><h1>Your workouts</h1>${buildBody(d, h)}<p class="dim">This replaces your current workouts from today. Your log, EXP and level are kept.</p><div class="row"><button class="btn" data-act="qcancel">Cancel</button><button class="btn main" data-act="ownsave">Save</button></div></div>`;
   const s = STEPS[d.step], shown = STEPS.map((x, i) => i).filter(i => i && !skipped(STEPS[i], d));
   return `<div class="stack setup"><div data-s="upperB">${h.bar(shown.indexOf(d.step) + 1, shown.length, 'steps')}</div><h1>${typeof s.title === 'function' ? s.title(d) : s.title}</h1>${s.body(d, h)}
