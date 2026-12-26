@@ -9,7 +9,7 @@ export async function loadHd(kind = '16') {
   const name = kind === 'mix' ? 'blend' : 'art';
   if (!ARTS[name]) { const r = await fetch(`hd/${name}.json`); if (!r.ok) throw new Error('no art'); ARTS[name] = await r.json(); }
   art = ARTS[name]; mix2 = kind === 'mix'; cache.clear(); FIXED = mix2 ? FIXED2 ||= things() : FIXED16;
-  if (globalThis.document) for (const f of [...BACK, 'gym', 'city', 'kitchen', ...BACK.map((_, i) => `map${i}`), 'run-far', 'run-near', 'run-road']) fetch(`hd/${mix2 ? 'mix-' : ''}${f}.png`).catch(() => {}); // so they are there offline too
+  if (globalThis.document) for (const f of [...BACK, 'gym', 'city', 'kitchen', ...BACK.map((_, i) => `map${i}`), 'run-far', 'run-near', 'run-road', 'wall']) fetch(`hd/${mix2 ? 'mix-' : ''}${f}.png`).catch(() => {}); // so they are there offline too
   return { kind, sprite: hdSprite, foe, hasFoe, prop, back: BACK, hands, wide: (id, fem) => (fem ? art.fem : art.man)[id].w };
 }
 // Where both hands are in one picture of a pose, as parts of its width.

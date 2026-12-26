@@ -37,7 +37,7 @@ for (const kind of ['16', 'mix']) test(`nothing is left in 8-bit when ${kind} is
   const { loadHd } = await import('../hd.js'); setHd(await loadHd(kind)); const hdp = s => assert.match(s, /class="pix hdp|class="sprite hd/);
   Object.keys(PETS).forEach(id => hdp(pet(id))); Object.keys(DECOR).forEach(id => hdp(decor(id, 40))); [...BOSSES, ...TEAM].forEach(b => hdp(foeArt(b, 96)));
   for (const w of [0, 1, 4, 8, 16]) for (let e = 0; e < EGGS; e++) hdp(buddy(w, e));
-  for (const n of ['chest:0', 'chest:1', 'coin', 'bag:0', 'bag:1', 'bag:2', 'pow', 'glove', 'bell', 'disc', 'bin', 'hydrant', 'crate', 'sign', 'shoe', 'shield', 'crossed', 'ball', 'bot', 'drone', 'disk:0', 'disk:1', 'disk:2', 'disk:3', 'fire:0', 'fire:1', 'fire:2', 'fire:3', 'blaze:0', 'blaze:1', 'blaze:2', 'blaze:3', ...FOODS.map((_, i) => `food:${i}`)]) hdp(prop(n, ['k'], 30)); hdp(chest(true));
+  for (const n of ['chest:0', 'chest:1', 'coin', 'bag:0', 'bag:1', 'bag:2', 'pow', 'glove', 'bell', 'disc', 'bin', 'hydrant', 'crate', 'sign', 'shoe', 'shield', 'crossed', 'ball', 'bot', 'drone', 'disk:0', 'disk:1', 'disk:2', 'disk:3', 'hold:0', 'hold:1', 'hold:2', 'hold:3', 'fruit:0', 'fruit:1', 'fruit:2', 'fruit:3', 'fruit:4', 'clock', 'bball', 'board', 'hoop', 'fire:0', 'fire:1', 'fire:2', 'fire:3', 'blaze:0', 'blaze:1', 'blaze:2', 'blaze:3', ...FOODS.map((_, i) => `food:${i}`)]) hdp(prop(n, ['k'], 30)); hdp(chest(true));
   AREAS.forEach((_, i) => { assert.match(land(i), kind === 'mix' ? /hd\/mix-map/ : /hd\/map/); assert(readFileSync(new URL(`../hd/${kind === 'mix' ? 'mix-' : ''}map${i}.png`, import.meta.url)).length > 500); });
   setHd(null); assert.match(land(0), /<svg/); assert.doesNotMatch(pet('cat'), /hdp/);
 });
@@ -48,7 +48,7 @@ test('trying a hat on shows that hat, even on a day with a seasonal one', async 
 
 for (const kind of ['16', 'mix']) test(`the game poses have the same pictures in the same order in 8-bit and ${kind}`, async () => {
   const { loadHd } = await import('../hd.js'), h = await loadHd(kind), count = s => new Set(s.match(/class="(?:fr n\d+ f\d+|hf h\d+[^"]*" style="--i:\d+)"/g)).size;
-  for (const [id, n] of [['box', 12], ['skipping', 8], ['spin', 9], ['win', 4], ['flex', 4], ['rumble', 8], ['keeper', 6], ['barbell', 6]]) for (const l of [LOOK, PARTNER]) { assert.equal(count(sprite(id, 'upperA', l)), n); assert.equal(count(h.sprite(id, 'upperA', l)), n); if (['box', 'skipping', 'barbell'].includes(id)) for (let i = 0; i < n; i++) for (const p of h.hands(id, i, l.fem)) assert(p.every(v => v > 0 && v < 1)); }
+  for (const [id, n] of [['box', 12], ['skipping', 8], ['spin', 9], ['win', 4], ['flex', 4], ['rumble', 8], ['keeper', 6], ['barbell', 6], ['climber', 4], ['hoops', 4]]) for (const l of [LOOK, PARTNER]) { assert.equal(count(sprite(id, 'upperA', l)), n); assert.equal(count(h.sprite(id, 'upperA', l)), n); if (['box', 'skipping', 'barbell', 'hoops'].includes(id)) for (let i = 0; i < n; i++) for (const p of h.hands(id, i, l.fem)) assert(p.every(v => v > 0 && v < 1)); }
 });
 for (const kind of ['16', 'mix']) test(`every picture the games ask for exists in 8-bit and ${kind}`, async () => {
   const { loadHd } = await import('../hd.js'), h = await loadHd(kind), ids = [...new Set([...file('game.js').matchAll(/sprite\('([\w-]+)'/g)].map(m => m[1]))]; assert.ok(ids.length > 7);

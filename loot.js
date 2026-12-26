@@ -100,6 +100,13 @@ export const BALL = ['...kkkk...', '.kkwwwwkk.', '.kwwwwwwk.', 'kkwwkkwwkk', 'kw
 export const BOT = ['.........rr..', '.........E...', '..eeeeeeeee..', '..ekkkkkkee..', '..ekrkrkkee..', '..ekkkkkkee..', 'EEooooooooo..', '..eeeeeeeee..', '.EEEEEEEEEEE.', '.EkEEkEEkEEE.', '.EEEEEEEEEEE.', '..E.EE.EE.E..'];
 export const DRONE = ['wwwww..wwwww', '..E......E..', '.eeyyyyyyee.', 'eeeeeeeeeeee', 'ekkkkkeeeeee', 'ekttkkeeeeEe', '.eeeeeeeeEe.', '..eeeeeeee..', '...E....E...'];
 export const DISKS = ['r', 'b', 'y', 'g'].map(c => ['.' + c, ...Array(6).fill(c + c), '.' + c]);
+// Wall climb, smoothie slash and hoop shots
+export const HOLDS = ['r', 'y', 'g', 'p'].map((c, i) => [['..cccccc..', '.cccccccc.', 'cccckkcccc', 'cccckkcccc', '.cccccccc.', '...cccc...'], ['....ccccc.', '..cccccccc', 'cccckkcccc', 'cccckkccc.', '.cccccc...', '..ccc.....'], ['.ccccccc..', 'ccccccccc.', 'cccckkcccc', '.ccckkcccc', '.cc...cccc', '........c.'], ['...ccccc..', '.cccccccc.', 'cccckkcccc', '.ccckkcccc', '..ccccccc.', '....ccc...']][i].map(r => r.replaceAll('c', c)));
+export const FRUIT = [['.....n.gg.', '.....ngg..', '.rrrrrrrr.', 'rrwrrrrrrr', 'rwrrrrrrrr', 'rrrrrrrrrR', 'rrrrrrrrRR', '.rrrrrrRR.', '..rrr.RR..'], ['n.........', 'yy........', 'yyy.......', 'yyyy.....n', '.yyyyyyyyy', '.YyyyyyyyY', '..YYyyyYY.', '....YYY...'], ['....gggg..', '..ooooog..', '.oooooooo.', 'oowooooooo', 'ooooooooOo', 'oooooooooO', 'ooOoooooOO', '.ooooooOO.', '..ooOOO...'], ['GgwrrrrrrwgG', 'GgwrkrrkrwgG', '.GgwrrrrwgG.', '.GggwrrwggG.', '..GggwwggG..', '....GGGG....'], ['.g..gg..g.', '..gggggg..', '...gggg...', '..yyYyyY..', '.yYyyYyyy.', '.YyyYyyYy.', '.yyYyyYyy.', '.yYyyYyyY.', '.YyyYyyYy.', '..yYyyYy..']];
+export const CLOCK = ['yy...e...yy', 'yy.rrrrr.yy', '..rwwwwwr..', '.rwwwkwwwr.', '.rwwwkwwwr.', '.rwwwkkkwr.', '.rwwwwwwwr.', '..rwwwwwr..', '..errrrre..', '.e.......e.'];
+export const BBALL = ['...oook...', '.koookook.', '.okookooo.', 'ookookooko', 'kkkkkkkkkk', 'ookookooko', 'ookookooko', '.okookooo.', '.koookook.', '...oook...'];
+export const BOARD = ['www..', 'wwwE.', 'wwwE.', 'wwwE.', 'wrwE.', 'wrwE.', 'wrwE.', 'wwwE.', 'wwwE.', '...E.', '...E.', '...E.', '...E.', '...E.', '...E.', '...E.'];
+export const HOOP = ['oooooooooooo', 'w.w.w..w.w.w', '.w.w.ww.w.w.', '.ww.w..w.ww.', '..w.w..w.w..', '..ww.ww.ww..'];
 export const FOODS = ['.oooo oowoo ooooo ggggg rrrrr NNNNN ooooo .oooo', '..... wwwww wwwww wwwyy wwyyy wwwyy wwwww .wwww', '...gg .gglg gglgg grggg wwwww Wwwww .wwww ..www', '..... ..W.W ...W. wwwww wNNNN wwwww wwwww .wwww', '.OOOO OyyyO yyryy yyyyy .yyry .yyyy ..yyy ....y'].map(M);
 
 // Every week ends the same way: a quick warm-up game, then a boss. The warm-ups come round in this order.
@@ -107,8 +114,11 @@ export const GAMES = [
   ['run', 'Street run', 'Run the city streets. Tap Jump, Slide or Punch when it lights up, to clear what is in the way. Grab coins as you go. It gets faster!'],
   ['rope', 'Skipping rope', 'Tap each move as it lights up, before the rope comes round: jump, left foot, right foot, cross and double. It gets faster as you go.'],
   ['box', 'Boxing', 'Your coach calls the moves. Tap each spot when it lights up: left, right, hook, uppercut and duck.'],
+  ['climb', 'Wall climb', 'Climb as high as you can. Tap the hold that lights up, right there on the wall, before you lose your grip. Later on, some of them move!'],
   ['bots', 'Robot rumble', 'The gym robots have gone haywire! Punch the ones in the air, kick the ones on the ground, and hit both sides when two come at once.'],
+  ['slash', 'Smoothie slash', 'Swipe through the fruit to slice it for smoothies. Catch two or three in one swipe if you can, and leave the alarm clocks alone!'],
   ['goal', 'Penalty saves', 'You are in goal. Tap the spot the ball is heading for, on the buttons or on the goal itself. Watch out for the ones that swerve!'],
+  ['hoop', 'Hoop shots', 'Press and hold anywhere to wind up your shot, then let go in the green. The gold in the middle is worth three!'],
   ['lift', 'Big lift', 'Get the bar over your head: tap Pull, Dip and Press as they light up. If it tips, tap Left or Right to level it. Every lift gets heavier.'],
 ];
 // People who cook with someone sometimes get this as the warm-up instead.

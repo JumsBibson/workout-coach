@@ -99,7 +99,7 @@ def draw(p,front,fem=False,cape=False):
         if thin: f.lay([[(x-4.8,y+.6),(x-2,y-1),(x+2,y-1),(x+4.8,y+.6),(x+4.6,y+4),(hx+2.9,hy-3.2),(hx+4.2,hy-1),(hx-4.2,hy-1),(hx-2.9,hy-3.2),(x-4.6,y+4)]],'tank')
         else: f.lay([[(x-6.6+w,y+.4),(x-2,y-1.4),(x+2,y-1.4),(x+6.6-w,y+.4),(x+5.6-w*1.4,y+5),(hx+4.6,hy),(hx+5,hy+1.4),(hx+1,hy+.4),(hx-2,hy+1.6),(hx-5,hy+.8),(x-5.4+w*1.4,y+5)]],'tank')
         f.tone([(x-5,y+4),(x-.6,y+4),(x-1,y+5.6),(x-5,y+5.4)],2,'tank');f.tone([(x+.6,y+4),(x+5,y+4),(x+5,y+5.4),(x+1,y+5.6)],2,'tank');f.tone([(x-5,y+1),(x-1,y+1),(x-1.4,y+3),(x-5,y+3)],4,'tank')
-        f.lay([[(x-2.6,y-1.6),(x+2.6,y-1.6),(x,y+1.6)]],'skin',tone=2,cast=0,shade=0,light=0)
+        if not p.get('back'): f.lay([[(x-2.6,y-1.6),(x+2.6,y-1.6),(x,y+1.6)]],'skin',tone=2,cast=0,shade=0,light=0)
         for i,(s,e,h) in enumerate(((V(x-6+w*.8,y+1.6),E,W),(V(x+6-w*.8,y+1.6),E2,W2))):
             arm(f,s,e,h,i,glv,thin);slv(f,s,e,i,thin,.42 if up(h) else .52);hand(f,h,e,0,glv,thin)
         for g in(f,o):
@@ -157,7 +157,7 @@ def bake(key,fs,front=0,pp=0,fem=False):
     cut=lambda a:np.pad(a,P)[Y+P:Y+P+s,X+P:X+P+s];r1=lambda q:[int(round(q[0]))-X,int(round(q[1]))-Y];out=[]
     for r,r2 in zip(R,R2):
         g=dict(d=idat(cut(r['a'])),s=idat(cut(r2['a'])),h=r1(r['h']),m=r['m'],r=int(r['r']),S=r1(r['S']),H=r1(r['H']))
-        if key in('box','skipping','barbell'): g['W']=[r1(q) for q in r['W']]
+        if key in('box','skipping','barbell','hoops'): g['W']=[r1(q) for q in r['W']]
         if r['hb']: g['b']=r['hb']
         if r['b'].any(): g['o']=idat(cut(r['b']))
         if (r['b']!=r2['b']).any(): g['so']=idat(cut(r2['b']))

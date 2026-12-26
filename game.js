@@ -1,6 +1,6 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
-import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS } from './loot.js';
+import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS, HOLDS, FRUIT, CLOCK, BBALL, BOARD, HOOP } from './loot.js';
 import { TUNES, startTune, fanfare, thump, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
@@ -72,7 +72,7 @@ const LANES = [['Push', '#e0344c', 'ArrowLeft'], ['Pull', '#4f8be8', 'ArrowDown'
 const ARROW = pix(['...w...', '..www..', '.wwwww.', 'wwwwwww', '..www..', '..www..', '..www..'], 24);
 const TURN = [-90, 180, 0, 90];
 // How much quicker the music and the fight get as the weeks go by
-const pace = s => 1 + (['boss', 'box', 'bots', 'goal', 'lift'].includes(s.id) ? Math.min(.08, s.round * .01) : Math.min(.2, s.round * .02));
+const pace = s => 1 + (['boss', 'box', 'bots', 'goal', 'lift', 'climb', 'slash', 'hoop'].includes(s.id) ? Math.min(.08, s.round * .01) : Math.min(.2, s.round * .02));
 // Which exercise comes when: they take turns, without the same lane twice in a row if that can be helped.
 export function chart(moves, len, bar, round) {
   const fast = len * 2 < .31 ? 3 : 2, late = Math.max(.2, .4 - round * .03), // a gallop to start with, then every beat
@@ -183,6 +183,106 @@ const PLAY = {
       }
       if (ph > Math.PI) { ph -= Math.PI * 2; passed = false; }
       bar(1 - t / time); if (t >= time && !fast && (air > long)) { for (const id of ids) { lit(zone[id], false); zone[id].classList.remove('soon'); } for (const c of [back, front]) c.clearRect(0, 0, c.canvas.width, c.canvas.height); bow(me, 'skipping', look, size, W / 2 - size / 2, floor); finish(hits / Math.max(1, n * .88), `${hits} skips! Best run: ${best}`); }
+    };
+  },
+  // Up a wall with no buttons: the next hold lights up on the wall itself. Tap it and the character jumps to it.
+  climb({ pet, st, W, H, look, on, say, bar, finish, stage, sound, audio, tune }) {
+    const size = Math.min(170, W * .44), hd = hd16(), time = 30, unit = size / 32, grip = H * .5, holdW = Math.round(Math.max(44, unit * 11)), near = Math.max(52, W * .15);
+    const wall = node('', 'wall'), px = hd ? 2 : 4, tile = hd ? 240 : 160; wall.style.cssText = `width:100%;height:100%;background-size:${tile}px`; if (hd) wall.style.backgroundImage = `url(hd/${hd.kind === 'mix' ? 'mix-' : ''}wall.png)`; else { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = tile / px; x.fillStyle = '#3d3a5e'; x.fillRect(0, 0, 40, 40); [[0, 0, 20, 20, '#474470'], [20, 20, 20, 20, '#474470'], [0, 19, 40, 1, '#2c2a48'], [0, 39, 40, 1, '#2c2a48'], [19, 0, 1, 40, '#2c2a48'], [39, 0, 1, 40, '#2c2a48'], [9, 9, 2, 2, '#23213c'], [29, 9, 2, 2, '#23213c'], [9, 29, 2, 2, '#23213c'], [29, 29, 2, 2, '#23213c']].forEach(([a, b, w, h, col]) => { x.fillStyle = col; x.fillRect(a, b, w, h); }); wall.style.backgroundImage = `url(${c.toDataURL()})`; }
+    const tag = node('', 'kilos'), friend = pet(34) ? node(pet(34), 'me') : null, me = node(`<div class="turn">${sprite('climber', 'upperA', look, size)}</div>`, 'me still'), turn = me.firstChild, show = flick(me); me.style.zIndex = 2;
+    // Holds are placed by how high up the wall they are. The first is the one being held.
+    const holds = [], old = []; let t = 0, cam = 0, hits = 0, out = 0, run = 0, best = 0, n = 0, slip = 0, jump = 1, left = 0, all = 1, from = [0, 0], pos = [0, 0], side = 1, jolt = 0;
+    const add = first => { const o = holds.at(-1), i = n++ % HOLDS.length, el = node(`${prop(`hold:${i}`, HOLDS[i], holdW)}<i></i>`, 'hold'); let x = W * .62; if (!first) { do x = rand(W * .14, W * .86); while (Math.abs(x - o.home) < W * .2); } const h = { el, home: x, x, up: first ? 0 : o.up + rand(H * .17, H * .25), move: !first && t > 13 && n % 3 === 0 ? rand(.6, 1) * (n % 2 ? 1 : -1) : 0, i }; holds.push(h); return h; };
+    const spots = Array.from({ length: 7 }, (_, i) => { const el = node(prop(`hold:${i % 4}`, HOLDS[i % 4], Math.round(holdW * .6)), 'hold dud'); return { el, x: rand(0, W - 40), up: i * H * .19 - H * .4 }; });
+    // Where the body hangs so that the raised hand is on the hold
+    const hang = h => { const s = Math.abs(h.x - W / 2) < W * .1 ? side : h.x > W / 2 ? 1 : -1; return [h.x - (s > 0 ? .77 : .23) * size, h.up + size * .06, s]; };
+    const clock = () => { left = all = Math.max(.85, 1.95 - t * .034 - stage.round * .04); out++; };
+    const reach = () => { const h = holds[1], quick = left > all * .5; if (slip > 0 || t >= time) return; from = pos; const was = holds.shift(); was.el.classList.add('used'); old.push(was); h.el.classList.remove('on'); h.el.classList.add('hit'); jump = 0; hits++; run++; best = Math.max(best, run); buzz(18); thump(audio, 'duck'); sound([392 * 2 ** (Math.min(run, 19) / 12)], .06); add(); holds[1].el.classList.add('on'); side = hang(h)[2]; say(run % 5 === 0 ? `${run} in a row!` : quick ? pick(['Quick hands!', 'Flying up!', 'Too easy!']) : pick(['Got it!', 'Keep going!', 'Up you go!'])); if (holds[1].move) say('That one is moving!'); clock(); };
+    add(true); for (let i = 0; i < 3; i++) add(); holds[1].el.classList.add('on'); clock(); left = all = 2.4; side = hang(holds[0])[2]; pos = hang(holds[0]).slice(0, 2); from = pos;
+    on(st, 'pointerdown', e => { e.preventDefault(); const r = st.getBoundingClientRect(), h = holds[1], dx = e.clientX - r.left - h.x, dy = e.clientY - r.top - (grip + cam - h.up); if (Math.hypot(dx, dy) < near) reach(); }); // tapping anywhere else does nothing
+    on(document, 'keydown', e => { if (e.key === ' ' && !e.repeat && !e.target.closest?.('button')) { e.preventDefault(); reach(); } }); say('Tap the hold that lights up');
+    return dt => {
+      t += dt; jump = Math.min(1, jump + dt / .16); slip -= dt; jolt -= dt; const k = Math.min(1, t / time), cur = holds[0], next = holds[1]; tune.speed(1 + Math.round(k * 8) / 50);
+      for (const h of [...holds, ...old]) if (h.move) h.x = h.home + Math.sin(t * 2.2 * h.move) * W * .1;
+      const to = hang(cur); pos = [from[0] + (to[0] - from[0]) * jump, from[1] + (to[1] - from[1]) * jump + Math.sin(jump * Math.PI) * 10]; if (jump === 1) from = pos;
+      cam += (cur.up - cam) * Math.min(1, dt * 7); const y0 = grip + cam;
+      if (slip <= 0 && t < time) { left -= dt; if (left <= 0) { run = 0; slip = .55; jolt = .12; buzz(35); thump(audio); say(pick(['Slipped! You held on', 'Whoa! One hand. Go again', 'Shake it out and reach'])); clock(); } }
+      next.el.style.setProperty('--ring', slip > 0 ? 1 : Math.max(0, left / all).toFixed(3));
+      for (const l of [holds, old]) for (let i = l.length; i--;) { const h = l[i], y = y0 - h.up; put(h.el, h.x - holdW / 2, y - holdW * .38); if (y > H + 60 && l === old) { h.el.remove(); l.splice(i, 1); } }
+      for (const s of spots) { let y = y0 - s.up; if (y > H + 40) { s.up += H * 1.33; s.x = rand(0, W - 40); y = y0 - s.up; } put(s.el, s.x, y); }
+      wall.style.backgroundPosition = `50% ${Math.round(cam / px) * px}px`; tag.textContent = `${Math.max(0, Math.round(cam / 32))} m`;
+      turn.classList.toggle('flip', side < 0); show(slip > 0 ? 3 : jump < .5 ? 2 : 1); const sway = slip > 0 ? Math.sin(slip * 22) * 5 : 0, mx = pos[0] + sway, my = y0 - pos[1] + (slip > 0 ? 8 : 0); put(me, mx, my); if (friend) put(friend, mx + (side > 0 ? -.02 : .72) * size, my + size * .72);
+      st.style.translate = jolt > 0 ? `${Math.round(rand(-2, 2))}px ${Math.round(rand(-2, 2))}px` : ''; st.classList.toggle('rush', run >= 10);
+      bar(1 - t / time); if (t >= time && jump === 1 && slip <= 0) { next.el.classList.remove('on'); st.style.translate = ''; st.classList.remove('rush'); turn.classList.remove('flip'); const x = Math.max(4, Math.min(W - size - 4, mx)), f = Math.min(H - 20, my + size), l = node('', 'ledge'); l.style.cssText = `left:${x - 14}px;top:${f - 2}px;width:${size + 28}px`; if (friend) put(friend, x - 12, f - 34); bow(me, 'climber', look, size, x, f); finish(hits / Math.max(1, out * .9), `${Math.round(cam / 32)} metres up! Best run: ${best}`); }
+    };
+  },
+  // Fruit flies up and a swipe cuts it. No buttons: the whole screen is the chopping board.
+  slash({ pet, st, W, H, look, on, say, bar, finish, stage, sound, audio, tune }) {
+    const hd = hd16(), size = Math.min(170, W * .44, H * .36), floor = H - 14, time = 30, homeX = (W - size) / 2, big = Math.round(Math.min(74, W * .18)), fall = H * 1.9;
+    st.classList.add('dojo'); if (!hd) { const c = node('', 'paper'); c.style.height = `${floor - 22}px`; } const mat = floorMat(floor, H); mat.style.top = `${floor - 22}px`; mat.style.height = '60px';
+    const me = node(`<div class="turn">${sprite('sword', 'upperA', look, size)}</div>`, 'me still'), turn = me.firstChild, show = flick(me), poses = new Set([...me.querySelectorAll('.hf')].map(f => f.style.getPropertyValue('--i'))).size || 2, hitPose = poses - 1, tag = node('', 'kilos'); put(me, homeX, floor - size); if (pet(40)) put(node(pet(40), 'me'), 8, floor - 40);
+    const q = 3, ink = document.createElement('canvas'); ink.width = Math.ceil(W / q); ink.height = Math.ceil(H / q); const top = node('', 'blade'); top.append(ink); const c = ink.getContext('2d');
+    const JUICE = [['#e0344c', '#f4f4e8'], ['#ffcb3d', '#f4f4e8'], ['#f08a3c', '#ffcb3d'], ['#e0344c', '#5cc25a'], ['#ffcb3d', '#c98a12']], NAMES = ['Apple', 'Banana', 'Orange', 'Melon', 'Pineapple'], flying = [], halves = []; let t = 0, next = .4, out = 0, cut = 0, run = 0, best = 0, at = 9, side = 1, jolt = 0, trail = [], held = null, sweep = 0, sweepAt = 0, waves = 0, stuck = 0;
+    const cups = () => { tag.textContent = `${Math.floor(cut / 6)} smoothie${Math.floor(cut / 6) === 1 ? '' : 's'}`; }; cups();
+    const toss = (i, x) => { const bad = i < 0, w = bad ? big * .84 : big * [1, 1.15, .95, 1.3, .95][i], art = () => bad ? prop('clock', CLOCK, Math.round(w)) : prop(`fruit:${i}`, FRUIT[i], Math.round(w)), el = node(art(), 'fruit'), h = el.offsetHeight || w, rise = rand(.62, .84) * H; el.style.height = `${h}px`; el.dataset.kind = bad ? 'clock' : 'fruit'; flying.push({ el, i, bad, art, w, h, x, y: H + h / 2, vx: (W / 2 - x) * rand(.15, .5), vy: -Math.sqrt(2 * fall * rise), r: 0, vr: rand(-260, 260) }); if (!bad) out++; };
+    const slice = (o, ang) => {
+      o.gone = true; side = o.x < W / 2 ? -1 : 1; at = 0; o.el.remove();
+      if (o.bad) { run = 0; sweep = 0; stuck = .35; jolt = .25; buzz(60); sound([880, 660, 880, 660], .05); say(pick(['BRRRING! Mind the alarm clocks', 'That was an alarm clock!'])); pop(o.x, o.y - 40, 'BRRRING!', 'bad'); bits(o.x, o.y, ['#9aa0bd', '#e0344c'], 8); return; }
+      cut++; run++; best = Math.max(best, run); sweep = t - sweepAt < .3 ? sweep + 1 : 1; sweepAt = t; buzz(15); thump(audio, sweep > 1 ? 'big' : 'hit'); sound([523 * 2 ** (Math.min(run, 14) / 12)], .05); bits(o.x, o.y, JUICE[o.i], 10); cups();
+      for (const s of [-1, 1]) { const el = node(`<div class="${s < 0 ? 'half-a' : 'half-b'}">${o.art()}</div>`, 'fruit'); halves.push({ el, x: o.x, y: o.y, w: o.w, h: o.h, vx: s * rand(80, 150), vy: Math.min(o.vy, 0) * .4 - 90, r: o.r, vr: s * 260, a: ang, t: 0 }); }
+      if (sweep > 1) { pop(Math.max(66, Math.min(W - 66, o.x)), o.y - 44, sweep === 2 ? 'DOUBLE!' : sweep === 3 ? 'TRIPLE!' : `${sweep} IN ONE!`, 'gold'); jolt = .1; } say(cut % 6 === 0 ? pick(['Smoothie up!', 'Another one blended!']) : run % 10 === 0 ? `${run} in a row!` : `${NAMES[o.i]}! ${pick(['Sliced!', 'Clean cut!', 'Swish!'])}`);
+    };
+    const where = e => { const r = st.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    // Everything the finger passed through between two points
+    const swipe = (a, b) => { if (stuck > 0 || t >= time) return; const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy; for (const o of [...flying]) { if (o.gone) continue; const u = l ? Math.max(0, Math.min(1, ((o.x - a[0]) * dx + (o.y - a[1]) * dy) / l)) : 0, d = Math.hypot(a[0] + dx * u - o.x, a[1] + dy * u - o.y); if (d < Math.max(o.w, o.h) * (o.bad ? .4 : .62)) slice(o); } };
+    on(st, 'pointerdown', e => { e.preventDefault(); if (held) return; held = { id: e.pointerId, p: where(e) }; trail = [[...held.p, t]]; }); on(st, 'pointermove', e => { if (held?.id !== e.pointerId) return; e.preventDefault(); const p = where(e); swipe(held.p, p); held.p = p; trail.push([...p, t]); });
+    for (const n of ['pointerup', 'pointercancel']) on(document, n, e => { if (held?.id === e.pointerId) held = null; });
+    // Without a finger to swipe with, the space bar cuts the nearest piece of fruit
+    on(document, 'keydown', e => { if (e.key !== ' ' || e.repeat || stuck > 0 || t >= time || e.target.closest?.('button')) return; e.preventDefault(); const o = flying.filter(o => !o.bad && !o.gone && o.y < H * .8).sort((a, b) => b.y - a.y)[0]; if (o) { trail = [[o.x - 60, o.y + 40, t], [o.x + 60, o.y - 40, t]]; slice(o); } }); say('Swipe through the fruit!');
+    return dt => {
+      t += dt; next -= dt; at += dt; jolt -= dt; stuck -= dt; const k = Math.min(1, t / time); tune.speed(1 + Math.round(k * 8) / 50);
+      if (next <= 0 && t < time - 1.6) { waves++; const n = t < 5 ? 1 : t < 13 ? pick([1, 2, 2]) : pick([2, 2, 3, 3]), mid = rand(W * .25, W * .75); for (let i = 0; i < n; i++) toss(Math.floor(Math.random() * FRUIT.length), Math.max(big * .6, Math.min(W - big * .6, n > 1 ? mid + (i - (n - 1) / 2) * big * 1.25 : rand(W * .15, W * .85)))); if (t > 9 && waves % 4 === 0) toss(-1, rand(W * .15, W * .85)); if (waves === 1) say('Swipe through the fruit!'); next = Math.max(.72, 1.25 - t * .018 - stage.round * .02) * (n === 3 ? 1.2 : 1); }
+      for (let i = flying.length; i--;) { const o = flying[i]; if (!o.gone) { o.vy += fall * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.r += o.vr * dt; put(o.el, o.x - o.w / 2, o.y - o.h / 2, `rotate(${Math.round(o.r / 15) * 15}deg)`); if (o.y > H + o.h && o.vy > 0) { o.gone = true; o.el.remove(); if (!o.bad) run = 0; } } if (o.gone) flying.splice(i, 1); }
+      for (let i = halves.length; i--;) { const o = halves[i]; o.vy += fall * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.r += o.vr * dt; put(o.el, o.x - o.w / 2, o.y - o.h / 2, `rotate(${Math.round(o.r / 15) * 15}deg)`); if (o.y > H + o.h) { o.el.remove(); halves.splice(i, 1); } }
+      // The mark the blade leaves: thick where the finger is, thin where it has been
+      trail = trail.filter(p => t - p[2] < .16); c.clearRect(0, 0, ink.width, ink.height); for (let i = 1; i < trail.length; i++) { const [x1, y1] = trail[i - 1], [x2, y2] = trail[i], n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / q) + 1, w = 1 + Math.round(i / trail.length * 3); for (const [f, col] of [[w + 2, '#4fd6c8'], [w, '#ffffff']]) { c.fillStyle = col; for (let j = 0; j <= n; j++) c.fillRect(Math.round((x1 + (x2 - x1) * j / n) / q - f / 2), Math.round((y1 + (y2 - y1) * j / n) / q - f / 2), f, f); } }
+      show(at < .2 ? hitPose : 0); turn.classList.toggle('flip', side < 0); st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; st.classList.toggle('rush', run >= 10);
+      bar(1 - t / time); if (t >= time) { for (const o of [...flying, ...halves]) o.el.remove(); top.remove(); st.style.translate = ''; st.classList.remove('rush'); turn.classList.remove('flip'); bow(me, 'sword', look, size, homeX, floor); finish(cut / Math.max(1, out * .85), `${cut} sliced, ${Math.floor(cut / 6)} smoothies made!`); }
+    };
+  },
+  // One finger, held down and let go. The green part is where the hoop is, so it moves and shrinks as the shots get harder.
+  hoop({ pet, st, W, H, look, on, say, bar, finish, stage, sound, audio, tune }) {
+    const ring = H - 104, size = Math.min(180, W * .46, ring * .5), floor = ring - 8, hd = hd16(), unit = size / 32, time = 32, ball = Math.round(unit * 6), rimW = Math.round(unit * 9.5), homeX = 4;
+    skyline(['far', 'near'], ring - 12, st); const court = node('', 'court'); court.style.cssText = `top:${ring - 26}px;height:${H - ring + 26}px`;
+    const pole = node('', 'pole'), backW = Math.round(rimW * .62), back = node(prop('board', BOARD, backW), 'thing'), backH = back.offsetHeight, me = node(sprite('hoops', 'upperA', look, size), 'me still'), show = flick(me), shot = node(prop('bball', BBALL, ball), 'thing'), net = node(prop('hoop', HOOP, rimW), 'thing net-front'); if (pet(38)) put(node(pet(38), 'me'), homeX, floor - 34);
+    const gauge = node('<i class="g-green"><i></i></i><b></b><span>Hold</span>', 'gauge'), green = gauge.children[0], pin = gauge.children[1], word = gauge.children[2], tag = node('0 points', 'kilos left'); gauge.style.top = `${H - 66}px`;
+    // Where the ball sits in the hands, picture by picture
+    const HAND = [[23, 15.5], [23, 15.5], [21, 1], [24, 5]], hand = [0, 1, 2, 3].map(i => { if (!hd) return HAND[i].map(v => v / 32); const h = hd.hands('hoops', i, look.fem); return [(h[0][0] + h[1][0]) / 2 + .02, (h[0][1] + h[1][1]) / 2 - .07]; });
+    let t = 0, state = 'ready', held = false, power = 0, wait = .5, clock = 0, out = 0, made = 0, score = 0, pts = 0, run = 0, best = 0, fly = null, rim = [W * .8, ring * .4], goal = rim, mid = .6, wide = .22, jolt = 0, wag = 0, since = 9, n = 0, drip = 0;
+    const setUp = () => { const far = n++ ? Math.random() : .5; goal = [W * (.68 + far * .15), ring * rand(.3, .46)]; mid = .42 + far * .38 + rand(-.05, .05); wide = Math.max(.14, .25 - t * .0035 - stage.round * .004); green.style.left = `${(mid - wide / 2) * 100}%`; green.style.width = `${wide * 100}%`; state = 'ready'; clock = 3.4; power = 0; if (held) held = 'late'; };
+    const press = () => { if (state !== 'ready' || held || t >= time) return; held = true; state = 'aim'; power = 0; since = 0; buzz(10); say('Let go in the green!'); };
+    const letGo = () => { const was = held; held = false; if (state !== 'aim' || was !== true) return; if (since < .08) { state = 'ready'; say('Hold it down, then let go'); return; } const off = power - mid, inside = Math.abs(off) <= wide / 2, gold = Math.abs(off) <= wide / 6; out++; state = 'fly'; since = 0; buzz(15); thump(audio, 'duck');
+      fly = { t: 0, x0: homeX + hand[2][0] * size, y0: floor - size * 1.14 + hand[2][1] * size, x1: rim[0] + (inside ? 0 : off > 0 ? rimW * .75 : -rimW * .62), y1: rim[1] - ball * .2, inside, gold, long: off > 0 }; };
+    on(st, 'pointerdown', e => { e.preventDefault(); press(); }); on(document, 'pointerup', letGo); on(document, 'pointercancel', () => { if (state === 'aim') state = 'ready'; held = false; }); on(document, 'visibilitychange', () => { if (state === 'aim') state = 'ready'; held = false; });
+    on(document, 'keydown', e => { if (e.key === ' ' && !e.target.closest?.('button')) { e.preventDefault(); if (!e.repeat) press(); } }); on(document, 'keyup', e => { if (e.key === ' ') letGo(); }); setUp(); rim = goal; say('Press and hold anywhere');
+    const spinArt = shot.firstElementChild;
+    return dt => {
+      t += dt; since += dt; jolt -= dt; wag -= dt; const k = Math.min(1, t / time); tune.speed(1 + Math.round(k * 6) / 50); rim = rim.map((v, i) => v + (goal[i] - v) * Math.min(1, dt * 9));
+      const bx0 = rim[0] + rimW * .3, by0 = rim[1] - backH * .42; put(back, bx0, by0); pole.style.width = `${Math.round(backW * .2)}px`; pole.style.height = `${Math.max(0, Math.round(floor - by0 - backH + 8))}px`; put(pole, bx0 + backW * (hd ? .765 : .6), by0 + backH - 4); put(net, rim[0] - rimW / 2, rim[1] - 2, wag > 0 ? `scaleY(${(1 + Math.sin(wag * 30) * .14).toFixed(2)})` : '');
+      let pose = 0, lift = 0, bx, by;
+      if (state === 'aim') { const secs = Math.max(.62, 1.15 - t * .015), p = since / secs % 2; power = p < 1 ? p : 2 - p; pose = 1; }
+      else if (state === 'ready' && t < time && (clock -= dt) <= 0) { out++; run = 0; say(pick(['Too slow! Press and hold', 'Shot clock! Hold anywhere to shoot'])); setUp(); }
+      if (fly) { const f = fly; f.t += dt; pose = since < .32 ? 2 : 3; lift = Math.sin(Math.min(1, since / .5) * Math.PI) * size * .16;
+        if (!f.loose) { const q = Math.min(1, f.t / .6), top = Math.min(f.y0, f.y1) - H * .16, u = 1 - q, cy = 2 * top - (f.y0 + f.y1) / 2; bx = f.x0 + (f.x1 - f.x0) * q; by = u * u * f.y0 + 2 * u * q * cy + q * q * f.y1;
+          if (q >= 1) { f.loose = true; f.vx = f.inside ? 0 : f.long ? -150 : -190; f.vy = f.inside ? 140 : -190; f.x = bx; f.y = by;
+            if (f.inside) { made++; run++; best = Math.max(best, run); const p = f.gold ? 3 : 2; pts += p; score += f.gold ? 1 : .92; wag = .35; jolt = f.gold ? .16 : 0; buzz(f.gold ? 40 : 20); thump(audio, f.gold ? 'big' : 'hit'); sound(f.gold ? [784, 988, 1175] : [659, 784], .06); pop(Math.max(44, Math.min(W - 44, rim[0])), rim[1] - 50, `+${p}`, 'gold'); if (f.gold) bits(rim[0], rim[1] + 10, ['#ffcb3d', '#f4f4e8'], 9); say(run === 3 ? 'You are ON FIRE!' : run > 3 && run % 5 === 0 ? `${run} in a row!` : f.gold ? pick(['SWISH! Three points', 'Nothing but net!']) : pick(['Good shot!', 'In it goes!', 'Two points!'])); tag.textContent = `${pts} points`; }
+            else { run = 0; thump(audio); buzz(20); say(f.long ? pick(['Off the board! Let go sooner', 'Too long. Next one']) : pick(['Just short! Hold a bit longer', 'Front of the rim. Again'])); } } }
+        else { f.vy += 1100 * dt; f.x += f.vx * dt; f.y += f.vy * dt; if (f.y > floor - ball / 2 && f.vy > 0) { f.y = floor - ball / 2; f.vy *= -.55; } bx = f.x; by = f.y; if (f.t > (f.inside ? 1 : 1.05)) { fly = null; if (t < time) setUp(); else state = 'end'; } }
+        spinArt.style.transform = `rotate(${Math.floor(f.t * 12) * 45}deg)`; if (run >= 3 && !f.loose && (drip -= dt) <= 0) { drip = .03; bits(bx, by, ['#ffcb3d', '#f08a3c', '#e0344c'], 1); } }
+      else { bx = homeX + hand[pose][0] * size; by = floor - size + hand[pose][1] * size; }
+      show(pose); put(me, homeX, floor - size - lift); put(shot, bx - ball / 2, by - ball / 2); shot.style.zIndex = fly && !fly.loose ? 4 : 1; gauge.classList.toggle('on', state === 'aim'); word.textContent = state === 'ready' ? 'Hold' : ''; pin.style.left = `${power * 100}%`;
+      st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; st.classList.toggle('rush', run >= 3);
+      bar(1 - t / time); if (t >= time && !fly) { st.style.translate = ''; st.classList.remove('rush'); shot.remove(); word.textContent = ''; bow(me, 'hoops', look, size, homeX, floor); finish(score / Math.max(1, out * .85), `${pts} points! Best run: ${best}`); }
     };
   },
   // Robots roll in along the ground and fly in at head height, from both sides. Punch the high ones, kick the low ones, and hit both ways when two arrive together.
