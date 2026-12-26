@@ -128,6 +128,7 @@ const incline = { S: [10, 15], H: [16, 23], K: [22, 21], F: [23, 29], D: [9, 9] 
 const inclineKit = [['line', 6, 13, 14, 26, 'pad', 2], ['rect', 13, 26, 8, 2, 'pad'], ['rect', 16, 28, 1, 3, 'metal2']];
 const prone = { S: [16, 12], H: [10, 21], K: [8, 26], F: [5, 29], D: [19, 7] };
 const proneKit = [['line', 21, 14, 14, 25, 'pad', 2], ['rect', 18, 21, 1, 10, 'metal2'], ['rect', 14, 30, 9, 1, 'metal2']];
+const pressFrame = y => [['rect', 1, 3, 1, 28, 'metal2'], ['rect', 4, 3, 1, 28, 'metal2'], ['rect', 2, y, 2, 6, 'plate'], ['rect', 1, 30, 18, 1, 'metal2'], ['line', 1, 3, 18, 1, 'metal2', 1], ['line', 7, 3, 11, 29, 'metal2', 1], ['line', 9, 12, 11, 24, 'pad', 2], ['rect', 10, 25, 9, 2, 'pad'], ['rect', 14, 27, 2, 3, 'metal2']];
 const press = [['line', 9, 30, 29, 10, 'metal2'], ['line', 3, 17, 8, 27, 'pad', 2], ['rect', 7, 27, 6, 2, 'pad']];
 const barFront = y => [['rect', 3, y, 26, 1, 'metal'], ['rect', 3, y - 3, 2, 7, 'plate'], ['rect', 27, y - 3, 2, 7, 'plate'], ['rect', 1, y - 2, 2, 5, 'plate2'], ['rect', 29, y - 2, 2, 5, 'plate2']];
 
@@ -177,9 +178,9 @@ const POSES = {
   pullup: [
     front({ dy: 0, S: [12, 14], S2: [19, 14], D: [16, 9], ...both([9, 9], [9, 4]), K: [14, 25], K2: [18, 25], F: [14, 29], F2: [18, 29], behind: [['rect', 2, 2, 28, 1, 'metal'], ['rect', 1, 1, 1, 31, 'metal2'], ['rect', 30, 1, 1, 31, 'metal2']] }),
     front({ S: [12, 10], S2: [19, 10], D: [16, 5], H: [14, 16], H2: [18, 16], ...both([8, 10], [9, 4]), K: [14, 21], K2: [18, 21], F: [14, 25], F2: [18, 25], behind: [['rect', 2, 2, 28, 1, 'metal'], ['rect', 1, 1, 1, 31, 'metal2'], ['rect', 30, 1, 1, 31, 'metal2']] })],
-  'chest-press': [
-    P(seat, { behind: [...chair, ...tower(24)], E: [9, 18], W: [15, 17], kit: [['line', 16, 13, 16, 19, 'metal'], ['line', 16, 13, 27, 8, 'metal']] }),
-    P(seat, { behind: [...chair, ...tower(14)], E: [16, 16], W: [21, 16], kit: [['line', 22, 13, 22, 19, 'metal'], ['line', 22, 13, 27, 8, 'metal']] })],
+  'chest-press': [ // the arm hangs from a pivot above the head, with the frame and weights behind the seat
+    { S: [12, 14], H: [14, 22], D: [13, 9], K: [20, 22], F: [21, 29], E: [10, 18.5], W: [17, 17], kit: [['line', 17.5, 14, 17.5, 19, 'metal', 1]], behind: [...pressFrame(24), ['line', 18, 1, 17.5, 15, 'metal', 1]] },
+    { S: [12, 14], H: [14, 22], D: [13, 9], K: [20, 22], F: [21, 29], E: [17.5, 15.5], W: [23, 16], kit: [['line', 23.5, 13, 23.5, 18, 'metal', 1]], behind: [...pressFrame(15), ['line', 18, 1, 23.5, 14, 'metal', 1]] }],
   dips: [
     { S: [14, 11], H: [14, 18], K: [14, 23], F: [9, 26], D: [15, 6], E: [13, 14], W: [13, 17], behind: [['rect', 5, 18, 18, 1, 'metal'], ['rect', 6, 19, 1, 12, 'metal2'], ['rect', 21, 19, 1, 12, 'metal2']], kit: [['disc', 17, 22, 2, 'plate']] },
     { S: [15, 14], H: [14, 21], K: [14, 26], F: [9, 28], D: [17, 9], E: [9, 14], W: [13, 17], behind: [['rect', 5, 18, 18, 1, 'metal'], ['rect', 6, 19, 1, 12, 'metal2'], ['rect', 21, 19, 1, 12, 'metal2']], kit: [['disc', 17, 26, 2, 'plate']] }],
