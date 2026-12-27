@@ -1,7 +1,7 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
 import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS, HOLDS, FRUIT, CLOCK, BBALL, BOARD, HOOP, PUCK, PADS, TARGET } from './loot.js';
-import { cutin, auras, inferno, crumble, panic, CHARGE, PANIC } from './cutin.js';
+import { cutin, auras, inferno, crumble, panic, nextFinish, CHARGE, PANIC } from './cutin.js';
 import { TUNES, startTune, fanfare, thump, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
@@ -10,6 +10,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const put = (el, x, y, more = '') => { el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) ${more}`; };
 const node = (html, cls) => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('.stage').append(d); return d; };
 const NOTE = pix(['....yyyyy.', '....yyyyy.', '....y...y.', '....y...y.', '....y...y.', '....y...y.', '..yyy.yyy.', '.yyyyyyyy.', '..yy...yy.'], 26);
+const ENDING = 'workout-coach:finish'; // the last two endings, so the same one never comes three times running
 const DISH = ['Burger', 'Eggs', 'Salad', 'Noodles', 'Pizza'];
 const food = () => { const i = Math.floor(Math.random() * FOODS.length); return prop(`food:${i}`, FOODS[i], 32); };
 // Shows one picture of a pose at a time, for games that decide when the character moves.
@@ -475,11 +476,11 @@ const PLAY = {
     const reel = H16?.hasFoe(stage.boss[0]) ? H16.foe(stage.boss[0], big, 'hurt') : '';
     const foe = node(foeArt(stage.boss, big, 'bob') + reel, `foe ${reel ? 'reels' : ''}`), me = node('', 'me'), ally = stage.team ? node('', 'me') : null, bolt = H16 ? node([0, 1, 2, 3].map(i => prop(`fire:${i}`, null, Math.round(size * .56))).join(''), 'bolt fire') : node('', 'bolt'), pow = node(prop('pow', POW, H16 ? 54 : 44), 'pow'), idle = fighter('guard', look, 'upperA'), pal = ally && fighter('guard', partner[0], 'upperB');
     if (!ally) { const p = pet(36); if (p) put(node(p, 'me'), 2, top - 46); }
-    const mx = ally ? W * .16 : W * .1, tap = lanes.querySelectorAll('.lane'); let hp = 100 - boost, pos = 0, base = null, done = 0, good = 0, run = 0, pose = 0, fly = 0, zap = 0, end = 0, shown = null;
+    const mx = ally ? W * .16 : W * .1, tap = lanes.querySelectorAll('.lane'); let hp = 100, bonus = boost, pos = 0, base = null, done = 0, good = 0, run = 0, pose = 0, fly = 0, zap = 0, end = 0, shown = null;
     const REP = .5, SEE = 1.4, FLY = H16 ? .3 : .22, flash = (x, y) => { put(pow, x - 26, y - 26); pow.classList.remove('on'); void pow.offsetWidth; pow.classList.add('on'); }; // long enough for one whole rep, the same as --t on .me in style.css
     const stand = m => { const k = m ? m.at : ''; // every hit starts a fresh rep
       if (k === shown) return; shown = k; me.classList.remove('still'); defend = null; me.innerHTML = m ? sprite(m.pose, 'upperA', look, size) : idle; if (ally) ally.innerHTML = m ? sprite(m.pose, 'upperB', partner[0], size, true) : pal; };
-    const worth = (100 - boost) / (notes.length + raids.length * 1.5), hurt = n => { hp = Math.max(3, hp - n); bar(hp / 100); }, W2 = wide16('box', 'guard', look, size), tell = node('', 'tell'), missile = node('', 'missile'); tell.hidden = missile.hidden = true; let defend = null, raid = null, charge = 0, jolt = 0, knock = 0, sent = null;
+    const worth = (100 - boost) / (notes.length + raids.length * 1.5), hurt = n => { hp = Math.max(3, hp - n - bonus); bonus = 0; bar(hp / 100); }, W2 = wide16('box', 'guard', look, size), tell = node('', 'tell'), missile = node('', 'missile'); tell.hidden = missile.hidden = true; let defend = null, raid = null, charge = 0, jolt = 0, knock = 0, sent = null;
     // Holding a guard, ducking under, or coming back with an uppercut
     const cover = (kind, left) => { if (!defend) { shown = 'defend'; me.innerHTML = sprite('box', 'upperA', look, W2); me.classList.add('still'); defend = { show: flick(me) }; } Object.assign(defend, { kind, left, t: 0 }); pose = 0; };
     const guard = buttons(on, floor, H, [['block', prop('shield', SHIELD, 26), 'Block'], ['duck', ARROW, 'Duck'], ['counter', prop('glove', GLOVE, 24), 'Counter']], k => answer(k), 'three');
@@ -503,16 +504,16 @@ const PLAY = {
       if (defend) { const d = defend; d.t += dt; d.show({ block: 0, ready: 8, hurt: 10, duck: d.t < .05 ? 10 : 11, counter: d.t < .05 ? 8 : 9 }[d.kind]); if ((d.left -= dt) <= 0) { shown = ''; defend = null; } }
       st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; return lean - charge * (W - big - mx - size * .55) + Math.max(0, knock) * 40;
     };
-    stand(null); bar(hp / 100); say(`You start with a ${boost} point hit!`); fly = .4;
+    stand(null); bar(1); say('Your first hit does extra damage!'); // the bonus for the warm-up. Nothing comes off the boss until you land something
     const judge = (n, q) => { // q: 2 perfect, 1 good, 0 missed
       n.over = true; done++; n.el?.classList.add(q ? 'hit' : 'miss'); setTimeout(() => n.el?.remove(), 260);
       if (!q) { run = 0; say(pick(['Shake it off!', 'Next one!', 'Keep going!'])); return; }
-      run++; good += q === 2 ? 1 : .75; hurt(worth * (q === 2 ? 1.2 : .9) * (n.gold ? 2 : 1)); stand(n); pose = REP; zap = FLY; if (H16) bolt.classList.toggle('gold', !!n.gold); else bolt.style.background = LANES[n.lane][1]; buzz(n.gold ? 50 : 15); sound(n.gold ? [784, 1175] : [q === 2 ? 660 : 523], .06);
-      say(`${n.name}! ${n.gold ? 'CRITICAL!' : q === 2 ? 'Perfect!' : 'Good!'}${run > 3 ? ` x${run}` : ''}`);
+      const first = bonus > 0; run++; good += q === 2 ? 1 : .75; hurt(worth * (q === 2 ? 1.2 : .9) * (n.gold ? 2 : 1)); stand(n); pose = REP; zap = FLY; if (H16) bolt.classList.toggle('gold', !!n.gold); else bolt.style.background = LANES[n.lane][1]; buzz(n.gold ? 50 : 15); sound(n.gold ? [784, 1175] : [q === 2 ? 660 : 523], .06);
+      say(first ? `${n.name}! BONUS HIT!` : `${n.name}! ${n.gold ? 'CRITICAL!' : q === 2 ? 'Perfect!' : 'Good!'}${run > 3 ? ` x${run}` : ''}`);
     };
-    // The final blow. Alone: power up, then one huge fireball that leaves a pile of ash. As a team: see further down.
+    // The final blow. Alone: power up, then by surprise either one huge fireball that leaves a pile of ash, or a spinning uppercut. As a team: see further down.
     let ko = 0, spin = null, hitIt = false, down = 0, real = 0, won = null, stood = 0; const wide = wide16('spin', 'guard', look, size), tall = wide16('win', 'guard', look, size), SLOW = .36, flat = H16?.hasFoe(stage.boss[0]) ? big * .24 : 0, from = mx - (ally ? W * .14 : 0), to = W - big - 4 - wide * .3, AIR = 1.15;
-    const lift = Math.max(24, Math.min(top * .36, top - wide - 2)), toss = Math.min(top * .72, top - big * .7), blaze = H16 && ally ? node([0, 1, 2, 3].map(i => prop(`blaze:${i}`, null, Math.round(wide * .44))).join(''), 'bolt fire') : null; if (blaze) { blaze.hidden = true; st.insertBefore(blaze, me); }
+    const lift = Math.max(24, Math.min(top * .36, top - wide - 2)), toss = Math.min(top * .72, top - big * .7), blaze = H16 ? node([0, 1, 2, 3].map(i => prop(`blaze:${i}`, null, Math.round(wide * .44))).join(''), 'bolt fire') : null; if (blaze) { blaze.hidden = true; st.insertBefore(blaze, me); }
     const dust = () => { for (let i = 0; i < 8; i++) { const d = node('', 'dust'); d.style.cssText = `left:${W - big / 2 - 8}px;top:${top - 16}px;--x:${(i - 3.5) * big * .16}px;--y:${-10 - (i % 3) * 12}px`; setTimeout(() => d.remove(), 600); } };
     // The team's final blow: the partner launches the boss and lands behind it, you hit it again in the air, then both of you uppercut it at once from either side.
     const TOGETHER = 1.6, wideP = ally && wide16('spin', 'guard', partner[0], size), homeP = mx + W * .06, far = W - wideP * .72, blazeP = ally && blaze && node(blaze.innerHTML, 'bolt fire gold'), rally = node(ally ? 'TEAM ATTACK!' : 'FULL POWER!', 'rally'); let spinP = null, struck = 0;
@@ -548,10 +549,29 @@ const PLAY = {
       jolt -= dt; if (jolt > 0 || (hitIt && real < .25)) shake = 3; if (hitIt && u >= 1 && v < 1) shake = 4; st.style.translate = shake ? `${Math.round(rand(-shake, shake))}px ${Math.round(rand(-shake, shake))}px` : '';
       if (k > T + 4.38) { st.style.translate = ''; finish(good / ((notes.length + raids.length) * .9), `${stage.boss[0]} is beaten!`); }
     };
-    const THROW = .3, HIT = THROW + PANIC, wideT = H16 ? wide16('jab', 'guard', look, size) : size, mid = W - big / 2 - 4, block = H16 ? H16.kind === 'mix' ? 6 : 5 : 8; let thrown = false, gone = false, scare = null, scareEl = null, screamed = false;
+    // Or: the power goes into the fist. Dash in, and a spinning uppercut throws the boss up. It turns over and comes down flat on its back.
+    const uppercut = dt => {
+      ko += dt * (hitIt && !down ? SLOW : 1); if (hitIt) real += dt; const ground = top - wide - 6; let x = from, y = 0, shake = 0;
+      fire.clear(); if (ko < .35) fire.charge(BALL[0] - ready * 1.1 * ko / .35, BALL[1], ready * (1 - ko / .35 * .7), CHARGE + ko, 1); else rally.hidden = true;
+      if (ko < .35) x += Math.floor(ko / .05) % 2 * 2; else if (ko < .52) x = from + (to - from) * (ko - .35) / .17; else x = to + (from - to) * .7 * Math.max(0, Math.min(1, (ko - 1) / .48));
+      if (ko >= .52 && !hitIt) { hitIt = true; hp = 0; bar(0); thump(audio, 'big'); buzz(90); flash(to + wide * .62, top - wide * .55); say('FINAL BLOW!'); st.classList.add('slow'); tune.speed(.5); }
+      if (ko < .52) spin(0); else if (ko < .6) spin(1); else if (ko < 1.3) { spin(2 + Math.floor((ko - .6) / .065) % 6); } else if (ko < 1.48) spin(8); else if (ko < 1.75) spin(0);
+      if (ko >= .6 && ko < 1.48) y = Math.sin((ko - .6) / .88 * Math.PI) * lift;
+      if (ko >= 1.75) { if (!won) { cheer(); won = victor(me, 'upperA', look, tall); } won(stood += dt); } put(me, won ? x + (wide - tall) / 2 : x, won ? top - tall - 6 : ground - y);
+      if (blaze) { blaze.hidden = ko < .52 || ko > 1.25; const back = Math.floor((ko - .6) / .065) % 6; const left = back === 2 || back === 3; put(blaze, x + wide * (left ? .16 : .44), Math.max(0, ground - y + wide * .02), left ? 'scaleX(-1)' : ''); }
+      if (hitIt) { // up, over and down, then one small bounce
+        const u = Math.min(1, (ko - .52) / AIR), v = Math.max(0, Math.min(1, (ko - .52 - AIR) / .3)), h = 4 * u * (1 - u) * toss + 4 * v * (1 - v) * 18, turn = Math.round(u * 450 / 15) * 15; foe.classList.toggle('ouch', true);
+        if (u >= 1 && !down) { down = 1; st.classList.remove('slow'); tune.speed(1); thump(audio, 'big'); buzz([60, 30, 60]); dust(); } put(foe, W - big - 4, top - big - 6 + flat * u - h, `rotate(${turn}deg)`); if (u >= 1 && v < 1) shake = 4;
+      }
+      if (hitIt && real < .25) shake = 3; st.style.translate = shake ? `${Math.round(rand(-shake, shake))}px ${Math.round(rand(-shake, shake))}px` : '';
+      if (ko > 4.9) { st.style.translate = ''; finish(good / ((notes.length + raids.length) * .9), `${stage.boss[0]} is beaten!`); }
+    };
+    const THROW = .3, HIT = THROW + PANIC, wideT = H16 ? wide16('jab', 'guard', look, size) : size, mid = W - big / 2 - 4, block = H16 ? H16.kind === 'mix' ? 6 : 5 : 8; let thrown = false, gone = false, scare = null, scareEl = null, screamed = false, ending = '';
     const finale = dt => {
       if (ally) return duo(dt);
       if (power < CHARGE) return charging(dt);
+      if (!ending) { let last = ''; try { last = localStorage.getItem(ENDING) || ''; } catch { /* then it is just a coin toss */ } ending = nextFinish(last, Math.random()); try { localStorage.setItem(ENDING, (last + ending).slice(-2)); } catch { /* same */ } }
+      if (ending === 'u') return uppercut(dt);
       ko += dt; const k = ko, h = k - HIT; let shake = 0; fire.clear();
       if (k < THROW) { fire.charge(BALL[0], BALL[1], ready * (1.06 + .1 * (Math.floor(k / .06) % 2)), CHARGE + k, 1); put(me, from - k / THROW * 8, top - wide - 6); shake = 2; }
       else if (!won) {

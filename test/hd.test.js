@@ -84,3 +84,10 @@ test('hockey kit: a helmet in every style, whatever else is worn on the head', a
   setHd(null); assert.equal(of(sprite, { top: 'wizard' }).replace(/<svg[^>]*>/, ''), of(sprite, {}).replace(/<svg[^>]*>/, '')); assert.match(of(sprite, {}), /--p-shirt/);
   for (const kind of ['16', 'mix']) { const h = await loadHd(kind); assert.equal(of(h.sprite, { top: 'wizard' }), of(h.sprite, {})); assert.notEqual(clean(h.sprite('icewin', 'upperA', LOOK)), clean(h.sprite('win', 'upperA', LOOK))); }
 });
+test('the boss ending is a surprise, but never the same one three times running', async () => {
+  const { nextFinish } = await import('../cutin.js'); let last = '', all = ''; for (let i = 0; i < 2000; i++) { const f = nextFinish(last, Math.random()); all += f; last = (last + f).slice(-2); }
+  assert.doesNotMatch(all, /fff|uuu/); const n = all.split('f').length - 1; assert(n > 850 && n < 1150, n); assert.equal(nextFinish('fu', .2), 'f'); assert.equal(nextFinish('fu', .8), 'u');
+});
+test('the boss starts on full health, and the warm-up bonus lands with your first hit', () => {
+  const g = file('game.js'); assert.match(g, /let hp = 100, bonus = boost/); assert.match(g, /hp - n - bonus\); bonus = 0/);
+});

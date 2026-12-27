@@ -240,3 +240,5 @@ export function panic(el, W, H, name, style) {
     x.restore(); const reach = Math.round(w * go); for (const y of [0, h - 2]) { x.fillStyle = y ? INK : '#ffffff'; x.fillRect(w - reach, y, reach, 1); x.fillStyle = y ? '#ffffff' : INK; x.fillRect(w - reach, y + 1, reach, 1); }
   };
 }
+// Which ending the boss gets: f the fireball, u the uppercut. last: the two before it
+export const nextFinish = (last, roll) => (last === 'ff' ? 'u' : last === 'uu' ? 'f' : roll < .5 ? 'f' : 'u');
