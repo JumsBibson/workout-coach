@@ -86,22 +86,22 @@ export const AURA = { me: ['#fff8d0', '#ffcb3d', '#f0503c'], pal: ['#f0ffff', '#
 function flame(x, cx, base, w, h, n, cols) {
   cols.slice().reverse().forEach((c, k) => { const q = 1 - k * .24, pts = [[cx - w * .5 * q, base]]; for (let i = 0; i <= 8; i++) { const u = i / 8, tall = Math.sin(u * Math.PI) ** .6, tip = i % 2 ? 1 : .66; pts.push([cx + (u - .5) * w * q * 1.1 + ((n + i) % 3 - 1) * 2, base - h * q * tall * tip * (.86 + ((n * 7 + i * 5) % 5) * .05)]); } pts.push([cx + w * .5 * q, base]); fill(x, pts, c); });
 }
-// The banner. looks: you, then your partner. Draws itself for a time in seconds; LONG_ENOUGH is when it is over.
+// The banner. looks: you, then your partner if you have one: alone, you get the whole of it. Draws itself for a time in seconds; LONG_ENOUGH is when it is over.
 export const CHARGE = 2.5;
 export function cutin(el, W, H, looks, shirts, style) {
   const px = Math.max(2, Math.round(Math.min(W / 78, H / 46))), rich = style !== '8', c = document.createElement('canvas'), x = c.getContext('2d'), w = c.width = Math.ceil(W / px), h = c.height = Math.ceil(H / px); c.style.cssText = `width:${w * px}px;height:${h * px}px;image-rendering:pixelated;display:block`; el.append(c);
-  const faces = new Map(), half = w / 2, slope = h * .16, seen = (i, mood, sway) => { const k = `${i}${mood}${sway}`; if (!faces.has(k)) faces.set(k, portrait(looks[i], shirts[i], mood, sway, rich)); return faces.get(k); };
-  for (const i of [0, 1]) for (const m of [0, 1, 2]) for (const v of m ? [-1, 0, 1] : [0]) seen(i, m, v);
+  const faces = new Map(), solo = looks.length < 2, who = solo ? [0] : [0, 1], half = w / 2, slope = h * .16, seen = (i, mood, sway) => { const k = `${i}${mood}${sway}`; if (!faces.has(k)) faces.set(k, portrait(looks[i], shirts[i], mood, sway, rich)); return faces.get(k); };
+  for (const i of who) for (const m of [0, 1, 2]) for (const v of m ? [-1, 0, 1] : [0]) seen(i, m, v);
   const lines = Array.from({ length: 52 }, (_, i) => ({ y: (i * 37 % 97) / 97, v: 3 + i * 13 % 5, l: .2 + (i * 29 % 31) / 60, t: i % 4 ? 1 : 2, o: (i * 53 % 89) / 89 })), BG = [['#8c1428', '#d83038', '#ff9040', '#fff0b0'], ['#142c80', '#2868d0', '#50c8f0', '#e8ffff']];
   return t => {
     x.clearRect(0, 0, w, h); const go = Math.min(1, t / .16), out = Math.max(0, (t - CHARGE + .16) / .16), mood = t < .85 ? 0 : t < 1.55 ? 1 : 2, n = Math.floor(t / .06), burst = mood && t - (mood === 1 ? .85 : 1.55) < .1;
-    for (const i of [0, 1]) {
-      const d = i ? 1 : -1, sx = Math.round(d * ((1 - go) + out) * (half + slope + 4)), edge = i ? [[half + slope + 1, 0], [w + 2, 0], [w + 2, h], [half - slope + 1, h]] : [[-2, 0], [half + slope - 1, 0], [half - slope - 1, h], [-2, h]], [deep, base, hot, pale] = BG[i];
-      x.save(); x.translate(sx, 0); x.beginPath(); for (let y = 0; y < h; y++) { const e = Math.round(half + slope - 2 * slope * (y + .5) / h); if (i) x.rect(e + 1, y, w + 2 - e, 1); else x.rect(-2, y, e + 1, 1); } x.clip();
+    for (const i of who) {
+      const d = i ? 1 : -1, sx = Math.round(d * ((1 - go) + out) * (solo ? w + 4 : half + slope + 4)), edge = solo ? [[-2, 0], [w + 2, 0], [w + 2, h], [-2, h]] : i ? [[half + slope + 1, 0], [w + 2, 0], [w + 2, h], [half - slope + 1, h]] : [[-2, 0], [half + slope - 1, 0], [half - slope - 1, h], [-2, h]], [deep, base, hot, pale] = BG[i];
+      x.save(); x.translate(sx, 0); x.beginPath(); for (let y = 0; y < h; y++) { const e = solo ? w + 2 : Math.round(half + slope - 2 * slope * (y + .5) / h); if (i) x.rect(e + 1, y, w + 2 - e, 1); else x.rect(-2, y, e + 1, 1); } x.clip();
       fill(x, edge, mood ? base : deep);
       // Lines streak across behind the face, faster and brighter as the power builds
       for (const l of lines) { const len = l.l * w * (mood ? 1.3 : .7), p = (((l.o + t * l.v * (mood ? 1 : .45) * .8) % 1.6) - .4) * w, y = Math.floor(l.y * h); x.fillStyle = l.t > 1 ? pale : mood ? hot : base; const a = i ? w - p : p - len; x.fillRect(Math.round(a), y, Math.round(len), l.t > 1 ? 1 : 1 + (l.v > 5)); x.fillRect(Math.round(a + (i ? -len * .2 : len * .4)), y + (l.v > 5 ? 1 : 0), Math.round(len * .6), 1); }
-      const shake = mood === 2 ? (n * 5 + i) % 3 - 1 : 0, f = seen(i, mood, mood ? (n + i) % 3 - 1 : 0), cx = i ? half + (half + slope * .2) / 2 : (half - slope * .2) / 2, drift = Math.round((i ? 1 : -1) * (1 - Math.min(1, t / 1.2)) * 4), fx = Math.round(cx) + drift + shake, fy = Math.max(1, Math.round((h - 50) * .5)) - OY + (mood === 2 ? n % 2 : 0); x.imageSmoothingEnabled = false;
+      const shake = mood === 2 ? (n * 5 + i) % 3 - 1 : 0, f = seen(i, mood, mood ? (n + i) % 3 - 1 : 0), cx = solo ? half : i ? half + (half + slope * .2) / 2 : (half - slope * .2) / 2, drift = Math.round((i ? 1 : -1) * (1 - Math.min(1, t / 1.2)) * 4), fx = Math.round(cx) + drift + shake, fy = Math.max(1, Math.round((h - 50) * .5)) - OY + (mood === 2 ? n % 2 : 0); x.imageSmoothingEnabled = false;
       if (mood) { x.globalAlpha = .9; flame(x, cx, h + 4, half * 1.15, h * (mood === 2 ? 1.25 : 1.05), n + i * 3, [pale, hot, base]); x.globalAlpha = 1; }
       x.save(); x.translate(fx, fy); if (i) x.scale(-1, 1); x.drawImage(f, -OX - 25, 0); x.restore(); // your partner looks back at you
       if (mood === 0 && t > .3) { x.globalAlpha = .35; x.fillStyle = deep; x.fillRect(-2, 0, w + 4, h); x.globalAlpha = 1; } // dim until the eyes open
@@ -111,7 +111,7 @@ export function cutin(el, W, H, looks, shirts, style) {
       if (mood === 1 && t < 1.12) { const g = t < .98 ? 8 : 4, gx = fx + (i ? 4 : -4), gy = fy + OY + 23; x.fillStyle = '#fff'; x.fillRect(gx - g, gy, g * 2 + 1, 1); x.fillRect(gx, gy - Math.round(g * .6), 1, Math.round(g * .6) * 2 + 1); x.fillRect(gx - 1, gy - 1, 3, 3); }
       if (burst) { x.globalAlpha = .75; x.fillStyle = '#fff'; x.fillRect(-2, 0, w + 4, h); x.globalAlpha = 1; } x.restore();
     }
-    if (go === 1 && !out) { fill(x, [[half + slope - 1, 0], [half + slope + 1, 0], [half - slope + 1, h], [half - slope - 1, h]], '#ffffff'); }
+    if (go === 1 && !out && !solo) { fill(x, [[half + slope - 1, 0], [half + slope + 1, 0], [half - slope + 1, h], [half - slope - 1, h]], '#ffffff'); }
     const reach = Math.round(w * go * (1 - out)); for (const y of [0, h - 2]) { x.fillStyle = y ? INK : '#ffffff'; x.fillRect(0, y, reach, 1); x.fillStyle = y ? '#ffffff' : INK; x.fillRect(0, y + 1, reach, 1); }
   };
 }
@@ -119,4 +119,41 @@ export function cutin(el, W, H, looks, shirts, style) {
 export function auras(el, W, H, style) {
   const px = style === '8' ? 4 : style === 'mix' ? 3 : 2, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.ceil(W / px); c.height = Math.ceil(H / px); c.style.cssText = `width:${c.width * px}px;height:${c.height * px}px;image-rendering:pixelated;display:block`; el.append(c);
   return (t, spots) => { x.clearRect(0, 0, c.width, c.height); const n = Math.floor(t / .07), grow = Math.min(1, t / .3) * (t < .85 ? .62 : t < 1.55 ? .85 : 1); spots.forEach(([cx, base, w, h], i) => flame(x, cx / px, base / px, w / px * (.8 + grow * .2), h / px * grow, n + i * 3, i ? AURA.pal : AURA.me)); };
+}
+// The solo finish: a fireball that grows in your hands, the blast, and what is left of the boss. Everything is drawn on one canvas over the stage.
+export function inferno(el, W, H, style) {
+  const px = style === '8' ? 4 : style === 'mix' ? 3 : 2, c = document.createElement('canvas'), x = c.getContext('2d'), w = c.width = Math.ceil(W / px), h = c.height = Math.ceil(H / px); c.style.cssText = `width:${w * px}px;height:${h * px}px;image-rendering:pixelated;display:block`; el.append(c);
+  const HOT = ['#a01830', '#f0503c', '#ff9030', '#ffdc50', '#fffbe8'], ASH = ['#24222e', '#45434f', '#6c6a76', '#a09ea8'], rnd = (i, k) => (Math.sin(i * 127.1 + k * 311.7) * 43758.5453 % 1 + 1) % 1, dot = (a, b, s, col) => { x.fillStyle = col; x.fillRect(Math.round(a), Math.round(b), s, s); };
+  // A burning ball with a jagged edge. tail: how far the flames stream out behind it
+  const ball = (cx, cy, r, n, tail = 0) => HOT.forEach((col, k) => {
+    const q = r * [1.28, 1.12, .92, .68, .42][k], pts = [], N = 18; if (q < .8) return;
+    for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2 + n * .35, back = Math.max(0, -Math.cos(a)), e = q * (i % 2 ? .84 : 1.06 + rnd(i + n, k) * .14) ; pts.push([cx + Math.cos(a) * e - back * back * tail * (i % 2 ? .45 : 1) * (1 - k * .16), cy + Math.sin(a) * e * (1 - back * Math.min(.5, tail / r * .3))]); }
+    fill(x, pts, col); });
+  return {
+    clear: () => x.clearRect(0, 0, w, h),
+    // power 0 to 1: sparks are pulled in while it grows
+    charge(cx, cy, r, t, power) { cx /= px; cy /= px; r /= px; const n = Math.floor(t / .06); for (let i = 0; i < 16; i++) { const u = (rnd(i, 1) + t * (.9 + rnd(i, 2))) % 1, a = rnd(i, 3) * 6.283, d = r * 1.2 + (1 - u) * (12 + 26 * power) * 3 / px; dot(cx + Math.cos(a) * d, cy + Math.sin(a) * d * .8, u > .5 ? 2 : 1, HOT[2 + i % 3]); } ball(cx, cy, r, n); },
+    fly(cx, cy, r, t, tail) { cx /= px; cy /= px; r /= px; const n = Math.floor(t / .04); ball(cx, cy, r, n, tail / px); for (let i = 0; i < 14; i++) dot(cx - r - rnd(i, n) * tail / px, cy + (rnd(i + 9, n) - .5) * r * 2, 1 + i % 2, HOT[1 + i % 4]); },
+    // k 0 to 1: a flash, a wall of fire that swallows the boss, then it burns off upwards
+    blast(cx, base, size, k, t) { cx /= px; base /= px; size /= px; const n = Math.floor(t / .05), grow = Math.min(1, k / .16), fade = Math.max(0, (k - .6) / .4);
+      if (k < .1) { x.fillStyle = '#fffbe8'; x.fillRect(0, 0, w, h); return; }
+      const R = size * .78 * grow * (1 - fade); HOT.forEach((col, j) => { const q = R * [1.25, 1.1, .92, .7, .44][j], pts = [], N = 26; if (q < 1) return; for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2, e = q * (i % 2 ? .78 : 1.02 + rnd(i + n * 3, j) * .22); pts.push([cx + Math.cos(a) * e, base - size * .46 + Math.sin(a) * e * .95]); } fill(x, pts, col); });
+      const sw = size * (.5 + k * 1.5); x.fillStyle = k < .6 ? HOT[3] : HOT[2]; x.fillRect(Math.round(cx - sw), Math.round(base - 2), Math.round(sw * 2), k < .5 ? 2 : 1); // the shock along the ground
+      for (let i = 0; i < 26; i++) { const a = rnd(i, 5) * 6.283, d = size * (.3 + k * (.6 + rnd(i, 6) * .9)); dot(cx + Math.cos(a) * d, base - size * .45 + Math.sin(a) * d * .8 + k * k * size * .3, 1 + i % 3, HOT[1 + (i + n) % 4]); } },
+    // What is left. k 0 to 1: how much of the boss has come down; t keeps the embers and the steam going
+    ash(cx, base, size, k, t, falling) { cx /= px; base /= px; size /= px; const n = Math.floor(t / .12), a = size * .36 * (.35 + .65 * k), b = size * .23 * k, N = 11;
+      if (falling > 0 && falling < 1) for (let i = 0; i < 46; i++) { const u = rnd(i, 1), v = falling * 1.5 - u * .7; if (v < 0 || v > .8) continue; const up = i % 3 === 0; dot(cx + (rnd(i, 2) - .5) * size * .8 + Math.sin(t * 5 + i) * 2, up ? base - size * (1 - u) - v * size * .5 : Math.min(base - 1, base - size * (1 - u) * .9 + v * v * size * 1.3), 1 + i % 2, i % 4 ? ASH[1 + i % 3] : HOT[1 + i % 3]); }
+      if (k <= 0) return;
+      [[1.1, 0, ASH[0]], [1, 0, ASH[1]], [.7, -.05, ASH[2]], [.3, -.1, ASH[3]]].forEach(([q, off, col], j) => { const top = []; for (let i = 0; i <= N; i++) { const u = i / N * 2 - 1, y = (1 - Math.abs(u) ** 1.25) * (.86 + rnd(i, 7) * .3); top.push([cx + (u * q + off) * a, base - b * (j > 1 ? .22 + y * .74 : y * (j ? 1 : 1.12)) - (j ? 0 : .6)]); } fill(x, j > 1 ? [...top, [cx + (off + q * .5) * a, base - b * .34], [cx + (off - q * .5) * a, base - b * .2]] : [...top, [cx + a * q, base], [cx - a * q, base]], col); });
+      for (let i = 0; i < 9; i++) if (rnd(i, Math.floor(n / 2)) > .35) { const u = (rnd(i, 8) - .5) * 1.5; dot(cx + u * a, base - 1 - rnd(i, 9) * b * (1 - Math.abs(u)) * .8, 1, HOT[1 + (i + n) % 3]); }
+      // Steam curls up off it, thinner the higher it gets
+      if (k > .6) for (let i = 0; i < 3; i++) { const root = cx + (i - 1) * a * .5, tall = size * (.95 - (i % 2 ? 0 : .22)), N = Math.round(tall / 1.6);
+        for (let j = 0; j < N; j++) { const u = j / N, sway = Math.sin(u * 6 - t * 2.2 + i * 2.1) * size * .06 * (.25 + u), r = size * (.02 + .055 * Math.sin(Math.min(1, u * 1.3) * Math.PI * .8)) * (.75 + .35 * Math.sin(u * 17 - t * 5 + i * 3)); if (r < .35) continue;
+          x.globalAlpha = (1 - u) * .5 * Math.min(1, (k - .6) * 4); x.fillStyle = '#c4c8d8'; x.fillRect(Math.round(root + sway - r), Math.round(base - b * .7 - u * tall), Math.max(1, Math.round(r * 2)), 2); x.fillStyle = '#ffffff'; if (r > 1.2) x.fillRect(Math.round(root + sway - r * .5), Math.round(base - b * .7 - u * tall), Math.max(1, Math.round(r * .8)), 1); } } x.globalAlpha = 1; },
+  };
+}
+// Outlines that take a square picture apart from the top, block by block, for clip-path. u: 0 whole, 1 gone
+export function crumble(size, block, u) {
+  const n = Math.ceil(size / block); let d = ''; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const g = (Math.sin(i * 12.9898 + j * 78.233) * 43758.5453 % 1 + 1) % 1; if (j / n * .72 + g * .28 >= u) d += `M${i * block} ${j * block}h${block + .5}v${block + .5}h-${block + .5}z`; }
+  return d ? `path('${d}')` : 'inset(50%)';
 }

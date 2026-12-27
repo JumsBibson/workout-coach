@@ -338,4 +338,4 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 #game .goalie .bob { animation: none; }
 .stage > .me.front { z-index: 3; } .stage > .blade { z-index: 4; }
 .stage > .rally { width: 100%; top: 8px; text-align: center; font: 22px var(--disp); color: #ffcb3d; text-shadow: 3px 3px 0 #12121f, -2px 0 0 #12121f, 0 -2px 0 #12121f; z-index: 4; pointer-events: none; } .rally[hidden] { display: none; }
-.stage > .cutin { z-index: 3; pointer-events: none; } .stage > .aura { pointer-events: none; }
+.stage > .cutin { z-index: 3; pointer-events: none; } .stage > .aura { pointer-events: none; } .stage > .blaze { z-index: 1; }

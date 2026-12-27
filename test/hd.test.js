@@ -30,7 +30,7 @@ test('phones that never turn it on never download it', () => {
 });
 test('the boss is hit with your exercises in both styles, one whole rep at a time', () => {
   const g = file('game.js'), stand = g.split('\n').filter(l => /me\.innerHTML = m \?/.test(l)).join();
-  assert.match(stand, /sprite\(m\.pose/); assert.doesNotMatch(g, /'jab'|'upper'/);
+  assert.match(stand, /sprite\(m\.pose/); assert.doesNotMatch(g.split('\n').filter(l => !/thrown = true|const THROW/.test(l)).join(), /'jab'|'upper'/); // only the last fireball is thrown by hand
   assert.equal(+g.match(/REP = ([\d.]+)/)[1], +file('style.css').match(/g-boss \.me \.sprite \{ --t: ([\d.]+)s/)[1]);
 });
 for (const kind of ['16', 'mix']) test(`nothing is left in 8-bit when ${kind} is on`, async () => {

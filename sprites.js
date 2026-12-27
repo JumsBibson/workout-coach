@@ -387,6 +387,7 @@ POSES.box = [boxer(), boxer({ S: [12, 13], D: [14, 8], E: [13, 18], W: [16, 13],
 POSES.guard = POSES.box.slice(0, 2);
 // The final blow: coil down, launch, turn all the way round on the way up, and come back down.
 const rise = { S: [14, 13], H: [14, 20], D: [15, 8], K: [13, 25], F: [12, 29], K2: [18, 22], F2: [16, 26], E: [18, 9], W: [18, 3], E2: [12, 17], W2: [16, 18], bare: true };
+POSES.jab = [{ ...rise, S: [14, 14], H: [11, 21], D: [16, 9], K: [17, 24], F: [18, 29], K2: [8, 25], F2: [4, 29], E: [18, 15], W: [22, 14], E2: [18, 13], W2: [22, 12] }]; // both hands thrust out
 POSES.spin = [{ ...rise, S: [14, 20], H: [11, 24], D: [16, 15], K: [17, 26], F: [18, 29], K2: [8, 26], F2: [5, 29], E: [10, 23], W: [8, 27], E2: [18, 23], W2: [21, 19] }, { ...rise, S: [14, 15], H: [12, 21], D: [16, 10], K: [16, 25], F: [18, 29], K2: [9, 24], F2: [6, 29], E: [17, 19], W: [21, 15], E2: [16, 20], W2: [19, 17] },
   rise, { ...rise, turned: 'us' }, { ...rise, flip: true }, { ...rise, flip: true, E2: [11, 16], W2: [13, 19] }, { ...rise, turned: 'away' }, { ...rise, E2: [11, 16], W2: [13, 19] }, { ...rise, K: [12, 24], F: [10, 28], F2: [18, 28], E: [12, 17], W: [15, 13], E2: [19, 16], W2: [22, 13] }];
 // Winning: stand tall, then throw one fist in the air and hold it there.
