@@ -8,17 +8,28 @@ import { invite, ready } from './invite.js';
 const SITE = 'plusexp.com';
 const PAGES = { '/': '/site/', '/privacy': '/site/privacy', '/sw.js': '/site/sw.js' };
 const OLD = { '/index.html': '/', '/privacy.html': '/privacy' };
-const HOUR = 3600000, EACH = 6, ALL = 300, MOST = 5000; // sign-ups an hour from one connection, from everyone, and the longest the list gets
+// Cloudflare Turnstile, the "are you human" check. The site key is public. The check is on once this is filled in and the TURNSTILE_KEY secret is saved on the Worker.
+const HUMAN = '0x4AAAAAAHEA0zjlZX6Tc_iU';
+const HOUR = 3600000, HUSH = 600000, EACH = 6, ALL = 300, MOST = 5000; // HUSH: at most one alert in ten minutes. Then sign-ups an hour from one connection, from everyone, and the longest the list gets
 const say = (status, o) => Response.json(o, { status, headers: { 'cache-control': 'no-store' } });
 const same = (req, url) => { try { return new URL(req.headers.get('origin')).host === url.host; } catch { return false; } };
 export const clean = v => { const e = String(v ?? '').trim().toLowerCase(); return e.length <= 254 && /^[^\s@<>"',;:()\[\]\\]+@[^\s@<>"',;:()\[\]\\]+\.[^\s@<>"',;:()\[\]\\.]{2,}$/.test(e) ? e : null; };
 
+const human = env => env.TURNSTILE_KEY ? env.HUMAN || HUMAN : '';
+async function person(token, req, env, url) {
+  if (!token || token.length > 2048) return false;
+  const r = await fetch(env.VERIFY || 'https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: new URLSearchParams({ secret: env.TURNSTILE_KEY.trim(), response: token, remoteip: req.headers.get('cf-connecting-ip') || '' }) });
+  const b = await r.json(); if (b['error-codes']?.some(c => /secret/.test(c))) throw new Error('TURNSTILE_KEY is wrong');
+  return b.success === true && b.hostname === url.hostname;
+}
 async function join(req, env, url) {
+  if (req.method === 'GET') return say(200, { human: human(env) });
   if (req.method !== 'POST' || !same(req, url)) return say(403, { error: 'origin' });
   if (+req.headers.get('content-length') > 2000) return say(413, { error: 'size' });
   const f = new URLSearchParams((await req.text()).slice(0, 2000));
   if (f.get('website')) return say(200, { ok: true }); // a box people can't see: only robots fill it in
   const email = clean(f.get('email')); if (!email) return say(400, { error: 'email' });
+  if (human(env)) { let ok; try { ok = await person(f.get('cf-turnstile-response'), req, env, url); } catch { return say(503, { error: 'check' }); } if (!ok) return say(403, { error: 'human' }); }
   const r = await list(env).join(email, req.headers.get('cf-connecting-ip') || '');
   return r === 'ok' ? say(200, { ok: true }) : say(r === 'slow' ? 429 : 503, { error: r }); // the answer never says whether the email was already there
 }
@@ -35,11 +46,12 @@ async function waiting(req, env, url) {
   if (req.method !== 'POST' || !same(req, url) || !await isOwner(req, env)) return say(403, { error: 'owner' });
   const b = await req.json().catch(() => ({}));
   if (typeof b.drop === 'string') await list(env).drop(b.drop);
+  if (b.bell && typeof b.bell === 'object') await list(env).bell(b.bell);
   let done; if (typeof b.invite === 'string') {
     const email = clean(b.invite); if (!email) return say(400, { error: 'email' });
     done = await invite(email, env); if (!done.error) await list(env).invited(email);
   }
-  return say(200, { people: await list(env).all(), ready: ready(env), done });
+  return say(200, { people: await list(env).all(), ready: ready(env), human: !!human(env), done });
 }
 const list = env => env.LIST.get(env.LIST.idFromName('all'));
 
@@ -61,14 +73,37 @@ export class List extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, at INTEGER)');
     if (!this.sql.exec("SELECT name FROM pragma_table_info('people') WHERE name = 'invited'").toArray().length) this.sql.exec('ALTER TABLE people ADD COLUMN invited INTEGER');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS bells (endpoint TEXT PRIMARY KEY, p256dh TEXT, auth TEXT)');
     this.tries = new Map(); this.since = 0; // counted in memory for an hour, never stored
   }
-  join(email, from) {
+  async join(email, from) {
     const t = Date.now(); if (t - this.since > HOUR) { this.tries.clear(); this.since = t; }
     const n = (this.tries.get(from) || 0) + 1, all = (this.tries.get('all') || 0) + 1; if (n > EACH || all > ALL) return 'slow';
     this.tries.set(from, n).set('all', all);
     if (this.sql.exec('SELECT COUNT(*) AS n FROM people').one().n >= MOST) return 'full';
-    this.sql.exec('INSERT OR IGNORE INTO people (email, at) VALUES (?, ?)', email, t); return 'ok';
+    if (this.sql.exec('SELECT 1 FROM people WHERE email = ?', email).toArray().length) return 'ok';
+    this.sql.exec('INSERT INTO people (email, at) VALUES (?, ?)', email, t);
+    if (this.sql.exec('SELECT COUNT(*) AS n FROM bells').one().n && await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Math.max(t, (await this.ctx.storage.get('rang') || 0) + (+this.env.HUSH || HUSH)));
+    return 'ok';
+  }
+  // The owner's phones that want to know. { endpoint, p256dh, auth } turns one on; { endpoint } alone turns it off.
+  async bell({ endpoint, p256dh, auth }) {
+    if (typeof endpoint !== 'string' || endpoint.length > 1000) return;
+    if (!p256dh) return void this.sql.exec('DELETE FROM bells WHERE endpoint = ?', endpoint);
+    if (!/^[\w-]{80,100}$/.test(p256dh) || !/^[\w-]{20,30}$/.test(auth)) return;
+    if (!this.sql.exec('SELECT COUNT(*) AS n FROM bells').one().n) await this.ctx.storage.put('since', Date.now()); // only people who join from now on
+    this.sql.exec('INSERT OR REPLACE INTO bells VALUES (?, ?, ?)', endpoint, p256dh, auth);
+    this.sql.exec('DELETE FROM bells WHERE rowid NOT IN (SELECT rowid FROM bells ORDER BY rowid DESC LIMIT 5)');
+  }
+  // One alert covers everyone who joined since the last one. It never says who.
+  async alarm() {
+    const since = await this.ctx.storage.get('since') || 0, t = Date.now(), n = this.sql.exec('SELECT COUNT(*) AS n FROM people WHERE at > ? AND invited IS NULL', since).one().n; if (!n) return;
+    await this.ctx.storage.put({ rang: t, since: t });
+    const text = { title: n > 1 ? `${n} people joined the waiting list` : 'Someone joined the waiting list', body: 'Tap to let them in.' };
+    for (const b of this.sql.exec('SELECT * FROM bells').toArray()) {
+      const status = await this.env.BELL.ring({ ...b }, text).catch(e => { console.error('alert failed', e.message); return 0; });
+      if (status === 404 || status === 410) this.sql.exec('DELETE FROM bells WHERE endpoint = ?', b.endpoint); else if (status >= 400) console.error('alert refused', status);
+    }
   }
   invited(email) { const t = Date.now(); this.sql.exec('INSERT INTO people (email, at, invited) VALUES (?, ?, ?) ON CONFLICT (email) DO UPDATE SET invited = excluded.invited', email, t, t); }
   all() { return this.sql.exec('SELECT email, at, invited FROM people ORDER BY at DESC, email').toArray(); }

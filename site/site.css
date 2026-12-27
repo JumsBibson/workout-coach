@@ -74,3 +74,5 @@ footer { padding: 40px 0 56px; background: #0b0824; } footer .wrap { display: fl
 }
 @media (max-width: 480px) { .btn { font-size: 12px; } .line-up { gap: 34px 14px; } .line-up h3 { font-size: 13px; } .line-up img { width: 112px; height: 112px; } .bag li { grid-template-columns: 96px 1fr; gap: 16px; } .bag img, .bag .pair { width: 96px; height: 96px; } .days { gap: 5px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .peek { animation: none; } .still { translate: var(--in); } }
+
+.check { max-width: 420px; } .check:has(iframe) { margin-top: 14px; }

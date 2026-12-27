@@ -33,8 +33,19 @@ export async function start(state, at) {
   try { await sync(state); } catch (e) { if (!was) keep(null); else keep({ time: at }); throw e; }
   return true;
 }
+// The owner's alert when someone joins the website's waiting list. It shares this phone's one notification address with the reminders.
+const BELL = 'workout-coach:bell';
+export const bellOn = () => can && Notification.permission === 'granted' && !!localStorage.getItem(BELL);
+export async function bell(tell) { // tell sends the address to the server. Sent again only if the phone has changed it
+  const s = (await subscription(true)).toJSON(); if (localStorage.getItem(BELL) === s.endpoint) return;
+  await tell({ endpoint: s.endpoint, p256dh: s.keys.p256dh, auth: s.keys.auth }); localStorage.setItem(BELL, s.endpoint);
+}
+export async function bellStop(tell) {
+  const endpoint = localStorage.getItem(BELL); if (!endpoint) return;
+  localStorage.removeItem(BELL); if (!kept()) await (await subscription())?.unsubscribe(); await tell?.({ endpoint });
+}
 export async function stop() {
   if (!can || !kept()) return;
   keep(null); await queue.catch(() => {}); await caches.delete(WORDS);
-  const sub = await subscription(); if (sub) { const end = sub.endpoint; await sub.unsubscribe(); await post(end, []).catch(() => {}); } // unsubscribing is enough on its own
+  const sub = await subscription(); if (sub) { const end = sub.endpoint; if (!localStorage.getItem(BELL)) await sub.unsubscribe(); await post(end, []).catch(() => {}); } // unsubscribing is enough on its own
 }

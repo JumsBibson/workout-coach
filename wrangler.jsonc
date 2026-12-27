@@ -9,5 +9,7 @@
   "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": ["/", "/index.html", "/sw.js", "/privacy", "/privacy.html", "/join", "/waiting"] },
   // The website's waiting list
   "durable_objects": { "bindings": [{ "name": "LIST", "class_name": "List" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["List"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["List"] }],
+  // Tells the owner's phone when someone joins. The other Worker holds the signing key.
+  "services": [{ "binding": "BELL", "service": "plus-exp-reminders", "entrypoint": "Bell" }]
 }

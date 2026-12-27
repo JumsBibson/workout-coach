@@ -1,5 +1,5 @@
 // Bump VERSION on every release so installed copies pick up the change.
-const VERSION = '92';
+const VERSION = '93';
 const PREFIX = 'workout-coach-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'style.css', 'app.js', 'cloud.js', 'remind.js', 'config.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'tips.js', 'warm.js', 'loot.js', 'game.js', 'tricks.js', 'cutin.js', 'music.js', 'manifest.webmanifest', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
@@ -42,6 +42,8 @@ self.addEventListener('message', e => {
 // A workout reminder. The push is empty: the app left the words for each day in its own cache.
 const pad = n => String(n).padStart(2, '0');
 self.addEventListener('push', e => e.waitUntil((async () => {
+  const m = e.data?.json(); // only the owner's waiting list alert comes with words
+  if (m) return self.registration.showNotification(m.title, { body: m.body, tag: 'waiting', renotify: true, icon: 'icons/icon-192.png' });
   const w = await caches.open('plus-exp-reminders').then(c => c.match('words')).then(r => r?.json()).catch(() => null), d = new Date(), day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const [title, body] = w?.test > Date.now() ? ['Reminders are working', 'You’ll get one on each training day.'] : w?.days?.[day] || (w && day <= w.until ? ['All done for today', 'Nice work.'] : ['Time to train', 'Tap to see today’s workout.']);
   await self.registration.showNotification(title, { body, tag: 'workout', renotify: true, icon: 'icons/icon-192.png' });
@@ -50,7 +52,8 @@ self.addEventListener('push', e => e.waitUntil((async () => {
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   if (e.notification.tag === 'update') self.registration.waiting?.postMessage('update');
-  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => l[0] ? l[0].focus() : self.clients.openWindow('./')));
+  const wait = e.notification.tag === 'waiting';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(l => { if (!l[0]) return self.clients.openWindow(wait ? './#waiting' : './'); if (wait) l[0].postMessage('waiting'); return l[0].focus(); }));
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;

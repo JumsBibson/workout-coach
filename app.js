@@ -808,7 +808,7 @@ function owner() {
     seenEmail = email; isOwner = isTester = false;
     if (email && OWNER) crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)).then(b => {
       const hash = [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); if (email !== seenEmail) return;
-      isOwner = hash === OWNER; isTester = TESTERS.includes(hash); if ((isOwner || isTester) && ui.tab === 'more' && !ui.setup && !ui.acct) render();
+      isOwner = hash === OWNER; isTester = TESTERS.includes(hash); if ((isOwner || isTester) && (ui.tab === 'more' || ui.tab === 'wait') && !ui.setup && !ui.acct) render();
     });
   }
   return isOwner;
@@ -839,15 +839,19 @@ function waitLoad(force) {
   Cloud.waiting().then(r => { waitGot(r); ui.waitSay = ''; }, e => { ui.waitSay = e.status === 403 ? 'Only the owner can see this list. Sign out and in again, then try once more.' : Cloud.explain(e); })
     .finally(() => { ui.waitBusy = false; if (!ui.setup && !ui.acct && ((ui.tab === 'wait' && !$('#inv')?.value) || (ui.tab === 'more' && JSON.stringify(ui.wait) !== was && !document.activeElement?.matches('input, select')))) render(); });
 }
-function waitGot(r) { ui.wait = r.people; ui.waitReady = r.ready; }
+function waitGot(r) { ui.wait = r.people; ui.waitReady = r.ready; if (Remind.bellOn()) Remind.bell(bell => Cloud.waiting({ bell })).catch(() => {}); }
+// From the alert on the phone: straight to the list, unless something else is in the middle of the screen
+function openWait() { if (ui.setup || ui.acct || $('#dlg').open || ['party', 'game', 'scene'].some(id => !$(`#${id}`).hidden)) return; ACT.waitlist(); }
+const bellCard = () => { if (!Remind.can) return ''; const on = Remind.bellOn(), no = Notification.permission === 'denied'; return `<div class="card"><h2>Phone alerts</h2><p class="dim">${no ? 'Notifications are blocked. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : on ? 'This phone gets an alert when someone joins.' : 'Get an alert on this phone when someone joins.'}</p>${no ? '' : `<button class="btn" data-act="bell" ${ui.belling ? 'disabled' : ''}>${on ? 'Turn off' : 'Turn on'}</button>`}</div>`; };
 const inviteOn = () => ui.waitReady?.add && ui.waitReady?.mail;
 function viewWait() {
   if (!owner()) return viewMore();
-  const l = ui.wait, seen = ui.waitWas || 0, busy = ui.inviting, card = x => `<div class="card feed"><p class="said">${esc(x.email)}${!x.invited && x.at > seen ? ' <span class="tag">New</span>' : ''}</p><p class="dim small">${x.invited ? `Invited ${feedWhen({ at: x.invited })}` : `Joined the list ${feedWhen(x)}`}</p>${inviteOn() && !x.invited ? `<button class="btn main" data-act="letin" data-v="${esc(x.email)}" ${busy ? 'disabled' : ''}>${busy === x.email ? 'Sending...' : 'Let them in'}</button>` : ''}${inviteOn() && x.invited ? `<button class="link" data-act="letin" data-v="${esc(x.email)}" data-again="1" ${busy ? 'disabled' : ''}>${busy === x.email ? 'Sending...' : 'Send it again'}</button>` : ''}<button class="link" data-act="waitcopy" data-v="${esc(x.email)}">Copy</button><button class="link" data-act="waitdrop" data-v="${esc(x.email)}">Remove</button></div>`;
+  waitLoad(); const l = ui.wait, seen = ui.waitWas || 0, busy = ui.inviting, card = x => `<div class="card feed"><p class="said">${esc(x.email)}${!x.invited && x.at > seen ? ' <span class="tag">New</span>' : ''}</p><p class="dim small">${x.invited ? `Invited ${feedWhen({ at: x.invited })}` : `Joined the list ${feedWhen(x)}`}</p>${inviteOn() && !x.invited ? `<button class="btn main" data-act="letin" data-v="${esc(x.email)}" ${busy ? 'disabled' : ''}>${busy === x.email ? 'Sending...' : 'Let them in'}</button>` : ''}${inviteOn() && x.invited ? `<button class="link" data-act="letin" data-v="${esc(x.email)}" data-again="1" ${busy ? 'disabled' : ''}>${busy === x.email ? 'Sending...' : 'Send it again'}</button>` : ''}<button class="link" data-act="waitcopy" data-v="${esc(x.email)}">Copy</button><button class="link" data-act="waitdrop" data-v="${esc(x.email)}">Remove</button></div>`;
   const todo = l?.filter(x => !x.invited) || [], done = l?.filter(x => x.invited) || [];
   return `<div class="stack"><button class="link" data-act="tab" data-t="more">Back</button><h1>Waiting list</h1><p class="dim">People who left their email on plusexp.com.${!ui.waitReady ? '' : inviteOn() ? ' Letting someone in makes their account and emails them how to get started.' : ' To let someone in, add them in Firebase, then email them the link.'}</p>${ui.waitReady && !inviteOn() ? `<div class="card"><h2>Invites aren’t switched on yet</h2><p class="dim">Still missing in Cloudflare: ${[!ui.waitReady.mail && 'RESEND_KEY', !ui.waitReady.add && 'FIREBASE_KEY'].filter(Boolean).join(' and ')}.</p></div>` : ''}${ui.waitSay ? `<p class="bad" role="alert">${esc(ui.waitSay)}</p>` : ''}
     ${todo.map(card).join('')}${l && !todo.length ? '<p class="dim">Nobody is waiting.</p>' : ''}
     ${inviteOn() ? `<div class="card"><h2>Invite someone else</h2><label>Their email<input id="inv" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="254"></label><button class="btn" data-act="letin" ${busy ? 'disabled' : ''}>Send an invite</button></div>` : ''}
+    ${bellCard()}
     <button class="btn" data-act="waitlook" ${ui.waitBusy ? 'disabled' : ''}>${ui.waitBusy ? 'Checking...' : 'Check again'}</button>${todo.length > 1 ? `<button class="btn" data-act="waitcopy">Copy all ${todo.length} emails</button>` : ''}
     ${done.length ? `<h2>Invited</h2>${done.map(card).join('')}` : ''}</div>`;
 }
@@ -1043,7 +1047,7 @@ const alertCard = () => !canAlert || C.noLifts() ? '' : `<div class="card"><h2>R
 let remindT = 0;
 const remindNow = () => { clearTimeout(remindT); remindT = 0; if (Remind.on() && state.onboarded) Remind.sync(state).catch(() => {}); }; // offline: tries again next time the app is opened
 const remindSoon = () => { if (!Remind.on()) return; clearTimeout(remindT); remindT = setTimeout(remindNow, 4000); };
-const quiet = () => Promise.race([Remind.stop().catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
+const quiet = () => Promise.race([Remind.bellStop().catch(() => {}).then(Remind.stop).catch(() => {}), new Promise(r => setTimeout(r, 3000))]);
 const remindCard = () => { if (!Remind.can) return ''; const on = Remind.on(), no = Notification.permission === 'denied'; return `<div class="card stack"><h2>Workout reminders</h2><p class="dim">${no ? 'Notifications are blocked for this app. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : C.anyDay(state) ? 'Reminders follow your usual days. Pick some under My activities on the You page to get them.' : 'Get a notification on training days. Not on rest days, or once you’ve logged that day.'}</p>${no ? '' : `<label>Remind me at<input type="time" id="rtime" data-act="remindtime" value="${Remind.time() || '07:00'}"></label><button class="btn" data-act="remind">${on ? 'Turn off' : 'Turn on reminders'}</button>${on ? '<button class="btn" data-act="remindtest">Send a test</button>' : ''}`}</div>`; };
 function tick() {
   const el = $('#timer'), end = state.active?.restEnd; tellRest(end);
@@ -1269,6 +1273,13 @@ const ACT = {
   },
   inbox: () => { ui.feedWas = localStorage.getItem(FEEDSEEN) || ''; ui.tab = 'inbox'; if (ui.inbox?.[0]) localStorage.setItem(FEEDSEEN, ui.inbox[0].at); feedLoad(true); render(true); },
   waitlist: () => { ui.waitWas = +(localStorage.getItem(WAITSEEN) || 0); ui.tab = 'wait'; if (ui.wait?.[0]) localStorage.setItem(WAITSEEN, ui.wait[0].at); waitLoad(true); render(true); },
+  bell: async () => {
+    if (ui.belling) return; const on = Remind.bellOn(), tell = bell => Cloud.waiting({ bell });
+    if (!on && await Notification.requestPermission() !== 'granted') { render(); return toast('Notifications were not allowed'); }
+    ui.belling = true; render();
+    try { await (on ? Remind.bellStop(tell) : Remind.bell(tell)); toast(on ? 'Alerts off' : 'Alerts on'); } catch { toast(on ? 'Alerts off' : 'Could not turn them on. Check your signal and try again.'); }
+    ui.belling = false; render();
+  },
   waitlook: () => { waitLoad(true); render(); },
   waitcopy: d => navigator.clipboard.writeText(d.v || ui.wait.filter(x => !x.invited).map(x => x.email).join('\n')).then(() => toast('Copied'), () => toast('Could not copy')),
   letin: async d => {
@@ -1558,6 +1569,8 @@ window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
 if (left && !state.onboarded && !Cloud.account() && navigator.onLine) location.replace(HOME + location.search + location.hash); // new here: start at the new address
 localStorage.removeItem('workout-coach:art'); // the old setting for the look
 takeMove(); takeMail(); takeLink();
+if (location.hash === '#waiting') { history.replaceState(null, '', location.pathname); openWait(); }
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'waiting') openWait(); });
 await Promise.race([pickArt(), new Promise(done => setTimeout(done, 1500))]); // so the app opens in its own look, but never waits long
 drawn = true; render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
 if ('serviceWorker' in navigator) {
