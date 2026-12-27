@@ -37,7 +37,7 @@ for (const kind of ['16', 'mix']) test(`nothing is left in 8-bit when ${kind} is
   const { loadHd } = await import('../hd.js'); setHd(await loadHd(kind)); const hdp = s => assert.match(s, /class="pix hdp|class="sprite hd/);
   Object.keys(PETS).forEach(id => hdp(pet(id))); Object.keys(DECOR).forEach(id => hdp(decor(id, 40))); [...BOSSES, ...TEAM].forEach(b => hdp(foeArt(b, 96)));
   for (const w of [0, 1, 4, 8, 16]) for (let e = 0; e < EGGS; e++) hdp(buddy(w, e));
-  for (const n of ['chest:0', 'chest:1', 'coin', 'bag:0', 'bag:1', 'bag:2', 'pow', 'glove', 'bell', 'disc', 'bin', 'hydrant', 'crate', 'sign', 'shoe', 'shield', 'crossed', 'ball', 'bot', 'drone', 'disk:0', 'disk:1', 'disk:2', 'disk:3', 'hold:0', 'hold:1', 'hold:2', 'hold:3', 'fruit:0', 'fruit:1', 'fruit:2', 'fruit:3', 'fruit:4', 'clock', 'bball', 'board', 'hoop', 'puck', 'pads', 'target', 'fire:0', 'fire:1', 'fire:2', 'fire:3', 'blaze:0', 'blaze:1', 'blaze:2', 'blaze:3', ...FOODS.map((_, i) => `food:${i}`)]) hdp(prop(n, ['k'], 30)); hdp(chest(true));
+  for (const n of ['chest:0', 'chest:1', 'coin', 'bag:0', 'bag:1', 'bag:2', 'pow', 'glove', 'bell', 'disc', 'bin', 'hydrant', 'crate', 'sign', 'shoe', 'shield', 'crossed', 'ball', 'bot', 'drone', 'disk:0', 'disk:1', 'disk:2', 'disk:3', 'hold:0', 'hold:1', 'hold:2', 'hold:3', 'fruit:0', 'fruit:1', 'fruit:2', 'fruit:3', 'fruit:4', 'clock', 'bball', 'board', 'hoop', 'puck', 'pads', 'target', 'cushion', 'treat', 'rock', 'goo', 'fire:0', 'fire:1', 'fire:2', 'fire:3', 'blaze:0', 'blaze:1', 'blaze:2', 'blaze:3', ...FOODS.map((_, i) => `food:${i}`)]) hdp(prop(n, ['k'], 30)); hdp(chest(true));
   AREAS.forEach((_, i) => { assert.match(land(i), kind === 'mix' ? /hd\/mix-map/ : /hd\/map/); assert(readFileSync(new URL(`../hd/${kind === 'mix' ? 'mix-' : ''}map${i}.png`, import.meta.url)).length > 500); });
   setHd(null); assert.match(land(0), /<svg/); assert.doesNotMatch(pet('cat'), /hdp/);
 });
@@ -93,4 +93,18 @@ test('the boss starts on full health, and the warm-up bonus lands with your firs
 });
 test('the fireball is heard: charging, flying and landing, and Skip stops it', () => {
   const g = file('game.js'); for (const k of ['charge', 'fly', 'blast']) assert.match(g, new RegExp(`roar\\('${k}'`)); assert.match(g, /fx\?\.stop\(\); ended = true/); assert.match(g, /if \(!ally\) \{ roar\('charge'/); // the team attack keeps its own sounds
+});
+test('every boss has its own trick, laid out so it never lands on top of an exercise or an attack', async () => {
+  const { TIPS, plan } = await import('../tricks.js'), { chart } = await import('../game.js'), L = await import('../loot.js'); assert.deepEqual(Object.keys(TIPS).sort(), BOSSES.map(b => b[0]).sort());
+  for (const art of [L.CUSHION, L.TREAT, L.ROCK, L.GOO]) assert.equal(new Set(art.map(r => r.length)).size, 1);
+  const kindOf = (k, only) => only || ['block', 'duck', 'counter'][k % 3];
+  for (const [name] of BOSSES) for (const n of [3, 12, 30]) for (const len of [.17, .2]) {
+    const notes = chart([...Array(n)].map((_, i) => ({ name: `m${i}`, pose: 'squat', lane: i % 4 })), len, 8, 0), { raids, tricks, rage } = plan(name, notes, kindOf); assert.ok(raids.length >= 3 && tricks.length >= (name === 'Monday Monster' ? 1 : 3), name); assert.ok(rage > notes[0].at && rage < notes.at(-1).at);
+    notes.forEach((x, i) => i && assert.ok(x.at - notes[i - 1].at >= 2)); assert.ok(notes[0].at * len > 1.7 + .5, 'the entrance is over first');
+    for (const r of raids) { assert.ok(notes.every(x => Math.abs(x.at - r.at) >= 1.9), name); if (r.hold) assert.ok(!notes.some(x => x.at > r.at && x.at < r.at + 6), 'both hands are free while the fire passes'); }
+    if (name === 'Doughnut Dragon') assert.ok(raids.some(r => r.hold) && raids.some(r => !r.hold)); if (name === 'Sir Skips-a-Lot') assert.ok(raids.some(r => r.fake) && raids.some(r => !r.fake));
+    const early = tricks.filter(t => !t.mad), mad = tricks.filter(t => t.mad); if (name !== 'Monday Monster' && mad.length > 1) assert.ok(mad[1].i - mad[0].i < (early[1]?.i ?? 99) - early[0].i, 'more often in a rage');
+  }
+  const plain = chart([{ name: 'a', pose: 'squat', lane: 0 }], .2, 8, 0), at = plain[0].at, t = plan('Burgerzilla', plain, kindOf); assert.equal(t.tricks.length, 0); assert.equal(plain[0].at, at, 'team bosses are left as they were');
+  assert.match(file('sw.js'), /'tricks\.js'/);
 });

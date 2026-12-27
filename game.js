@@ -1,6 +1,7 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
 import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS, HOLDS, FRUIT, CLOCK, BBALL, BOARD, HOOP, PUCK, PADS, TARGET } from './loot.js';
+import { TIPS, plan, trickster, ARRIVE } from './tricks.js';
 import { cutin, auras, inferno, crumble, panic, nextFinish, CHARGE, PANIC } from './cutin.js';
 import { TUNES, startTune, fanfare, thump, beam, musicOn, setMusic } from './music.js';
 
@@ -49,7 +50,7 @@ export function play(o) {
   const root = document.querySelector('#game'), s = o.stage, boss = s.id === 'boss';
   root.hidden = false; root.className = `g-${s.id}${hd16() ? ' hd16' : ''}`; document.body.classList.add('gaming');
   root.innerHTML = `<div class="g-top"><h2>${esc(s.title)}</h2><button id="gmusic" aria-label="Music">${NOTE}</button><button class="link" id="gskip" aria-label="${boss ? 'Skip to the chest' : 'Leave the game'}">Skip</button></div><div class="g-bar" id="gbar"><i></i></div><p class="g-say" aria-live="polite"></p><div class="stage"></div>
-    <div class="g-intro"><div class="panel">${boss ? foeArt(s.boss, 160, 'bob') : ''}<h1>${boss ? 'BOSS FIGHT!' : esc(s.title)}</h1>${boss ? `<h2>${esc(s.title)}</h2>` : ''}${boss ? `<p>"${esc(s.boss[1])}"</p><p>${s.team ? `You and ${esc(o.partner[1])} wore it down together. Land the final blow!` : `${s.quest ? 'Your activities' : 'This week’s training'} gave you <b>${o.power} power</b>.`}</p>` : ''}<p>${esc(s.how.replace('your partner', o.partner[1]))}</p><button class="btn main" id="gstart">Start</button></div></div>`;
+    <div class="g-intro"><div class="panel">${boss ? foeArt(s.boss, 160, 'bob') : ''}<h1>${boss ? 'BOSS FIGHT!' : esc(s.title)}</h1>${boss ? `<h2>${esc(s.title)}</h2>` : ''}${boss ? `<p>"${esc(s.boss[1])}"</p><p>${s.team ? `You and ${esc(o.partner[1])} wore it down together. Land the final blow!` : `${s.quest ? 'Your activities' : 'This week’s training'} gave you <b>${o.power} power</b>.`}</p>` : ''}<p>${esc(s.how.replace('your partner', o.partner[1]))}</p>${boss && !s.team ? `<p class="tip"><b>Watch out!</b> ${esc(TIPS[s.boss[0]])}</p>` : ''}<button class="btn main" id="gstart">Start</button></div></div>`;
   $('#gstart').focus({ preventScroll: true });
   const tune = startTune(o.audio, boss ? s.tune || `boss${s.n % 8}` : s.id, pace(s), hd16() ? 16 : 8), mb = $('#gmusic'); let win = null, fx = null; const show = () => mb.setAttribute('aria-pressed', musicOn()); show();
   mb.addEventListener('click', () => { setMusic(!musicOn()); tune.on(musicOn()); win?.on(musicOn()); show(); });
@@ -469,8 +470,8 @@ const PLAY = {
     const top = Math.round(Math.max(120, Math.min(210, H * .37))), big = Math.min(top - 14, W * .46), size = Math.min(top - 20, 150), lw = W / 4, floor = H - 78, hit = floor - 38, face = Math.min(56, lw - 14); document.querySelector('#gbar').classList.add('hp');
     const lanes = node(LANES.map(([l, c], i) => `<button class="lane" style="--l:${c}" aria-label="${l}"><span class="pad"><span style="rotate:${TURN[i]}deg">${ARROW}</span>${l}</span></button>`).join(''), 'lanes'); lanes.style.cssText = `top:${top}px;height:${floor - top}px`;
     // The boss hits back. Every few exercises the lanes leave a gap, and one of the three buttons underneath lights up.
-    const DEFEND = { block: ['Block', '#3f7be0'], duck: ['Duck', '#2f8a4a'], counter: ['Counter', '#b8780a'] }, kinds = Object.keys(DEFEND), raids = [], WARN = 1; let shift = 0, prevKind = '';
-    notes.forEach((n, i) => { if (i > 3 && i % 7 === 5 && i < notes.length - 3) { const kind = raids.length < 3 ? kinds[raids.length] : pick(kinds.filter(k => k !== prevKind)); prevKind = kind; raids.push({ kind, at: n.at + shift + 2 }); shift += 4; } n.at += shift; });
+    const DEFEND = { block: ['Block', '#3f7be0'], duck: ['Duck', '#2f8a4a'], counter: ['Counter', '#b8780a'] }, kinds = Object.keys(DEFEND), WARN = 1; let prevKind = '';
+    const name = stage.boss[0], { raids, tricks, rage } = plan(name, notes, (k, only) => (prevKind = only || (k < 3 && kinds[k] !== prevKind ? kinds[k] : pick(kinds.filter(x => x !== prevKind)))));
     const H16 = hd16(), back = H16 && node('', `back hd-${H16.back[Math.floor(stage.n / 4) % H16.back.length]}`); if (back) back.style.height = `${top}px`;
     const fighter = (id, l, s) => (H16 ? H16.sprite(id, s, l, size) : sprite('guard', s, l, size, l !== look));
     const reel = H16?.hasFoe(stage.boss[0]) ? H16.foe(stage.boss[0], big, 'hurt') : '';
@@ -480,11 +481,11 @@ const PLAY = {
     const REP = .5, SEE = 1.4, FLY = H16 ? .3 : .22, flash = (x, y) => { put(pow, x - 26, y - 26); pow.classList.remove('on'); void pow.offsetWidth; pow.classList.add('on'); }; // long enough for one whole rep, the same as --t on .me in style.css
     const stand = m => { const k = m ? m.at : ''; // every hit starts a fresh rep
       if (k === shown) return; shown = k; me.classList.remove('still'); defend = null; me.innerHTML = m ? sprite(m.pose, 'upperA', look, size) : idle; if (ally) ally.innerHTML = m ? sprite(m.pose, 'upperB', partner[0], size, true) : pal; };
-    const worth = (100 - boost) / (notes.length + raids.length * 1.5), hurt = n => { hp = Math.max(3, hp - n - bonus); bonus = 0; bar(hp / 100); }, W2 = wide16('box', 'guard', look, size), tell = node('', 'tell'), missile = node('', 'missile'); tell.hidden = missile.hidden = true; let defend = null, raid = null, charge = 0, jolt = 0, knock = 0, sent = null;
+    let worth = (100 - boost) / (notes.length + raids.length * 1.5); const hurt = n => { hp = Math.max(3, hp - n - bonus); bonus = 0; bar(hp / 100); }, W2 = wide16('box', 'guard', look, size), tell = node('', 'tell'), missile = node('', 'missile'); tell.hidden = missile.hidden = true; let defend = null, raid = null, charge = 0, jolt = 0, knock = 0, sent = null;
     // Holding a guard, ducking under, or coming back with an uppercut
     const cover = (kind, left) => { if (!defend) { shown = 'defend'; me.innerHTML = sprite('box', 'upperA', look, W2); me.classList.add('still'); defend = { show: flick(me) }; } Object.assign(defend, { kind, left, t: 0 }); pose = 0; };
     const guard = buttons(on, floor, H, [['block', prop('shield', SHIELD, 26), 'Block'], ['duck', ARROW, 'Duck'], ['counter', prop('glove', GLOVE, 24), 'Counter']], k => answer(k), 'three');
-    const answer = k => { if (over() || ko || !raid || raid.ok || raid.kind !== k) return; raid.ok = true; lit(guard[k], false); light(guard[k]); buzz(15); tell.hidden = true; cover(k === 'counter' ? 'ready' : k, Math.max(.1, (raid.at - pos) * len) + .3); if ((raid.at - pos) * len <= 0) land(); };
+    const answer = k => { if (over() || ko || T?.guard(k)) return; if (!raid || raid.ok || raid.kind !== k) return; raid.ok = true; lit(guard[k], false); light(guard[k]); buzz(15); tell.hidden = true; cover(k === 'counter' ? 'ready' : k, Math.max(.1, (raid.at - pos) * len) + .3); if (!raid.hold && (raid.at - pos) * len <= 0) land(); };
     // The moment it lands
     const land = () => { const r = raid; raid = null; r.over = true; lit(guard[r.kind], false); tell.hidden = true; const fx = mx + size * .8, fy = top - size * .55;
       if (!r.ok) { run = 0; jolt = .22; buzz(50); thump(audio, 'big'); flash(fx - 14, fy); cover('hurt', .4); say(pick(['Oof! You can take it', 'Ouch! Shake it off', 'It got one in!'])); sent = null; missile.hidden = true; return; }
@@ -495,21 +496,27 @@ const PLAY = {
     const attack = dt => {
       raid ??= raids.find(r => !r.over && (r.at - pos) * len < WARN) || null; charge = 0; jolt -= dt; knock -= dt; let lean = 0;
       if (raid) { const away = (raid.at - pos) * len, [name, col] = DEFEND[raid.kind];
-        if (!raid.on) { raid.on = true; lit(guard[raid.kind], true); tell.hidden = false; tell.textContent = `${name}!`; tell.style.background = col; sound([330, 247], .05); sent = null; missile.innerHTML = raid.kind === 'block' ? prop('bell', BELL, 36) : prop('disc', DISC, 34); }
+        if (!raid.on) { raid.on = true; lit(guard[raid.kind], true); tell.hidden = false; tell.textContent = raid.hold ? 'HOLD DUCK!' : `${name}!`; tell.style.background = col; sound([330, 247], .05); sent = null; missile.innerHTML = raid.kind === 'block' ? prop('bell', BELL, 36) : prop('disc', DISC, 34); }
         guard[raid.kind].style.setProperty('--left', Math.max(0, away / WARN)); const FLIGHT = .45, u = Math.max(0, Math.min(1, 1 - away / FLIGHT)); lean = away > FLIGHT ? 8 + Math.floor(pos * 4) % 2 * 3 : 0;
-        if (raid.kind === 'counter') charge = u * u; else { missile.hidden = away > FLIGHT; const x = W - big + (mx + size * .72 - W + big) * u, y = raid.kind === 'duck' ? top - size * .98 : top - size * .62 - Math.sin(u * Math.PI) * 14; missile.at = [x, y]; put(missile, x - 18, y - 18, `rotate(${-Math.round(u * 540 / 30) * 30}deg)`); }
-        if (away <= (raid.ok ? 0 : -.1)) land(); }
+        if (raid.kind === 'counter') charge = u * u; else if (!raid.hold) { missile.hidden = away > FLIGHT; const x = W - big + (mx + size * .72 - W + big) * u, y = raid.kind === 'duck' ? top - size * .98 : top - size * .62 - Math.sin(u * Math.PI) * 14; missile.at = [x, y]; put(missile, x - 18, y - 18, `rotate(${-Math.round(u * 540 / 30) * 30}deg)`); }
+        if (raid.hold) { if (away <= 0) { tell.hidden = true; if (T.burn(raid, dt, pos)) { lit(guard.duck, false); raid.over = true; raid = null; } } } else if (away <= (raid.ok ? 0 : -.1)) land(); }
       else if (sent && !missile.hidden) { sent.vy += 1600 * dt * (sent.vy ? 1 : 0); const m = missile.at; m[0] += sent.vx * dt; m[1] += sent.vy * dt; put(missile, m[0] - 18, m[1] - 18, `rotate(${Math.round(m[0] / 20) * 30}deg)`); if (m[0] < -40 || m[0] > W + 40 || m[1] > top - 20) missile.hidden = true; }
       else missile.hidden = true;
       if (defend) { const d = defend; d.t += dt; d.show({ block: 0, ready: 8, hurt: 10, duck: d.t < .05 ? 10 : 11, counter: d.t < .05 ? 8 : 9 }[d.kind]); if ((d.left -= dt) <= 0) { shown = ''; defend = null; } }
       st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; return lean - charge * (W - big - mx - size * .55) + Math.max(0, knock) * 40;
     };
-    stand(null); bar(1); say('Your first hit does extra damage!'); // the bonus for the warm-up. Nothing comes off the boss until you land something
+    // This boss's own trick, and how it turns up. The team bosses keep to the plain fight.
+    let slip = 0, quake = 0; const T = ally ? null : trickster({ name, boss: stage.boss, W, top, floor, hit, lw, big, size, len, notes, raids, tricks, node, put, on, st, foe, lanes, say, sound, buzz, bits, pop, flash, guard, H16, cover: (k, s) => cover(k, s), thump: k => thump(audio, k),
+      hurt: n => hurt(worth * n), good: n => { good += n; }, miss: () => { run = 0; }, reel: (s = .28) => { slip = s; }, shake: s => { quake = Math.max(quake, s); }, rage: () => T.rage(), tell: (text, col) => { tell.hidden = !text; tell.textContent = text; tell.style.background = col || ''; },
+      empty: () => { hp = 0; bar(0); }, refill: () => { hp = 42; bar(.42); worth = 40 / (notes.filter(n => !n.over).length + raids.filter(r => !r.over).length * 1.5); } });
+    if (T) { if (name === 'Monday Monster' && tricks[0]) worth = (100 - boost) / (tricks[0].i + raids.filter(r => r.at < tricks[0].at).length * 1.5); else worth = (100 - boost) / (notes.length + raids.length * 1.5 + T.extra);
+      let finger = null; on(guard.duck, 'pointerdown', e => { finger = e.pointerId; T.held = true; }); for (const ev of ['pointerup', 'pointercancel']) on(document, ev, e => { if (e.pointerId === finger) { finger = null; T.held = false; } }); on(guard.duck, 'click', e => { if (!e.detail && raid?.hold) raid.keys = true; }); }
+    stand(null); bar(1); if (!T) say('Your first hit does extra damage!'); // the bonus for the warm-up. Nothing comes off the boss until you land something
     const judge = (n, q) => { // q: 2 perfect, 1 good, 0 missed
       n.over = true; done++; n.el?.classList.add(q ? 'hit' : 'miss'); setTimeout(() => n.el?.remove(), 260);
-      if (!q) { run = 0; say(pick(['Shake it off!', 'Next one!', 'Keep going!'])); return; }
-      const first = bonus > 0; run++; good += q === 2 ? 1 : .75; hurt(worth * (q === 2 ? 1.2 : .9) * (n.gold ? 2 : 1)); stand(n); pose = REP; zap = FLY; if (H16) bolt.classList.toggle('gold', !!n.gold); else bolt.style.background = LANES[n.lane][1]; buzz(n.gold ? 50 : 15); sound(n.gold ? [784, 1175] : [q === 2 ? 660 : 523], .06);
-      say(first ? `${n.name}! BONUS HIT!` : `${n.name}! ${n.gold ? 'CRITICAL!' : q === 2 ? 'Perfect!' : 'Good!'}${run > 3 ? ` x${run}` : ''}`);
+      if (!q) { run = 0; T?.hit(0); say(pick(['Shake it off!', 'Next one!', 'Keep going!'])); return; }
+      const first = bonus > 0, extra = T?.note || ''; run++; good += q === 2 ? 1 : .75; hurt(worth * (q === 2 ? 1.2 : .9) * (n.gold ? 2 : 1) * (T?.power ?? 1)); stand(n); pose = REP; zap = FLY; if (H16) bolt.classList.toggle('gold', !!n.gold); else bolt.style.background = LANES[n.lane][1]; buzz(n.gold ? 50 : 15); sound(n.gold ? [784, 1175] : [q === 2 ? 660 : 523], .06);
+      say(first ? `${n.name}! BONUS HIT!` : `${n.name}! ${extra || `${n.gold ? 'CRITICAL!' : q === 2 ? 'Perfect!' : 'Good!'}${run > 3 ? ` x${run}` : ''}`}`); T?.hit(q);
     };
     // The final blow. Alone: power up, then by surprise either one huge fireball that leaves a pile of ash, or a spinning uppercut. As a team: see further down.
     let ko = 0, spin = null, hitIt = false, down = 0, real = 0, won = null, stood = 0; const wide = wide16('spin', 'guard', look, size), tall = wide16('win', 'guard', look, size), SLOW = .36, flat = H16?.hasFoe(stage.boss[0]) ? big * .24 : 0, from = mx - (ally ? W * .14 : 0), to = W - big - 4 - wide * .3, AIR = 1.15;
@@ -597,21 +604,22 @@ const PLAY = {
       st.style.translate = shake > .5 ? `${Math.round(rand(-shake, shake))}px ${Math.round(rand(-shake, shake))}px` : '';
       if (h > 5) { st.style.translate = ''; finish(good / ((notes.length + raids.length) * .9), `${stage.boss[0]} is beaten!`); }
     };
-    const press = i => { if (over()) return; const b = tap[i]; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 110); const n = notes.find(x => !x.over && x.lane === i && Math.abs(x.at - pos) * len < .24); if (n) judge(n, Math.abs(n.at - pos) * len < .11 ? 2 : 1); };
+    const press = i => { if (over()) return; const b = tap[i]; b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 110); const n = notes.find(x => !x.over && x.lane === i && Math.abs(x.at - pos) * len < .24); if (n) judge(n, Math.abs(n.at - pos) * len < .11 ? 2 : 1); else T?.lane(i, pos); };
     tap.forEach((b, i) => { on(b, 'pointerdown', e => { e.preventDefault(); press(i); }); on(b, 'click', e => { if (!e.detail) press(i); }); });
     on(document, 'keydown', e => { const i = LANES.findIndex(l => l[2] === e.key); if (i >= 0 && !e.repeat) { e.preventDefault(); press(i); } });
-    return dt => {
-      pos += dt / len; const heard = tune.pos();
+    let secs = 0, wasRate = 1; return dt => {
+      secs += dt; if (T && !ko) { T.step(dt, pos, secs); if (secs > ARRIVE && (pos >= rage || (hp <= 35 && !T.busy && name !== 'Monday Monster'))) if (name !== 'Monday Monster') T.rage(); if (T.rate !== wasRate) tune.speed(wasRate = T.rate); }
+      pos += dt / len * (T?.rate ?? 1); const heard = tune.pos();
       if (heard !== null) { base ??= Math.ceil((heard - pos) / row) * row; const off = heard - base - pos; if (Math.abs(off) < 4 * row) pos += off * Math.min(1, dt * (pos < row ? 20 : 5)); }
       for (const n of notes) {
-        if (n.over) continue; const away = (n.at - pos) * len; if (away > SEE) break;
-        n.el ||= Object.assign(node(sprite(n.pose, 'upperA', look, face), `note ${n.gold ? 'gold' : ''}`), { }); n.el.style.setProperty('--l', LANES[n.lane][1]); n.el.dataset.lane = n.lane; n.el.dataset.away = away.toFixed(3); put(n.el, lw * n.lane + (lw - face) / 2 - 3, top - 30 + (hit - top + 30) * (1 - away / SEE) - face / 2 - 3);
+        if (n.over) continue; const away = (n.at - pos) * len; if (away > SEE * 1.7) break; const see = SEE * (T?.slow[n.lane] ?? 1); if (away > see) continue;
+        n.el ||= Object.assign(node(sprite(n.pose, 'upperA', look, face), `note ${n.gold ? 'gold' : ''}`), { }); n.el.style.setProperty('--l', LANES[n.lane][1]); n.el.dataset.lane = n.lane; n.el.dataset.away = away.toFixed(3); const side = T ? T.lanePos(n, away) : n.lane; put(n.el, lw * side + (lw - face) / 2 - 3, top - 30 + (hit - top + 30) * (1 - away / see) - face / 2 - 3 - Math.sin(Math.abs(side % 1) * Math.PI) * 22);
         if (away < -.24) judge(n, 0);
       }
       if (ko > 0) return finale(dt);
       pose -= dt; fly -= dt; if (zap > 0 && (zap -= dt) <= 0) { fly = .28; flash(W - big + big * .2, top - size * .5); } if (pose <= 0 && !defend) stand(null);
-      const step = attack(dt), my = defend ? W2 : size, back = defend?.kind === 'hurt'; put(me, mx - (ally ? W * .14 : 0) + (size - my) / 2 - (back ? 12 : 0), top - my - 6 - (defend?.kind === 'counter' ? 10 : 0), back ? 'rotate(-12deg)' : ''); if (ally) put(ally, mx + W * .06, top - size - 2); if (reel) foe.classList.toggle('ouch', fly > 0 || pose > 1 || knock > 0); put(foe, W - big - 4 + step + (fly > 0 ? rand(-6, 8) : 0), top - big - 6); bolt.hidden = zap <= 0; put(bolt, mx + size * (H16 ? .45 : .7) + (W - big - mx - size * .7) * (1 - zap / FLY), top - size * (H16 ? .72 : .55));
-      if (done === notes.length && !raid && !defend && !over()) { end += dt; if (end > .35) { ko = .001; bolt.hidden = missile.hidden = true; say(ally ? 'Get ready, together...' : 'Now for the final blow...'); me.innerHTML = sprite('spin', 'upperA', look, wide); me.classList.add('still'); spin = flick(me); spin(0); if (ally) { ally.innerHTML = `<div class="turn">${sprite('spin', 'upperB', partner[0], wideP)}</div>`; ally.classList.add('still'); spinP = flick(ally); spinP(0); } foe.classList.add('ko'); } }
+      const step = attack(dt), my = defend ? W2 : size, back = defend?.kind === 'hurt'; put(me, mx - (ally ? W * .14 : 0) + (size - my) / 2 - (back ? 12 : 0), top - my - 6 - (defend?.kind === 'counter' ? 10 : 0), back ? 'rotate(-12deg)' : ''); if (ally) put(ally, mx + W * .06, top - size - 2); if (reel) foe.classList.toggle('ouch', fly > 0 || pose > 1 || knock > 0 || slip > 0); slip -= dt; put(foe, W - big - 4 + step + (T?.x ?? 0) + (fly > 0 || slip > 0 ? rand(-6, 8) : 0), top - big - 6 + (T?.y ?? 0), T?.more); if (quake > 0) { quake -= dt; st.style.translate = `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px`; } bolt.hidden = zap <= 0; put(bolt, mx + size * (H16 ? .45 : .7) + (W - big - mx - size * .7) * (1 - zap / FLY), top - size * (H16 ? .72 : .55));
+      if (done === notes.length && !raid && !defend && !over()) { end += dt; if (end > .35) { ko = .001; T?.end(); tune.speed(1); st.style.translate = ''; bolt.hidden = missile.hidden = true; say(ally ? 'Get ready, together...' : 'Now for the final blow...'); me.innerHTML = sprite('spin', 'upperA', look, wide); me.classList.add('still'); spin = flick(me); spin(0); if (ally) { ally.innerHTML = `<div class="turn">${sprite('spin', 'upperB', partner[0], wideP)}</div>`; ally.classList.add('still'); spinP = flick(ally); spinP(0); } foe.classList.add('ko'); } }
     };
   },
   dash({ pet, st, W, H, look, partner, say, bar, finish, stage, sound, on }) {

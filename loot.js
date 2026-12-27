@@ -108,6 +108,11 @@ export const BBALL = ['...oook...', '.koookook.', '.okookooo.', 'ookookooko', 'k
 export const BOARD = ['www..', 'wwwE.', 'wwwE.', 'wwwE.', 'wrwE.', 'wrwE.', 'wrwE.', 'wwwE.', 'wwwE.', '...E.', '...E.', '...E.', '...E.', '...E.', '...E.', '...E.'];
 export const HOOP = ['oooooooooooo', 'w.w.w..w.w.w', '.w.w.ww.w.w.', '.ww.w..w.ww.', '..w.w..w.w..', '..ww.ww.ww..'];
 // Hockey shoot-out
+// What the bosses throw about
+export const CUSHION = ['yy........yy', 'yrrrrrrrrrry', '.riiiiiiiRR.', '.ryyyyyyyRR.', '.rrrrrrrrRR.', '.rrrryyrrRR.', '.rrrryyrrRR.', '.rrrrrrrrRR.', '.ryyyyyyyRR.', '.rRRRRRRRRR.', 'yRRRRRRRRRRy', 'yy........yy'];
+export const TREAT = ['...iiiiii...', '..iiiyiiii..', '.iitiiiiwii.', 'iiiiikkiiyii', 'iyiikkkkiiiI', 'iiiikkkkitiI', 'iiwiikkiiiII', 'nIiiiiiyiIIn', '.nnIiInIInO.', '..nnnnnnnO..', '...nnnOOO...'];
+export const ROCK = ['...eeeee...', '..eWWeeeee.', '.eWWeeeeEEe', 'eeeeekeEEEE', 'eeeeekkEEEE', 'eeeeeekEEEE', '.eeeEEkkEEE', '..EEEEEEEE.', '...EEEEEE..'];
+export const GOO = ['..tttttttt..', '.twwttttttt.', 'ttwttttttTtt', 'tttttttttTTt', 'tTttTTttTTTt', 'tT.tT..tT.TT', 'T..tT..tT..T', '....T...T...'];
 export const PUCK = ['..kkkkkk..', '.kEEEEEEk.', 'kkkkkkkkkk', 'kkkkkkkkkk', '.kkkkkkkk.', '..kkkkkk..'];
 export const PADS = ['..nnnn.........wwwwww.', '.nnnnnn........wrrrrw.', '.nnNnnnwwww.wwwwwwwww.', '.nnnnnwwwwwwwwwwwwwwn.', '..nnn.wbbbwwbbbwwwwnn.', '......wwwwwwwwww...nn.', '......wrrrwwrrrw...nn.', '......wwwwwwwwww..nn..', '......wbbbwwbbbw..nn..', '......wwwwwwwwwwnnnn..', '......wwww..wwwwnnn...'];
 export const TARGET = ['...rrrr...', '.rrwwwwrr.', '.rwwyywwr.', 'rwwwyywwwr', 'rwyyyyyywr', 'rwwyyyywwr', 'rwwyyyywwr', '.rwywwywr.', '.rrwwwwrr.', '...rrrr...'];
@@ -138,7 +143,7 @@ export function stageFor(n, meal) {
   const [id, name, how] = meal || GAMES[n % GAMES.length], b = BOSSES[n % BOSSES.length];
   return { n, id, name, title: name, how, round: Math.floor(n / 4), boss: b, foe: `${b[0]}${n >= BOSSES.length ? ' returns' : ''}` };
 }
-export const bossOf = s => ({ ...s, id: 'boss', title: s.foe, how: 'Your exercises are your attacks. Tap each lane as its exercise lands. Gold ones are your new bests and hit twice as hard. When the boss attacks, tap Block, Duck or Counter!' });
+export const bossOf = s => ({ ...s, id: 'boss', title: s.foe, how: 'Tap each lane as its exercise lands. Gold ones are your new bests and hit twice as hard. When the boss attacks, tap Block, Duck or Counter!' });
 // Coins always, and sometimes something to wear or a pet. Never a repeat, and never a third empty chest in a row.
 export const CHANCE = .4;
 const WEIGHT = { Rare: 6, Epic: 3, Legendary: 1 };
