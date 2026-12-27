@@ -8,7 +8,7 @@ import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Cloud from './cloud.js';
 import * as Remind from './remind.js';
-import { OWNER, TESTERS, HOME } from './config.js';
+import { OWNER, TESTERS, HOME, MOVED } from './config.js';
 import { TIPS, GRIP } from './tips.js';
 import { HATS, PETS, DECOR, LOOT, COIN, PRICE, GAMES, DASH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
 import { play, victor } from './game.js';
@@ -18,8 +18,10 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const today = () => C.iso(new Date());
 // True on a copy of the app at an old address, once it has a new one
-const left = !!HOME && location.origin !== new URL(HOME).origin && location.hostname !== 'localhost';
-const homeUrl = () => HOME && location.hostname !== 'localhost' ? HOME : new URL('./', location.href).href;
+const EARLY = 'workout-coach:early', elsewhere = !!HOME && location.origin !== new URL(HOME).origin && location.hostname !== 'localhost';
+if (elsewhere && new URLSearchParams(location.search).has('move')) { try { localStorage.setItem(EARLY, '1'); } catch { /* the link works again next time */ } history.replaceState(null, '', location.pathname + location.hash); }
+const left = elsewhere && (MOVED || !!localStorage.getItem(EARLY));
+const homeUrl = () => left ? HOME : new URL('./', location.href).href;
 
 let state = C.emptyState(), broken = null;
 try { const raw = localStorage.getItem(KEY); if (raw) state = C.validate(JSON.parse(raw)); }

@@ -5,7 +5,7 @@
   "compatibility_date": "2026-06-01",
   "workers_dev": true,
   // APP is the main address of the app. ALSO lists other addresses that may use the reminders.
-  "vars": { "APP": "https://plusexp.com", "ALSO": [] },
+  "vars": { "APP": "https://app.plusexp.com", "ALSO": ["https://plusexp.com"] },
   "durable_objects": { "bindings": [{ "name": "CLOCK", "class_name": "Clock" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Clock"] }]
 }
