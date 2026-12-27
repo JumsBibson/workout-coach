@@ -8,7 +8,7 @@ import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Cloud from './cloud.js';
 import * as Remind from './remind.js';
-import { OWNER, TESTERS } from './config.js';
+import { OWNER, TESTERS, HOME } from './config.js';
 import { TIPS, GRIP } from './tips.js';
 import { HATS, PETS, DECOR, LOOT, COIN, PRICE, GAMES, DASH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
 import { play, victor } from './game.js';
@@ -17,6 +17,9 @@ const KEY = 'workout-coach:v1';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const today = () => C.iso(new Date());
+// True on a copy of the app at an old address, once it has a new one
+const left = !!HOME && location.origin !== new URL(HOME).origin && location.hostname !== 'localhost';
+const homeUrl = () => HOME && location.hostname !== 'localhost' ? HOME : new URL('./', location.href).href;
 
 let state = C.emptyState(), broken = null;
 try { const raw = localStorage.getItem(KEY); if (raw) state = C.validate(JSON.parse(raw)); }
@@ -891,6 +894,7 @@ function upBar() {
   document.body.classList.toggle('has-up', on); if (el.hidden === !on) return;
   el.hidden = !on; el.innerHTML = on ? '<div class="grow"><b>Update ready</b><p>Refresh to get the latest version. Your log is safe.</p></div><button class="link" data-act="uplater">Later</button><button class="btn main" data-act="update">Refresh</button>' : '';
 }
+const movedCard = () => `<div class="card stack"><h2>+EXP has a new address</h2><p>It’s now at <b>${esc(new URL(HOME).host)}</b>. Your levels, log and prizes are saved to your account and will be there when you sign in.</p><button class="btn main" data-act="moveto">Move to the new address</button></div>`;
 function render(top) {
   if (state.onboarded && !ui.setup && C.keepQuest(state, today())) save(); // activity EXP counts towards games from here on
   upBar();
@@ -907,7 +911,7 @@ function render(top) {
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
-  $('#app').innerHTML = VIEWS[ui.tab]();
+  $('#app').innerHTML = (left && !state.active && ['today', 'more'].includes(ui.tab) ? movedCard() : '') + VIEWS[ui.tab]();
   $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake(); if (ui.walk && ui.tab === 'map') walkOn();
   if (top) scrollTo(0, 0);
@@ -1315,7 +1319,7 @@ const ACT = {
     if (F.baseTargets(state).guessed) return toast('Add your weight on the You page first.');
     if (Cloud.usable() && !state.pair) { state.pair = newId(); save(); }
     if (Cloud.usable()) pair(false);
-    const url = F.mateLink(state, new URL('./', location.href).href, Cloud.usable() ? state.pair : null, today());
+    const url = F.mateLink(state, homeUrl(), Cloud.usable() ? state.pair : null, today());
     try { if (navigator.share) return await navigator.share({ title: 'Cook with me on +EXP', text: `${myName()} wants to share meals with you on +EXP. Open this link:`, url }); await navigator.clipboard.writeText(url); toast('Link copied'); }
     catch (e) { if (e.name !== 'AbortError') toast('Could not share the link.'); }
   },
@@ -1333,8 +1337,18 @@ const ACT = {
     state.food.swaps = {}; ui.mf = null; save(); render(true); toast(`${state.mate.name} added`);
   },
   matedrop: async () => { if (await ask('Stop cooking for two?', `Meals go back to portions for one. You can add them again later.${state.pair ? ' Their phone stops getting your changes.' : ''}`, 'Stop')) { const id = state.pair; if (id && !Cloud.usable()) return toast('Sign in first, so your shared details can be removed.'); if (id) { try { await Cloud.pairDrop(id); } catch (e) { if (e.status !== 403 && e.status !== 404) return toast('No connection. Try again when you have a signal.'); } } state.mate = state.pair = null; localStorage.removeItem(PAIR); save(); render(true); } },
+  moveto: async () => {
+    if (!Cloud.account()) return toast('Sign in under More first, so your log is saved online.');
+    if (state.active) return toast('Finish your session first, then move.');
+    toast('Checking your log is saved…'); await Cloud.sync(); const a = Cloud.account();
+    if (!a || a.out) return toast('Sign in again under More, then try again.');
+    if (a.waiting || a.problem) return toast(a.problem || 'Your log isn’t saved online yet. Try again when you have a signal.');
+    const bell = Remind.on();
+    if (!await ask('Your log is saved online', `At the new address, sign in as ${a.email} with the same password. Then install it from the browser menu, and remove this old one from your phone.${bell ? ' Reminders turn off here, so turn them on again there under More.' : ''}`, 'Open it')) return;
+    if (bell) await quiet(); location.href = HOME;
+  },
   share: async () => {
-    const url = new URL('./', location.href).href;
+    const url = homeUrl();
     try { if (navigator.share) return await navigator.share({ title: '+EXP Training Master', text: 'Train, earn EXP and level up.', url }); await navigator.clipboard.writeText(url); toast('Link copied'); }
     catch (e) { if (e.name !== 'AbortError') toast(url); }
   },
@@ -1436,6 +1450,7 @@ window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) l
 window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') { Cloud.load(); if (!ui.acct) render(); } });
 window.addEventListener('online', () => { Cloud.sync(); pair(); });
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
+if (left && !state.onboarded && !Cloud.account() && navigator.onLine) location.replace(HOME + location.hash); // new here: start at the new address
 takeLink(); render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;

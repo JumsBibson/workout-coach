@@ -19,10 +19,11 @@ export function check(body) {
 
 export default {
   async fetch(req, env) {
-    const cors = { 'access-control-allow-origin': env.APP, vary: 'origin' }, say = (status, o) => Response.json(o, { status, headers: cors });
+    const from = req.headers.get('origin'), known = from && [env.APP, ...(env.ALSO || [])].includes(from);
+    const cors = { 'access-control-allow-origin': known ? from : env.APP, vary: 'origin' }, say = (status, o) => Response.json(o, { status, headers: cors });
     const path = new URL(req.url).pathname, clock = () => env.CLOCK.get(env.CLOCK.idFromName('all'));
     if (path === '/' && req.method === 'GET') return new Response('+EXP reminders are running.');
-    if (req.headers.get('origin') !== env.APP) return say(403, { error: 'origin' });
+    if (!known) return say(403, { error: 'origin' });
     if (path === '/key' && req.method === 'GET') return say(200, { key: await clock().key() });
     if (path === '/times' && req.method === 'POST') {
       if (+req.headers.get('content-length') > 4000) return say(413, { error: 'size' });

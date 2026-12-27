@@ -1,0 +1,12 @@
+# Nothing is served unless it is listed here
+*
+!/*.js
+!/index.html
+!/style.css
+!/manifest.webmanifest
+!/fonts
+!/fonts/**
+!/icons
+!/icons/**
+!/hd
+!/hd/**

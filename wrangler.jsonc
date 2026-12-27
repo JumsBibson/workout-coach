@@ -1,0 +1,7 @@
+{
+  // Hosts the app itself on Cloudflare's free plan. The files it may serve are listed in .assetsignore.
+  "name": "plus-exp",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "assets": { "directory": "./" }
+}

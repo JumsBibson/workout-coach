@@ -4,7 +4,8 @@
   "main": "worker.js",
   "compatibility_date": "2026-06-01",
   "workers_dev": true,
-  "vars": { "APP": "https://jumsbibson.github.io" },
+  // APP is the address of the app. ALSO lists older addresses that still work.
+  "vars": { "APP": "https://jumsbibson.github.io", "ALSO": [] },
   "durable_objects": { "bindings": [{ "name": "CLOCK", "class_name": "Clock" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Clock"] }]
 }

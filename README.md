@@ -8,7 +8,7 @@ No tracking or dependencies. Your log is kept in the browser on your phone. You 
 
 ## Install on Android
 
-1. Open the GitHub Pages address in Chrome.
+1. Open the app's address in Chrome.
 2. Menu, then **Add to home screen**, then **Install**.
 3. Open the app. Answer the questions to get your own plan, or load a backup.
 
