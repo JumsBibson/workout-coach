@@ -6,6 +6,7 @@ import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, pos
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
+import * as Y from './cycle.js';
 import * as Cloud from './cloud.js';
 import * as Remind from './remind.js';
 import { OWNER, TESTERS, HOME, MOVED, INVITE } from './config.js';
@@ -54,6 +55,41 @@ function setAside(old, next) {
   let list = [{ at: Date.now(), state: old }, ...earlier()].slice(0, 5);
   while (list.length) { try { localStorage.setItem(OLD, JSON.stringify(list)); return; } catch { list = list.slice(0, -1); } }
 }
+// Cycle workouts. The answers live in their own place on this phone. state.cycle, which goes online with the log, is only filled when the person ticks the box.
+const CYCLE = 'workout-coach:cycle';
+let cyc = null;
+const cycKeep = () => { try { cyc ? localStorage.setItem(CYCLE, JSON.stringify(cyc)) : localStorage.removeItem(CYCLE); } catch { toast('Could not save. Export a backup now.'); } };
+function cycLoad() {
+  try { const r = JSON.parse(localStorage.getItem(CYCLE)), c = Y.clean(r); cyc = c && { ...c, online: r.online === true, uid: r.uid, ...(Y.isDay(r.day?.date) && { day: { date: r.day.date, feel: Y.FEELS[r.day.feel] ? r.day.feel : null, plain: r.day.plain === true } }), ...(Y.HOWS[r.now?.how] && { now: r.now }) }; } catch { cyc = null; }
+}
+// Someone else signing in on this phone never sees them.
+const cycle = () => { const id = Cloud.account()?.uid; if (cyc?.uid && id && cyc.uid !== id) { cyc = null; cycKeep(); } return cyc; };
+const cycFollow = () => { const was = cycle(), next = Y.follow(was, state.cycle); if (next !== was) { cyc = next && { ...next, uid: Cloud.account()?.uid }; cycKeep(); } };
+// New answers. online: whether they go in the account too.
+function cycSet(o, online = !!cycle()?.online) {
+  const was = cycle(); cyc = { ...Y.clean({ ...o, at: Date.now() }), online, uid: Cloud.account()?.uid, ...(was?.day && { day: was.day }), ...(was?.now && { now: was.now }) }; cycKeep();
+  if (online) state.cycle = Y.clean(cyc); else if (was?.online) { state.cycle = { off: cyc.at }; cycScrub(); } save();
+}
+const cycScrub = () => { const l = earlier(); if (l.length) try { localStorage.setItem(OLD, JSON.stringify(l.map(x => ({ ...x, state: { ...x.state, cycle: null } })))); } catch { /* smaller than what was there */ } };
+function cycDrop() { const known = !!(cyc?.online || state.cycle?.kind); cyc = null; cycKeep(); cycScrub(); if (known) state.cycle = { gone: Date.now() }; save(); }
+const cycCan = () => !C.noLifts() && (['f', 'x'].includes(state.me?.sex) || !!cycle() || owner());
+// What today's workout should be like. Nothing changes in a lighter week, which is already half the sets.
+const cycToday = d => d === today() && cycle() && !C.noLifts() && !C.isLight(state, d) ? Y.plan(cyc, d) : null;
+const cycNow = () => { const n = cycle()?.now; return n && n.id === state.active?.id ? n.how : null; };
+const cycFits = id => { const me = state.me?.place ? state.me : null; return !me || (LIB[id].needs.every(k => kitOf(me).has(k)) && ![...LIB[id].avoid].some(t => sparing(me).includes(t))); };
+// The workout as it will be done: the same slots, with gentler exercises on an easier day.
+function cycList(w, how) {
+  const list = C.usual(state, w); if (how !== 'easy') return list;
+  const ids = Y.gentler(list.map(e => e.id), cycFits); return list.map((e, i) => ids[i] === e.id ? e : C.resolve(state, PROGRAM[w].ex[i], ids[i] === PROGRAM[w].ex[i].id ? null : ids[i]));
+}
+function cycCard(y) {
+  const p = y.phase, b = y.how === y.idea ? '' : 'plain', h = Y.HOWS[y.how];
+  return `<section class="card stack" id="cycle"><h2>How do you feel today?</h2>${p ? `<p class="dim">Day ${p.n}. ${p.late ? 'Your period was due.' : `${Y.PHASES[p.id]}.`}</p>` : cyc.kind === 'regular' ? '<p class="dim">Tell the app when your last period started to get ideas for each part of your cycle.</p>' : ''}
+    <div class="chips three-up">${Object.entries(Y.FEELS).map(([k, l]) => `<button class="chip" data-act="cyfeel" data-v="${k}" aria-pressed="${y.feel === k}"><span>${l}</span></button>`).join('')}</div>
+    <p><b>${h.name}.</b> ${h.text}</p>${y.idea !== 'normal' ? `<button class="btn" data-act="cyplain">${b ? `Go back to: ${Y.HOWS[y.idea].name.toLowerCase()}` : 'Do my normal session instead'}</button>` : ''}
+    ${cyc.kind === 'regular' && (!p || p.due) ? '<button class="btn" data-act="cystart">My period started</button>' : ''}</section>`;
+}
+cycLoad(); cycFollow();
 let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
 function ask(title, text, ok) {
@@ -73,7 +109,8 @@ const dayName = d => C.parse(d).toLocaleDateString('en-GB', { weekday: 'long', d
 const doneOn = d => state.sessions.find(s => s.done && s.date === d);
 const entryEx = en => { for (const w of Object.values(PROGRAM)) for (const b of w.ex) { if (b.id === en.id) return C.resolve(state, b); const s = b.swaps?.find(x => x.id === en.id); if (s) return C.resolve(state, b, s.id); } return C.loggedExercises(state).get(en.id); };
 const activeEx = i => { const a = state.active, b = sessionEx(a)[i]; return C.resolve(state, b, a.entries[i].id === b.id ? null : a.entries[i].id); };
-const need = i => C.setCount(activeEx(i), state.active.light);
+const need = i => C.setCount(activeEx(i), state.active.light, state.active.easy) + (i === 0 && cycNow() === 'plus' ? 1 : 0);
+const earned = i => C.setsDone(state, state.active, sessionEx(state.active)[i]) * C.XP.set;
 const range = e => `${e.lo}-${e.hi}${e.each ? ' each side' : ''}`;
 const targetLine = e => { const t = C.targetFor(state, e); return t ? C.setsText(e, t.sets, t.hi) : `${range(e)} reps. No weight logged yet`; };
 const isDone = i => { const en = state.active.entries[i]; return !!en.done || en.sets.length >= need(i); };
@@ -135,10 +172,11 @@ const activities = d => {
     return `<button class="check" role="checkbox" aria-checked="${on}" data-act="activity" data-id="${id}" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>${SPORTS[id].name}</b><span class="dim">${on ? 'Done' : due ? 'On your plan' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${id === 'pilates' ? sprite('teaser', 'upperA', state.look, 48) + sprite('teaser', side, pal, 48, true) : sprite(poseOf(id), 'upperA', state.look, 56)}</span></button>${on ? `<label class="jot">What did you do?<textarea rows="2" maxlength="${C.NOTE}" data-actnote="${id}" data-d="${d}" placeholder="How long, how far, how it felt">${esc(C.activityNote(state, id, d))}</textarea></label>` : ''}`;
   }).join('');
 };
-function planList(w, light, d) {
-  return `<details data-keep="warm" ${ui.open?.warm ? 'open' : ''}><summary>Warm-up, about 5 minutes</summary><ul class="list">${warmList(w).map(m => warmRow(m, w)).join('')}</ul></details><ul class="list">${C.usual(state, w).map((e, i) => {
-    const t = C.targetFor(state, e), why = t?.why || t?.note;
-    return `<li class="item"><span class="fig">${sprite(e.id, w, state.look)}<span class="dim small">${C.setCount(e, light)}&times;${e.lo}-${e.hi}</span></span><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, C.setCount(e, light)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span>${d ? markBtn(i, false, e.name, `data-w="${w}" data-d="${d}"`) : ''}</li>`;
+function planList(w, light, d, how) {
+  const easy = how === 'easy', n = (e, i) => C.setCount(e, light, easy) + (i === 0 && how === 'plus' ? 1 : 0), plan = C.usual(state, w);
+  return `<details data-keep="warm" ${ui.open?.warm ? 'open' : ''}><summary>Warm-up, about 5 minutes</summary><ul class="list">${warmList(w).map(m => warmRow(m, w)).join('')}</ul></details><ul class="list">${cycList(w, how).map((e, i) => {
+    const t = C.targetFor(state, e), why = e.id !== plan[i].id ? `Instead of ${plan[i].name.toLowerCase()} today.` : t?.why || t?.note;
+    return `<li class="item"><span class="fig">${sprite(e.id, w, state.look)}<span class="dim small">${n(e, i)}&times;${e.lo}-${e.hi}</span></span><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, n(e, i)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span>${d ? markBtn(i, false, e.name, `data-w="${w}" data-d="${d}"`) : ''}</li>`;
   }).join('')}</ul>${C.usual(state, w).some(e => !C.targetFor(state, e)) ? '<button class="btn" data-act="lifts">Enter my lifts</button>' : ''}`;
 }
 function upNext(d) {
@@ -149,7 +187,7 @@ function upNext(d) {
 function viewToday() {
   if (state.active) return viewSession();
   const d = ui.day, t = today(), done = doneOn(d), w = done?.workout || C.planFor(state, d), p = PROGRAM[w], moves = C.noLifts() && !done && !C.beforeStart(state, d) && C.activitiesOn(state, d).map(a => SPORTS[a].name).join(' and ');
-  const light = done ? done.light : C.isLight(state, d);
+  const light = done ? done.light : C.isLight(state, d), y = !done && p && cycToday(d);
   let body;
   if (done) {
     body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item">${sprite(e.id, done.workout, state.look)}<span class="grow"><b>${esc(e.name)}</b><span>${en.sets.length ? C.setsText(e, en.sets) : en.done ? 'Done, no weight logged' : 'Not completed'}</span>${wrote(en.note)}<button class="link" data-act="jot" data-id="${done.id}" data-e="${en.id}" aria-label="${en.note ? 'Edit' : 'Add a'} note for ${esc(e.name)}">${en.note ? 'Edit note' : 'Add a note'}</button></span></li>` : ''; }).join('')}</ul>
@@ -158,7 +196,7 @@ function viewToday() {
     const label = d === t ? 'Start session' : d > t ? 'Do it today instead' : `Log it for ${C.longDate(d).slice(0, -5)}`;
     body = `<button class="btn main" data-s="${w}" data-act="start" data-w="${w}" data-d="${d > t ? t : d}">${label}</button>
       <button class="btn" data-act="markall" data-w="${w}" data-d="${d > t ? t : d}">Mark workout complete</button>
-      ${planList(w, light, d > t ? '' : d)}`;
+      ${planList(w, light, d > t ? '' : d, y?.how)}`;
   } else {
     body = upNext(d);
   }
@@ -166,7 +204,7 @@ function viewToday() {
     <div class="row between"><button class="link" data-act="day" data-d="${C.addDays(d, -7)}">Previous week</button>${d !== t ? `<button class="link" data-act="day" data-d="${t}">Today</button>` : ''}<button class="link" data-act="day" data-d="${C.addDays(d, 7)}">Next week</button></div>
     ${weekStrip()}
     <div class="hero" data-s="${moves ? 'act' : w}">${plateIcon(moves ? 'act' : w, 'big')}<div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${moves ? moves : done || p ? sName(w, done) : C.beforeStart(state, d) ? 'Not started' : C.anyDay(state) ? 'Any activity' : 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
-    ${alerts()}${activities(d)}${body}
+    ${alerts()}${y ? cycCard(y) : ''}${activities(d)}${body}
     ${done || C.noLifts() ? '' : `<label>Change this day<select data-act="plan" data-d="${d}">${[...Object.keys(PROGRAM), 'rest'].map(k => `<option value="${k}" ${k === w ? 'selected' : ''}>${sName(k)}</option>`).join('')}</select></label>`}
   </div>`;
 }
@@ -203,7 +241,7 @@ function viewSession() {
   let card;
   if (warming(a)) card = warmCard(a);
   else if (e) {
-    const en = a.entries[i], n = need(i), k = ui.edit ?? (en.done ? n : en.sets.length), full = k >= n, v = full ? null : draft(i, k), t = C.targetFor(state, e), base = sessionEx(a)[i];
+    const en = a.entries[i], n = Math.max(need(i), en.sets.length), k = ui.edit ?? (en.done ? n : en.sets.length), full = k >= n, v = full ? null : draft(i, k), t = C.targetFor(state, e), base = sessionEx(a)[i];
     const prev = C.historyFor(state, e.id).pop();
     const lastIso = !e.compound && k === n - 1;
     card = `<section class="card lift">
@@ -221,7 +259,7 @@ function viewSession() {
       <label>Reps${e.each ? ' each side' : ''}
         <span class="steps"><button class="step" data-act="bump" data-f="r" data-n="-1" aria-label="Fewer reps">-</button><input id="r" inputmode="numeric" autocomplete="off" value="${v.r}"><button class="step" data-act="bump" data-f="r" data-n="1" aria-label="More reps">+</button></span></label>
       <button class="btn main" data-act="log">${ui.edit != null ? `Save set ${k + 1}` : `Log set ${k + 1} of ${n}`}</button>
-      <p class="dim small">${lastIso ? 'Last set: stop with 0-1 reps left.' : 'Stop with 1-2 reps left.'}</p>
+      <p class="dim small">${i === 0 && k === n - 1 && cycNow() === 'push' && e.unit !== 'reps' ? 'Last set. If the others felt strong, go one step heavier.' : lastIso ? 'Last set: stop with 0-1 reps left.' : 'Stop with 1-2 reps left.'}</p>
       ${ui.edit != null ? '<div class="row"><button class="link grow" data-act="unedit">Cancel edit</button><button class="link grow" data-act="delset">Remove set</button></div>' : ''}`}
       ${jotBox(e, en)}
       ${ui.edit == null ? `<button class="btn" data-act="mark" data-i="${i}">${isDone(i) ? 'Untick, not complete' : 'Mark complete'}</button>` : ''}
@@ -230,7 +268,7 @@ function viewSession() {
     </section>`;
   } else card = `<section class="card lift"><h2>That's every set</h2><p>Finish to save the session and set your next targets.</p></section>`;
   return `<div class="stack" data-s="${a.workout}">
-    <div class="row between"><div><p class="dim">${dayName(a.date)}${a.light ? ', lighter week' : ''}</p><h1>${sName(a.workout, a)}</h1></div><span class="count">${got}/${total}</span></div>
+    <div class="row between"><div><p class="dim">${dayName(a.date)}${a.light ? ', lighter week' : a.easy ? ', easier session' : ''}</p><h1>${sName(a.workout, a)}</h1></div><span class="count">${got}/${total}</span></div>
     ${bar(got, total)}
     ${ui.doneMsg ? note('good', ui.doneMsg[0], ui.doneMsg[1]) : ''}
     ${card}
@@ -613,10 +651,10 @@ function den() {
 }
 // The session is saved: a quick replay of what they just did, then a victory pose, confetti and what it added up to. `then` runs when they carry on.
 const POSES_END = ['win', 'flex', 'hooray'];
-function sessionDone(name, shirt, list, sets, best, then, end = POSES_END[Math.floor(Math.random() * POSES_END.length)]) {
-  const p = $('#party'), kg = C.lifted(list), did = list.map(([e]) => e).slice(-4), still = matchMedia('(prefers-reduced-motion: reduce)').matches; clearTimeout(partyT); p.className = 'level'; p.hidden = false; ui.after = then;
+function sessionDone(name, shirt, list, exp, best, then, end = POSES_END[Math.floor(Math.random() * POSES_END.length)]) {
+  const p = $('#party'), sets = state.sessions.at(-1)?.easy ? list.reduce((n, x) => n + x[1].length, 0) || exp : exp, kg = C.lifted(list), did = list.map(([e]) => e).slice(-4), still = matchMedia('(prefers-reduced-motion: reduce)').matches; clearTimeout(partyT); p.className = 'level'; p.hidden = false; ui.after = then;
   const fact = (n, what) => `<li><b>${n}</b><span>${what}</span></li>`;
-  p.innerHTML = `<div class="panel session" role="alertdialog" aria-label="Workout done"><h1>WORKOUT DONE!</h1><div class="lift-art" data-s="${shirt}"></div><h2 id="did"></h2><div class="after"><p>Nice work, ${esc(myName())}!</p><ul class="facts">${fact(sets, sets === 1 ? 'set' : 'sets')}${kg ? fact(`${Math.round(kg).toLocaleString('en-AU')} kg`, 'lifted') : ''}${fact(`+${sets * C.XP.set}`, 'EXP')}</ul>${best ? `<p class="rare">${best} new best${best > 1 ? 's' : ''}!</p>` : ''}<p class="small">Your next targets are set.</p></div><button class="btn main" data-act="sessiondone">Continue</button></div>`;
+  p.innerHTML = `<div class="panel session" role="alertdialog" aria-label="Workout done"><h1>WORKOUT DONE!</h1><div class="lift-art" data-s="${shirt}"></div><h2 id="did"></h2><div class="after"><p>Nice work, ${esc(myName())}!</p><ul class="facts">${fact(sets, sets === 1 ? 'set' : 'sets')}${kg ? fact(`${Math.round(kg).toLocaleString('en-AU')} kg`, 'lifted') : ''}${fact(`+${exp * C.XP.set}`, 'EXP')}</ul>${best ? `<p class="rare">${best} new best${best > 1 ? 's' : ''}!</p>` : ''}<p class="small">Your next targets are set.</p></div><button class="btn main" data-act="sessiondone">Continue</button></div>`;
   const el = p.firstChild, art = el.querySelector('.lift-art'), say = el.querySelector('#did'); let i = 0;
   p.querySelector('button').focus({ preventScroll: true });
   const finale = () => {
@@ -738,6 +776,7 @@ const PRIVACY = () => [
   ['Why', 'Only to keep your log safe and move it between your phones. It is not sold, used for adverts or shared. It is saved because you agreed to it, and you can stop at any time.'],
   ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure. The app’s pages come from Cloudflare, who may do the same. Emails about your password are sent by Resend, an email company in the United States, who see your email address and the message.`],
   ['Who can see it', 'You, when you are signed in. Other people using the app can’t. The person who runs the app could open it in Firebase, and would only do that to fix a problem or if you ask.'],
+  ['Cycle workouts', 'If you turn on cycle workouts, your answers (when your last period started, your usual cycle length, and whether it is regular, irregular, affected by birth control or absent) stay on your phone. They are only saved to your account if you tick a separate box, and then the person who runs the app could open them in Firebase like the rest of your log. How you say you feel each day never leaves your phone. Your workout log does show which sessions you made easier, but not why. Cycle details are never part of a partner link, reminder or feedback. You can take them offline or delete them at any time under More.'],
   ['Cooking for two', 'If you send your partner link while signed in, a small extra copy of what is in the link, and how much of each week’s training you have finished, is kept up to date online for matched meals and the team boss. Only someone signed in with that link can read it. It is deleted when you stop cooking for two or delete your account.'],
   ...(Remind.can ? [['Reminders', 'If you turn on workout reminders, a notification address for your phone and the times to send them are kept with Cloudflare, who may handle them outside Australia. Your name, email and workouts are not. They are deleted when you turn reminders off.']] : []),
   ['Feedback', 'If you send feedback, your message, your name in the app and the app version are kept in the same database. Your email is added only if you tick the box. The person who runs the app can read it. It is deleted when they clear it or when you delete your account.'],
@@ -769,7 +808,7 @@ async function accountForm() {
   try {
     if (INVITE && q.m === 'up') { await Cloud.forgot(email); q.busy = false; ui.acct = { m: 'in', email, say: '' }; render(true); return toast('If that email has an invite, a link is on its way. Choose a password there, then sign in here. Check your junk folder too.'); }
     if (q.m === 'forgot') { await Cloud.forgot(email); q.busy = false; ui.acct = { m: 'in', email, say: '' }; render(true); return toast('If that email has an account, a link is on its way. Check your junk folder too.'); }
-    if (q.m === 'delete') { await Cloud.remove(pass, state.pair); state.pair = null; localStorage.removeItem(PAIR); save(); ui.acct = null; render(true); return toast('Account deleted. Your log is still on this phone.'); }
+    if (q.m === 'delete') { await Cloud.remove(pass, state.pair); state.pair = null; state.cycle = null; if (cyc) { cyc.online = false; delete cyc.uid; cycKeep(); } cycScrub(); localStorage.removeItem(PAIR); save(); ui.acct = null; render(true); return toast('Account deleted. Your log is still on this phone.'); }
     const ok = await Cloud.signIn(agreed, email, pass, chooseCopy, hasData);
     if (!ok) { q.busy = false; return bad(''); }
     ui.acct = null; if (ui.setup?.step === 0 && agreed) ui.setup.step = 1; render(true); toast(agreed ? `Signed up. We've sent an email to ${email}. If you can't see it, check your junk folder.` : 'Signed in'); offerMate();
@@ -788,7 +827,7 @@ const sessions = n => `${n} session${n === 1 ? '' : 's'}`;
 const chooseCopy = theirs => choice('Which log do you want?', `Your account has ${sessions(theirs.sessions.length)}. This phone has ${sessions(state.sessions.length)}. The one you don't pick is replaced, but this phone keeps a copy you can bring back under More.`, [['online', 'Use the one in my account'], ['phone', 'Use the one on this phone']]).then(p => { if (p === 'phone') setAside(theirs, state); return p; });
 function takeState(next) { // from the account, or another phone
   setAside(state, next);
-  state = next; useProgram(state.program); seedBadges(); for (const n of state.own) addOwn(n);
+  state = next; cycFollow(); useProgram(state.program); seedBadges(); for (const n of state.own) addOwn(n);
   if (!isNew()) { ui.setup = null; ui.oldLook = null; sessionStorage.removeItem(DRAFT); }
   if (state.active && state.active.cur >= state.active.entries.length) state.active.cur = 0;
   broken = null; ui.edit = ui.doneMsg = null; ui.lift = Object.values(PROGRAM)[0]?.ex[0].id ?? ui.lift;
@@ -873,6 +912,14 @@ function viewInbox() {
     <button class="btn" data-act="feedlook" ${ui.feedBusy ? 'disabled' : ''}>${ui.feedBusy ? 'Checking...' : 'Check again'}</button>${l?.length ? '<button class="btn" data-act="feedcopy">Copy all as text</button>' : ''}
     ${!l ? '' : !l.length ? '<p class="dim">Nothing yet. Messages people send show up here.</p>' : l.map(x => `<div class="card feed"><h2>${FEED[x.k] || 'Something else'}${x.at > seen ? ' <span class="tag">New</span>' : ''}</h2><p class="said">${esc(x.m)}</p><p class="dim small">${esc(x.n || 'No name')}, ${feedWhen(x)}<br>${esc(x.v)}</p>${x.e ? `<a class="link" href="mailto:${encodeURIComponent(x.e)}?subject=${encodeURIComponent('Your +EXP feedback')}">Reply to ${esc(x.e)}</a>` : ''}<button class="link" data-act="feeddrop" data-id="${esc(x.id)}">Delete</button></div>`).join('')}</div>`;
 }
+const cycBox = () => { const c = cycle(); return !cycCan() ? '' : `<div class="card"><h2>Cycle workouts</h2><p class="dim">${!c ? 'Get sessions that fit around your cycle and how you feel.' : `On. ${c.online ? 'Saved on this phone and in your account.' : 'Saved on this phone only.'}`}</p><button class="btn" data-act="cycle">${c ? 'Change or turn off' : 'Set it up'}</button></div>`; };
+function viewCycle() {
+  const c = cycle(), d = ui.cy || {}, tick = c?.online || (owner() && Cloud.usable());
+  return `<div class="stack setup"><button class="link" data-act="tab" data-t="more">Back</button><h1>Cycle workouts</h1><p class="dim">Each part of your cycle suggests a session. How you feel that day always comes first, and easier sessions earn full EXP. Studies find lifting works about as well at any time of the month, so there’s nothing to miss out on.</p>
+    ${Q.cycleFields(d, 'cyq', 'data-cy')}
+    ${tick ? `<label class="agree"><input type="checkbox" data-act="cyonline" ${d.online ? 'checked' : ''}><span>Also save my cycle details to my account, so they come with me to a new phone. The person who runs the app could open them there. Untick to take them offline again.</span></label>` : '<p class="dim small">Your answers stay on this phone.</p>'}
+    <button class="btn main" data-act="cysave">Save</button>${c ? '<button class="btn" data-act="cydrop">Turn off and delete my cycle details</button>' : ''}<button class="link center" data-act="acct" data-m="privacy">What is saved and who can see it</button></div>`;
+}
 function viewMore() {
   return `<div class="stack"><h1>More</h1>${Cloud.ready() ? accountCard() : ''}
     <div class="card"><h2>Backup</h2><p class="dim">${Cloud.account() ? 'Your log is saved online, but a backup file is still a good idea.' : 'Your log is stored only on this phone, inside Chrome.'} ${state.lastBackup ? `Last backup: ${C.longDate(state.lastBackup)}.` : 'No backup saved yet.'}</p>
@@ -880,7 +927,7 @@ function viewMore() {
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p>${INVITE ? `<p class="dim">+EXP is invite only. Add their email in Firebase before you send the link.</p><a class="btn" href="https://console.firebase.google.com/project/${Cloud.project.projectId}/authentication/users" target="_blank" rel="noopener">Add someone</a>` : ''}${waitLoad() || `<button class="btn" data-act="waitlist">Waiting list${waitNew() ? ` (${waitNew()} new)` : ''}</button>`}<button class="btn" data-act="share">Share the app</button></div>` : ''}
-    ${remindCard()}${alertCard()}${Cloud.ready() ? feedCard() : ''}
+    ${cycBox()}${remindCard()}${alertCard()}${Cloud.ready() ? feedCard() : ''}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button>${C.noLifts() ? '' : '<button class="btn" data-act="focusedit">Change my muscle focus</button>'}<button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
@@ -898,7 +945,7 @@ const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once
   ${ui.update ? '<button class="btn" data-act="update">Update now</button>' : ''}${hasData() ? '<button class="link center" data-act="backup">Save a backup first</button>' : ''}</div>`;
 
 /* ---------- render ---------- */
-const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap, feed: viewFeed, inbox: viewInbox, wait: viewWait };
+const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap, feed: viewFeed, inbox: viewInbox, wait: viewWait, cycle: viewCycle };
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
 let sceneLook = '', goT;
 const sceneKey = () => JSON.stringify(state.look) + season.hat + hd16()?.kind;
@@ -998,7 +1045,7 @@ function render(top) {
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   $('#app').innerHTML = (!state.active && ['today', 'more'].includes(ui.tab) ? left ? movedCard() : moveSteps() : '') + VIEWS[ui.tab]();
-  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more', wait: 'more' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
+  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ cycle: 'more', lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more', wait: 'more' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake(); if (ui.walk && ui.tab === 'map') walkOn();
   if (top) scrollTo(0, 0);
 }
@@ -1084,14 +1131,14 @@ $('#file').addEventListener('change', async ev => {
       for (const [k, v] of Object.entries(state.actNotes)) next.actNotes[k] = { ...v, ...next.actNotes[k] };
       if (!JSON.parse(raw).look) next.look = state.look;
     }
-    setAside(state, next); state = next; useProgram(state.program); seedBadges(); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = null; save(); render(true); toast('Data imported');
+    const file = Y.clean(next.cycle); next.cycle = state.cycle; setAside(state, next); state = next; if (file) cycSet(file, false); useProgram(state.program); seedBadges(); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = null; save(); render(true); toast('Data imported');
   } catch (e) { toast(e instanceof SyntaxError ? 'That file is not valid JSON.' : e.message); }
 });
 
 /* ---------- marking exercises complete ---------- */
 function completed(i) { // message and move on to the next exercise
   const a = state.active, en = a.entries[i], e = activeEx(i), nx = nextIncomplete(i); a.cur = nx;
-  const seed = state.targets[e.id], keep = !en.sets.length || a.light || (seed && seed.after >= a.date), nt = keep ? null : C.nextTarget(e, en.sets);
+  const seed = state.targets[e.id], keep = !en.sets.length || a.light || a.easy || (seed && seed.after >= a.date), nt = keep ? null : C.nextTarget(e, en.sets);
   ui.doneMsg = [nt?.up ? `${e.unit === 'reps' ? 'Reps' : 'Weight'} up! ${e.name}` : `${e.name} clear`, (keep ? 'Your target stays the same.' : `Next time: ${C.setsText(e, nt.sets)}. ${nt.why}`) + (nx >= 0 ? ` Now: ${activeEx(nx).name}.` : '')];
 }
 // Fill the sets not yet logged with the target (or the last set, or what is in the boxes). With nothing to go on, just tick it.
@@ -1114,10 +1161,18 @@ const ACT = {
   day: d => { ui.day = d.d; render(); },
   open: d => { if (state.active) return toast('Finish the current session first.'); ui.tab = 'today'; ui.day = d.d; render(true); },
   light: () => { const k = C.monday(today()); state.lightWeeks[k] ? delete state.lightWeeks[k] : state.lightWeeks[k] = true; save(); render(); toast(state.lightWeeks[k] ? 'This week is now a lighter week' : 'Back to a normal week'); },
+  cycle: () => { const c = cycle(); ui.cy = { cyKind: c?.kind || null, cyStart: c?.start || '', cyLen: String(c?.len || Y.USUAL), online: !!c?.online }; ui.tab = 'cycle'; render(true); },
+  cyq: d => { ui.cy[d.k] = d.v; render(); },
+  cysave: () => { const o = Q.cycleOf(ui.cy), bad = Y.problem(o, today()); if (bad) return toast(bad); cycSet({ ...o, len: +o.len }, !!ui.cy.online); ui.tab = 'more'; render(true); toast(cyc.online ? 'Saved on this phone and to your account' : 'Saved on this phone'); },
+  cydrop: async () => { if (!await ask('Delete your cycle details?', `They are removed from this phone${cycle()?.online ? ', your account and any other phone you use' : ''}. Your workouts go back to normal and your log stays.`, 'Delete')) return; cycDrop(); ui.tab = 'more'; render(true); toast('Cycle details deleted'); },
+  cyfeel: d => { const t = today(), was = cyc.day?.date === t ? cyc.day.feel : null; cyc.day = { date: t, feel: was === d.v ? null : d.v, plain: false }; cycKeep(); render(); },
+  cyplain: () => { const t = today(), was = cyc.day?.date === t ? cyc.day : { date: t, feel: null }; cyc.day = { ...was, plain: !was.plain }; cycKeep(); render(); },
+  cystart: async () => { const t = today(), n = await choice('When did it start?', 'The day you first noticed it.', [['0', 'Today'], ['1', 'Yesterday'], ['2', 'Two days ago'], ['x', 'Another day']]); if (n === null || !cycle()) return; if (n === 'x') return ACT.cycle(); cycSet({ ...cyc, start: C.addDays(t, -n) }); render(); toast('Got it'); },
   start: d => {
     if (doneOn(d.d)) return toast('That day already has a session. Edit it instead.');
     unlockAudio();
-    state.active = { id: String(Date.now()), date: d.d, workout: d.w, ...(PROGRAM[d.w].name !== NAMES[d.w] && { name: PROGRAM[d.w].name }), ...(state.program && { plan: state.program.ex[d.w] }), light: C.isLight(state, d.d), note: '', cur: 0, restEnd: null, entries: C.usual(state, d.w).map(e => ({ id: e.id, ...(e.id !== e.baseId && { sub: e.baseId }), sets: [] })) };
+    const how = cycToday(d.d)?.how; if (how) { cyc.now = { id: String(Date.now()), how }; cycKeep(); }
+    state.active = { id: how ? cyc.now.id : String(Date.now()), date: d.d, workout: d.w, ...(PROGRAM[d.w].name !== NAMES[d.w] && { name: PROGRAM[d.w].name }), ...(state.program && { plan: state.program.ex[d.w] }), light: C.isLight(state, d.d), ...(how === 'easy' && { easy: true }), note: '', cur: 0, restEnd: null, entries: cycList(d.w, how).map(e => ({ id: e.id, ...(e.id !== e.baseId && { sub: e.baseId }), sets: [] })) };
     ui.edit = ui.doneMsg = null; save(); navigator.storage?.persist?.(); render(true);
   },
   bump: d => {
@@ -1136,8 +1191,8 @@ const ACT = {
     const won = had ? [] : newBests(i, i + 1);
     const moved = en.sets.length >= need(i);
     if (moved) completed(i);
-    a.restEnd = a.cur < 0 || a.prior ? null : Date.now() + (i < 2 ? REST_LONG : REST_SHORT) * 1000; beeped = false;
-    save(); render(moved); if (moved) xpPop(need(i) * C.XP.set); if (!was && weekFull()) weekWon(); else if (won.length) bestParty(...won[0]); checkBadges();
+    a.restEnd = a.cur < 0 || a.prior ? null : Date.now() + ((i < 2 ? REST_LONG : REST_SHORT) + (Y.HOWS[cycNow() || (a.easy ? 'easy' : 'normal')].rest)) * 1000; beeped = false;
+    save(); render(moved); if (moved) xpPop(earned(i)); if (!was && weekFull()) weekWon(); else if (won.length) bestParty(...won[0]); checkBadges();
   },
   edit: d => { ui.edit = +d.j; render(); },
   unedit: () => { ui.edit = null; render(); },
@@ -1159,8 +1214,8 @@ const ACT = {
       if (en.mark === undefined && en.sets.length && !await ask('Not complete?', `This removes the ${en.sets.length} sets you logged for ${activeEx(i).name}.`, 'Remove sets')) return;
       unfill(en); a.cur = i; ui.doneMsg = null; save(); render(); return toast('Unticked');
     }
-    const add = need(i) * C.XP.set, had = newBests(i, i + 1).length;
-    fillSets(i); const won = had ? [] : newBests(i, i + 1); completed(i); a.restEnd = null; save(); render(); xpPop(add);
+    const had = newBests(i, i + 1).length;
+    fillSets(i); const won = had ? [] : newBests(i, i + 1); completed(i); a.restEnd = null; save(); render(); xpPop(earned(i));
     if (!was && weekFull()) weekWon(); else if (won.length) bestParty(...won[0]); checkBadges();
   },
   markall: async d => {
@@ -1202,7 +1257,7 @@ const ACT = {
       if (d.returnValue === 'backup') return ACT.backup();
       if (d.returnValue !== 'reset') return;
       await quiet();
-      Cloud.forget(); localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); sessionStorage.removeItem(DRAFT);
+      Cloud.forget(); localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); localStorage.removeItem(CYCLE); sessionStorage.removeItem(DRAFT);
       location.reload();
     }, { once: true });
   },
@@ -1232,7 +1287,7 @@ const ACT = {
     const list = earlier(), when = t => `${C.longDate(C.iso(new Date(t))).slice(0, -5)}, ${new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
     const pick = await choice('Bring back an earlier log?', `These were replaced on this phone. The log you have now is kept in this list too, so you can switch back.${Cloud.account() ? ' Your account will follow.' : ''}`, list.map((x, i) => [String(i), `${when(x.at)}: ${sessions(x.state.sessions.length)}`]));
     if (pick === null) return;
-    try { takeState(C.validate(list[+pick].state)); save(); toast('Earlier log is back'); } catch (e) { toast(e.message); }
+    try { takeState({ ...C.validate(list[+pick].state), cycle: state.cycle }); save(); toast('Earlier log is back'); } catch (e) { toast(e.message); }
   },
   syncnow: async () => { await Cloud.sync(); const a = Cloud.account(); if (a) toast(a.problem || 'Saved online'); },
   signout: async () => {
@@ -1241,7 +1296,7 @@ const ACT = {
     const left = a.waiting || a.out, pick = await choice('Sign out?', left ? 'Some changes are only on this phone and have not been saved online. Keep them here unless you have a backup.' : "Your log is saved in your account. You'll need to sign in again to use the app.", [['keep', 'Keep my log on this phone'], ['wipe', 'Remove it from this phone']]);
     if (!pick || (pick === 'wipe' && left && !await ask('Lose those changes?', 'The changes not saved online will be deleted.', 'Remove'))) return;
     Cloud.forget(); if (pick === 'keep') { render(); return toast('Signed out'); }
-    await quiet(); localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); sessionStorage.removeItem(DRAFT); location.reload();
+    await quiet(); localStorage.removeItem(KEY); localStorage.removeItem(OLD); localStorage.removeItem(INBOX); localStorage.removeItem(PAIR); localStorage.removeItem(CYCLE); sessionStorage.removeItem(DRAFT); location.reload();
   },
   alerts: async () => {
     if (alertsOn()) { localStorage.removeItem(ALERTS); tick(); render(); return toast('Rest alerts off'); }
@@ -1309,8 +1364,8 @@ const ACT = {
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
     const list = a.entries.map((x, i) => [activeEx(i), x.sets]).filter((x, i) => x[1].length || a.entries[i].done), best = newBests().length, name = sName(a.workout, a), count = s => sessionEx(s).reduce((n, b) => n + C.setsDone(state, s, b), 0), sets = count(a), old = a.prior ? count(a.prior) : -1;
-    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.name && { name: a.name }), ...(a.plan && { plan: a.plan }), light: a.light, note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
-    a.entries.forEach(x => { if (x.sets.length && !a.light && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
+    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.name && { name: a.name }), ...(a.plan && { plan: a.plan }), light: a.light, ...(a.easy && { easy: true }), note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
+    a.entries.forEach(x => { if (x.sets.length && !a.light && !a.easy && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
     state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true);
     // Fixing an old log saves quietly. Adding to one, or finishing a new one, is worth a cheer.
     if (sets > old) sessionDone(name, a.workout, list, sets, best, typeof then === 'function' ? then : null); else { toast('Session saved. Next targets are set.'); checkBadges(); }
@@ -1335,7 +1390,7 @@ const ACT = {
     const s = state.sessions.find(x => x.id === d.id); if (!s) return;
     state.sessions = state.sessions.filter(x => x !== s);
     const entries = sessionEx(s).map(b => { const en = C.entryFor(s, b); return en ? { ...en, sets: en.sets.map(x => ({ ...x })) } : { id: b.id, sets: [] }; });
-    state.active = { id: s.id, date: s.date, workout: s.workout, ...(s.name && { name: s.name }), light: !!s.light, note: s.note || '', ...(s.plan && { plan: s.plan }), cur: 0, restEnd: null, entries, prior: s };
+    state.active = { id: s.id, date: s.date, workout: s.workout, ...(s.name && { name: s.name }), light: !!s.light, ...(s.easy && { easy: true }), note: s.note || '', ...(s.plan && { plan: s.plan }), cur: 0, restEnd: null, entries, prior: s };
     save(); render(true);
   },
   activity: d => {
@@ -1370,7 +1425,7 @@ const ACT = {
     if (state.active) return toast('Finish the current session first.');
     const m = state.me, kg = C.latestWeight(state);
     ui.oldLook = { ...state.look };
-    ui.setup = Q.newSetup({ ...(m || {}), redo: true, build: myBuild(), name: state.name, cm: m?.cm ?? state.plan.heightCm ?? '', kg: kg ?? m?.kg ?? '', ...Q.splitDob(state.dob, state.birthday), target: m?.target ?? state.plan.goalHigh ?? '', own: [...state.own], sports: [...state.sports], sportDays: structuredClone(state.sportDays), diet: state.food.diet, avoid: [...state.food.avoid] });
+    ui.setup = Q.newSetup({ ...(m || {}), ...(cycle() && { cyUse: 'y', cyKind: cyc.kind, cyStart: cyc.start || '', cyLen: String(cyc.len || Y.USUAL) }), redo: true, build: myBuild(), name: state.name, cm: m?.cm ?? state.plan.heightCm ?? '', kg: kg ?? m?.kg ?? '', ...Q.splitDob(state.dob, state.birthday), target: m?.target ?? state.plan.goalHigh ?? '', own: [...state.own], sports: [...state.sports], sportDays: structuredClone(state.sportDays), diet: state.food.diet, avoid: [...state.food.avoid] });
     render(true);
   },
   // Straight to the builder, without the other questions, for anyone whose equipment we already know.
@@ -1412,6 +1467,7 @@ const ACT = {
     useProgram(state.program); ui.setup = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0].ex[0].id; save(); render(true); toast('Your workouts are saved');
   },
   qdone: () => {
+    if (Q.asksCycle(ui.setup)) { if (ui.setup.cyUse === 'y') cycSet({ ...Q.cycleOf(ui.setup), len: +ui.setup.cyLen }); else if (ui.setup.cyUse === 'n' && cycle()) cycDrop(); }
     const q = ui.setup, a = Q.answers(q), food = Q.calories(a), t = today();
     state.banked = C.fullWeeks(state);
     Object.assign(state, { me: a, program: Q.planOf(q, a), always: {}, planFrom: t, dob: Q.dobOf(q), birthday: `${q.bm}-${q.bd}`, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
@@ -1510,7 +1566,9 @@ const ACT = {
     save(); render(); toast('Weigh-in saved'); checkBadges();
   },
   delbody: async d => { if (await ask('Delete this entry?', C.longDate(d.d), 'Delete')) { state.body = state.body.filter(b => b.date !== d.d); save(); render(); } },
-  backup: () => { state.lastBackup = today(); save(); download(`plus-exp-${today()}.json`, JSON.stringify(state, null, 1), 'application/json'); render(); toast('Backup saved to Downloads'); },
+  backup: async () => {
+    let file = null; if (cycle() || state.cycle?.kind) { const p = await choice('Include your cycle details?', 'Anyone who opens the backup file could read them.', [['no', 'Leave them out'], ['yes', 'Include them']]); if (!p) return; if (p === 'yes') file = Y.clean(cyc || state.cycle); }
+    state.lastBackup = today(); save(); download(`plus-exp-${today()}.json`, JSON.stringify({ ...state, cycle: file }, null, 1), 'application/json'); render(); toast('Backup saved to Downloads'); },
   raw: () => download('plus-exp-raw.txt', broken, 'text/plain'),
   import: () => { ui.picking = Date.now(); $('#file').click(); },
   md: () => download(`plus-exp-${today()}.md`, C.toMarkdown(state, today()), 'text/markdown'),
@@ -1532,6 +1590,7 @@ const CHANGE = {
     if (d.k === 'kcal') delete state.food.tuned;
     save(); render();
   },
+  cyonline: (d, v, el) => { ui.cy.online = el.checked; },
   name: (d, v) => { state.name = v.trim().slice(0, 12); save(); render(); toast(`Hello, ${myName()}`); },
   lift: (d, v) => { ui.lift = v; render(); },
   known: (d, v, el) => {
@@ -1552,7 +1611,7 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
-document.addEventListener('input', e => { if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('input', e => { if (e.target.dataset.cy && ui.cy) { ui.cy[e.target.dataset.cy] = e.target.value; return; } if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
@@ -1564,6 +1623,7 @@ document.addEventListener('visibilitychange', () => {
 // The same app can be open in Chrome and from the home screen. Pick up the other one's changes rather than overwrite them.
 window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) location.reload(); });
 window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') { Cloud.load(); if (!ui.acct) render(); } });
+window.addEventListener('storage', e => { if (e.key === CYCLE) { cycLoad(); if (!ui.setup && !ui.acct && ui.tab !== 'cycle') render(); } });
 window.addEventListener('online', () => { Cloud.sync(); pair(); artFailed = false; pickArt(); });
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
 if (left && !state.onboarded && !Cloud.account() && navigator.onLine) location.replace(HOME + location.search + location.hash); // new here: start at the new address

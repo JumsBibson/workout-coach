@@ -3,6 +3,7 @@ import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './p
 import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME, ANY_WEEK, EXP_EACH, MINI_EXP, BOSS_EXP } from './plan.js';
 import { LOOT, PRICE, TEAM, EGGS, EGG, eggChance, stageFor, kitchen, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
+import { cleanOnline, newer } from './cycle.js';
 import { baseTargets, cleanFood, cleanMate, okLink } from './meals.js';
 
 /* ---------- dates (local calendar days as YYYY-MM-DD) ---------- */
@@ -85,7 +86,8 @@ export function loggedExercises(state) {
 // Which entry fills a slot in the plan. A changed exercise remembers the one it replaced in `sub`.
 export const entryFor = (s, base) => s.entries.find(x => x.sub ? x.sub === base.id : x.id === base.id || base.swaps?.some(w => w.id === x.id));
 export const isLight = (state, date) => !!state.lightWeeks?.[monday(date)];
-export const setCount = (e, light) => light ? Math.ceil(e.sets / 2) : e.sets;
+// easy: someone took an easier session that day (see cycle.js). One set less, and it still counts in full.
+export const setCount = (e, light, easy) => light ? Math.ceil(e.sets / 2) : easy && e.sets > 2 ? e.sets - 1 : e.sets;
 
 /* ---------- progression ---------- */
 const round = n => Math.round(n * 100) / 100;
@@ -141,11 +143,11 @@ const finished = state => state.sessions.filter(s => s.done).sort((a, b) => a.da
 export function historyFor(state, id) {
   return finished(state).flatMap(s => {
     const en = s.entries.find(x => x.id === id && x.sets.length);
-    return en ? [{ date: s.date, light: !!s.light, sets: en.sets }] : [];
+    return en ? [{ date: s.date, light: !!(s.light || s.easy), sets: en.sets }] : [];
   });
 }
 // Everything done or written down for one exercise, one row per session, oldest first.
-export const logFor = (state, id) => finished(state).flatMap(s => s.entries.filter(x => x.id === id && (x.sets.length || x.done || x.note)).slice(0, 1).map(x => ({ date: s.date, light: !!s.light, sets: x.sets, done: !!x.done, note: x.note || '' })));
+export const logFor = (state, id) => finished(state).flatMap(s => s.entries.filter(x => x.id === id && (x.sets.length || x.done || x.note)).slice(0, 1).map(x => ({ date: s.date, light: !!(s.light || s.easy), sets: x.sets, done: !!x.done, note: x.note || '' })));
 export const activityNote = (state, id, d) => state.actNotes?.[id]?.[d] || '';
 // A weight and reps typed in by hand -> a starting target across all sets.
 // Uses a one-rep-max estimate, leaves a rep in hand, and rounds down in steps from the weight given.
@@ -172,10 +174,10 @@ export function targetFor(state, e) {
 export const XP = { set: 10, activity: EXP_EACH, week: 200 };
 const everySession = state => [...state.sessions.filter(s => s.done), ...(state.active ? [state.active] : [])];
 export function setsDone(state, s, base) {
-  const en = entryFor(s, base), need = setCount(base, s.light);
-  return !en ? 0 : en.done ? need : Math.min(en.sets.length, need);
+  const en = entryFor(s, base), need = setCount(base, s.light, s.easy), got = !en ? 0 : en.done ? need : Math.min(en.sets.length, need);
+  return got >= need ? setCount(base, s.light) : got;
 }
-export const exercisesDone = (state, s) => sessionEx(s).filter(b => setsDone(state, s, b) >= setCount(b, s.light)).length;
+export const exercisesDone = (state, s) => sessionEx(s).filter(b => setsDone(state, s, b) >= setCount(b, s.light, s.easy)).length;
 // Counts by workout, not by day, so doing Saturday's session on Friday still counts.
 export const noLifts = () => !Object.keys(PROGRAM).length;
 // Activities only, with no usual days picked: any few in the week will do.
@@ -269,7 +271,7 @@ export function bossPower(state, week, forQuest) {
   const bw = latestWeight(state) ?? 75, moves = new Map(), top = (list, id) => { const e = LIB[id], sets = list.flatMap(s => s.entries.filter(x => x.id === id).flatMap(x => x.sets.filter(y => y.r > 0))); return sets.length ? strength(e, sets, bw) : null; };
   for (const s of mine) for (const en of s.entries) { const id = en.id; if (!LIB[id] || !(en.sets.length || en.done) || moves.has(id)) continue; const was = top(real.filter(x => x.date < week), id), now = top(mine, id); moves.set(id, { pose: id, name: LIB[id].name, lane: laneOf(id), gold: was !== null && now > was + 1e-6 }); }
   for (const id of new Set(acts)) moves.set('act:' + id, { pose: poseOf(id), name: SPORTS[id].name, lane: 3, gold: false });
-  const l = [...moves.values()], sets = mine.reduce((n, s) => n + s.entries.reduce((k, e) => k + (e.sets.length || (e.done ? 3 : 0)), 0), 0);
+  const l = [...moves.values()], sets = mine.reduce((n, s) => n + (s.easy ? sessionEx(s).reduce((k, b) => k + setsDone(state, s, b), 0) : 0) + (s.easy ? [] : s.entries).reduce((k, e) => k + (e.sets.length || (e.done ? 3 : 0)), 0), 0);
   return { real: l.length > 0, moves: l.length ? l : [{ pose: 'jacks', name: 'Star jump', lane: 3 }, { pose: 'kick', name: 'High kick', lane: 2 }, { pose: 'boxing', name: 'Uppercut', lane: 0 }].map(m => ({ ...m, gold: false })), power: sets * 10 + acts.length * 50, boost: 10 };
 }
 
@@ -494,7 +496,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
@@ -514,6 +516,7 @@ export function merge(mine, theirs) {
   for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'minis', 'quests', 'bought']) out[k] = { ...theirs[k], ...out[k] };
   for (const [from, to] of runs(theirs)) out.quests[from] ||= to;
   if ((theirs.prizes?.length || 0) > (out.prizes?.length || 0)) { out.prizes = theirs.prizes; if (theirs.team?.link === out.team?.link) out.team = theirs.team; } out.egg ??= theirs.egg; out.team ??= theirs.team;
+  out.cycle = newer(mine.cycle, theirs.cycle);
   if (theirs.badges) out.badges = [...new Set([...(out.badges || []), ...theirs.badges])];
   out.pair ??= theirs.pair; if (!out.dob && theirs.dob) { out.dob = theirs.dob; out.birthday = theirs.birthday; } out.birthday ??= theirs.birthday;
   for (const k of ['banked', 'own']) out[k] = [...new Set([...out[k], ...theirs[k]])];
@@ -565,7 +568,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.bought = Object.fromEntries(Object.entries(obj(raw.bought)).filter(([k, p]) => Object.hasOwn(LOOT, k) && n(p, 0, 5000)));
   s.team = raw.team && okLink(raw.team.link) && isDate(raw.team.from) && n(raw.team.won, 0, 1e4) ? { link: raw.team.link, from: monday(raw.team.from), won: Math.floor(raw.team.won) } : null; s.egg = n(raw.egg, 0, EGGS - 1) ? Math.floor(raw.egg) : null;
   s.name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 12) : '';
-  s.lightWeeks = obj(raw.lightWeeks);
+  s.lightWeeks = obj(raw.lightWeeks); s.cycle = cleanOnline(raw.cycle);
   const p = obj(raw.plan); s.plan = {};
   if (n(p.heightCm, 100, 250)) s.plan.heightCm = p.heightCm;
   if (n(p.goalLow, 20, 400) && n(p.goalHigh, 20, 400)) Object.assign(s.plan, { goalLow: p.goalLow, goalHigh: p.goalHigh });

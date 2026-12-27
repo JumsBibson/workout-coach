@@ -14,7 +14,7 @@ let me = null, token = null, host = null, problem = null, old = null; // old: em
 export const load = () => { try { me = FIREBASE && JSON.parse(localStorage.getItem(ME)); } catch { me = null; } token = old = null; if (me && me.project !== FIREBASE.projectId) { old = me.email; me = null; } };
 load();
 const keep = () => { try { me ? localStorage.setItem(ME, JSON.stringify(me)) : localStorage.removeItem(ME); } catch { /* storage full: the app already warns */ } };
-export const account = () => me && { email: me.email, out: !!me.out, waiting: !!me.dirty, at: me.at, problem };
+export const account = () => me && { uid: me.uid, email: me.email, out: !!me.out, waiting: !!me.dirty, at: me.at, problem };
 export const moved = () => old;
 export const forget = () => { me = token = problem = old = null; clearTimeout(timer); keep(); };
 // host: { get(): state, apply(state), changed(), read(text): state or throws, merge(mine, theirs) }

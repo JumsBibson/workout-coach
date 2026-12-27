@@ -4,6 +4,7 @@ import { ageOn, GOALS, MODES, SPLITS, FOCUS, FOCUS_MAX, ANY_WEEK, partsFit, LEVE
 import { matchActivity, matchInjury } from './match.js';
 import { sprite } from './sprites.js';
 import { DIETS, AVOID } from './meals.js';
+import { KINDS, USUAL, problem as cycleProblem } from './cycle.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const chip = (k, v, label, on, extra = '') => `<button class="chip" data-act="q" data-k="${k}" data-v="${v}" aria-pressed="${on}">${extra}<span>${label}</span></button>`;
@@ -25,7 +26,7 @@ export const dobProblem = d => { const a = ageOn(dobOf(d), now()); return !dobOf
 export const dobBoxes = (d, attr) => { const p = n => String(n).padStart(2, '0'), y = +now().slice(0, 4), pick = (k, first, l) => `<select ${attr}="${k}" aria-label="${first} of birth"><option value="">${first}</option>${l.map(([v, t]) => `<option value="${v}" ${v === d[k] ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   return `<div class="dob"><p>Date of birth</p><div>${pick('bd', 'Day', [...Array(31)].map((_, i) => [p(i + 1), i + 1]))}${pick('bm', 'Month', MONTHS.map((t, i) => [p(i + 1), t]))}${pick('by', 'Year', [...Array(83)].map((_, i) => [String(y - h18 - i), y - h18 - i]))}</div></div>`; };
 const h18 = 18; // accounts are for adults, and the app needs one
-export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, bd: '', bm: '', by: '', cm: '', kg: '', target: '', goal: null, mode: null, level: null, split: 'mix', focus: [], place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], pick: null, ...from, build: from.build || [{ name: '', days: [], ex: [] }] });
+export const newSetup = (from = {}) => ({ step: 0, name: '', sex: null, bd: '', bm: '', by: '', cm: '', kg: '', target: '', goal: null, mode: null, level: null, split: 'mix', focus: [], place: null, kit: [], sore: [], hurt: [], own: [], days: [], mins: 45, sports: [], sportDays: {}, diet: 'any', avoid: [], cyUse: null, cyKind: null, cyStart: '', cyLen: String(USUAL), pick: null, ...from, build: from.build || [{ name: '', days: [], ex: [] }] });
 
 // "Other": type anything, see straight away what the app makes of it.
 export function preview(kind, text, char) {
@@ -68,6 +69,11 @@ function focusBody(d, a) {
   return `<p class="dim">How should your week be split?</p><div class="chips">${chip('split', 'mix', `${SPLITS.mix}<small>${n < 4 ? 'Whole body every session' : n === 4 ? 'Upper body and lower body days' : 'Upper, lower, push and pull days'}. Suits most people, as most muscles get worked twice a week.</small>`, !parts)}${fits ? chip('split', 'parts', `${SPLITS.parts}<small>${{ 3: 'Chest and triceps, back and biceps, legs and shoulders', 4: 'Chest, back, legs and shoulders days', 5: 'Chest, back, legs, shoulders and arms days' }[Math.min(n, 5)]}.</small>`, parts) : ''}</div>${fits ? '' : `<p class="dim small">${n < 3 ? 'With 3 days or more you can also train a muscle group each day.' : 'Training a muscle group each day needs more equipment, or fewer sore spots, than you have right now.'}</p>`}
     <p class="dim">Anything to focus on? Pick up to ${FOCUS_MAX}, or none.</p>${many(d, 'focus', FOCUS)}<p class="dim small">These get more sets and come earlier in your sessions. Everything else is still trained.</p>`;
 }
+// The cycle questions, shared by the first-run screens and the page under More. act is what the chips do and attr marks the boxes.
+export const cycleOf = d => ({ kind: d.cyKind, start: d.cyStart, len: d.cyLen });
+export const cycleFields = (d, act, attr) => `<p class="dim">Your periods are</p><div class="chips">${Object.entries(KINDS).map(([v, l]) => `<button class="chip" data-act="${act}" data-k="cyKind" data-v="${v}" aria-pressed="${d.cyKind === v}"><span>${l}</span></button>`).join('')}</div>
+  ${d.cyKind === 'regular' ? `<label>First day of your last period<input type="date" ${attr}="cyStart" max="${now()}" value="${esc(d.cyStart)}"></label><label>Usual cycle length in days<input ${attr}="cyLen" inputmode="numeric" autocomplete="off" maxlength="2" value="${esc(d.cyLen)}"></label><p class="dim small">Count from the first day of one period to the day before the next. Not sure? Leave it at ${USUAL}.</p>` : d.cyKind ? '<p class="dim">Your cycle won’t be guessed. The app asks how you feel before each workout and fits it to that.</p>' : ''}
+  <p class="dim small">This only changes workouts. Don’t use it to avoid or plan a pregnancy. If you’re pregnant or have just had a baby, ask your doctor or midwife about training first. See a doctor if your periods stop, change a lot or are very painful.</p>`;
 const between = (v, a, b) => v !== null && v >= a && v <= b;
 const STEPS = [
   null,
@@ -89,6 +95,8 @@ const STEPS = [
       <p class="dim">How long is a session?</p><div class="chips three-up">${[30, 45, 60].map(m => chip('mins', m, `${m} min`, d.mins === m)).join('')}</div>`,
     check: d => d.days.length < 2 ? 'Pick at least 2 days.' : d.days.length > maxDays(d) && `Pick ${maxDays(d)} days at most.` },
   { later: true, lift: true, title: 'Anything sore or injured?', body: (d, h) => `<div class="chips two-up">${Object.entries(SORE).map(([v, l]) => chip('sore', v, l, d.sore.includes(v))).join('')}${d.hurt.map(x => chip('hurt', esc(x), esc(x), true)).join('')}${otherChip('hurt', h.other)}</div>${otherBox('hurt', h.other, h.char)}<p class="dim">Leave blank if you're fine. ${d.mode === 'own' ? 'The app points out exercises that load these.' : 'The plan will avoid the lifts that load these most.'}</p><p class="dim small">This is general fitness guidance, not medical advice. If you have an injury, a health condition or are pregnant, check with a doctor or physio first, and stop if something hurts.</p>` },
+  { later: true, lift: true, cycle: true, title: 'Fit workouts around your cycle?', body: d => `<p class="dim">Each part of your cycle can suggest a different session. How you feel that day always comes first, and easier sessions earn full EXP.</p>${one(d, 'cyUse', { y: 'Yes', n: 'No thanks' })}${d.cyUse === 'y' ? cycleFields(d, 'q', 'data-q') : ''}<p class="dim small">Optional. Your answers stay on this phone.</p>`,
+    check: d => d.cyUse === 'y' && cycleProblem(cycleOf(d), now()) },
   { later: true, lift: true, auto: true, title: 'What do you want to work on?', body: d => focusBody(d, answers(d)) },
   { later: true, own: true, title: 'Build your workouts', body: buildBody, check: d => ownProblem(d.build) },
   { later: true, title: d => d.mode === 'moves' ? 'What do you do?' : 'Do you do anything else?', check: d => d.mode === 'moves' && !d.sports.length && 'Pick at least one activity.', body: (d, h) => `<div class="chips two-up">${Object.entries(SPORTS).filter(([k, s]) => !s.own || d.own.includes(s.name) || d.sports.includes(k)).map(([k, s]) => chip('sports', k, s.name, d.sports.includes(k), sprite(poseOf(k), 'upperA', h.char, 48))).join('')}${otherChip('sports', h.other)}</div>${otherBox('sports', h.other, h.char)}
@@ -104,8 +112,9 @@ const STEPS = [
 // The living room under the questions. The character is separate from the sofa so it can get up and leave.
 export const sceneArt = char => `<h1>Let's go!</h1><div class="room">${sprite('sofa', 'upperA', char, 160)}${sprite('tv', 'upperA', char, 160)}<div class="hero-me">${['sit', 'leap', 'dash'].map(k => `<div class="${k}">${sprite(k, 'upperA', char, 160)}</div>`).join('')}</div></div>`;
 export const LAST = STEPS.length - 1, BUILD = STEPS.findIndex(s => s?.own);
+export const asksCycle = d => d.mode !== 'moves' && ['f', 'x'].includes(d.sex);
 // Activities-only people skip the lifting questions. People building their own skip the ones a plan is worked out from.
-const skipped = (s, d) => (s?.own && d.mode !== 'own') || (s?.auto && d.mode === 'own') || (s?.lift && d.mode === 'moves');
+const skipped = (s, d) => (s?.own && d.mode !== 'own') || (s?.auto && d.mode === 'own') || (s?.lift && d.mode === 'moves') || (s?.cycle && !asksCycle(d));
 export const move = (d, by) => { do d.step += by; while (skipped(STEPS[d.step], d)); };
 export const problem = d => STEPS[d.step]?.check?.(d) || false;
 
