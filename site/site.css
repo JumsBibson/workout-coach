@@ -20,8 +20,16 @@ h3 { font-size: 17px; line-height: 1.5; }
 .exp { position: fixed; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; gap: 14px; padding: 10px max(20px, 50vw - 540px); background: #0b0824; font: 13px var(--disp); color: var(--gold); }
 .exp i { flex: 1; height: 14px; border: 3px solid var(--cream); background: linear-gradient(var(--green) 0 0) no-repeat 0 / calc(var(--full, 0) * 1%) 100%, #23264a; }
 
+/* The gym. Under the lamps: he squats, she presses, and the bosses take turns to look in (eight of them, 4.5 seconds each) */
+.hero { position: relative; min-height: max(690px, min(100svh, 900px)); padding: 76px 0 0; overflow: hidden; background: #140a10; }
+.room { --g: calc(1px * var(--px)); position: absolute; inset: auto 0 0; height: calc(122 * var(--g)); overflow: hidden; background: url(img/gym.png) calc(50% + 68.5 * var(--g)) 0 / calc(274 * var(--g)) auto repeat-x; image-rendering: pixelated; } .room img { position: absolute; width: calc(var(--w, 42) * var(--g)); height: auto; }
+.lift { left: 50%; bottom: calc(9 * var(--g)); } .him { translate: calc(-50% - 22 * var(--g)); } .her { translate: calc(-50% + 23 * var(--g)); }
+.peek { animation: peek 36s steps(1) calc(var(--i) * 4.5s) infinite backwards; translate: var(--out); } .left, .right { bottom: calc(24 * var(--g)); transform-origin: 50% 100%; }
+.left { left: 0; --out: -170% 0; --in: calc(-100% + 16 * var(--g)) 0; scale: -1 1; rotate: 32deg; } .right { right: 0; --out: 170% 0; --in: calc(100% - 16 * var(--g)) 0; rotate: -32deg; } .below { left: 50%; bottom: 0; --out: -50% 100%; --in: -50% calc(100% - 27 * var(--g)); }
+@keyframes peek { 0% { translate: var(--out); animation-timing-function: steps(9); } 1.3% { translate: var(--in); } 7% { translate: var(--in); animation-timing-function: steps(6); } 7.7%, 100% { translate: var(--out); } }
+@media (min-width: 861px) { .room { background-position-x: 50%; } .him { translate: calc(-50% - 68.5 * var(--g)); } .her { translate: calc(-50% + 68.5 * var(--g)); } .b2 { left: 14%; } .b3 { left: 86%; } }
+
 /* The street */
-.hero { position: relative; min-height: max(660px, min(100svh, 900px)); padding: 86px 0 0; overflow: hidden; background: var(--night); }
 .strip { position: absolute; left: 0; right: 0; image-rendering: pixelated; background-repeat: repeat-x; }
 .far { bottom: calc(30px * var(--px)); height: calc(120px * var(--px)); background-image: url(img/far.png); background-size: calc(160px * var(--px)); animation: far 60s steps(160) infinite; }
 .near { bottom: calc(30px * var(--px)); height: calc(65px * var(--px)); background-image: url(img/near.png); background-size: calc(240px * var(--px)); animation: near 24s steps(240) infinite; }
@@ -37,7 +45,7 @@ h3 { font-size: 17px; line-height: 1.5; }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 22px 28px; margin-top: 28px; flex-direction: row-reverse; justify-content: flex-end; } .tag { padding: 10px 12px; background: var(--red); font: 14px/1.3 var(--disp); }
 
 /* One week */
-.week { padding: 96px 0 40px; background: linear-gradient(var(--road), var(--night) 140px); }
+.week { padding: 96px 0 40px; background: linear-gradient(#361714, var(--night) 140px); }
 .leg { display: grid; grid-template-columns: 420px 308px; justify-content: center; gap: 40px 110px; align-items: center; padding: 48px 0; } .leg:nth-of-type(even) { grid-template-columns: 308px 420px; } .leg:nth-of-type(even) .shot { order: -1; }
 .leg h3 { font-size: clamp(20px, 3vw, 28px); margin: 18px 0 14px; } .leg p { max-width: 38ch; } .leg p + p { margin-top: 14px; }
 .days { display: flex; gap: 8px; padding: 0; list-style: none; font: 13px var(--disp); } .days li { width: 34px; padding: 11px 0 9px; text-align: center; background: var(--dusk); color: #8885bd; } .days .on { background: var(--c); color: #12121f; }
@@ -50,14 +58,8 @@ h3 { font-size: 17px; line-height: 1.5; }
 /* Everything else */
 .more { padding: 96px 0; } .bag { display: grid; grid-template-columns: 1fr 1fr; gap: 44px 60px; margin-top: 48px; padding: 0; list-style: none; } .bag li { display: grid; grid-template-columns: 126px 1fr; gap: 22px; align-items: center; } .bag img { width: 126px; height: 126px; background: #3b4378; } .bag .pair { position: relative; width: 126px; height: 126px; overflow: hidden; background: #3b4378; } .bag .pair img { position: absolute; inset: 0; background: none; translate: -21%; } .bag .pair img + img { transform: scaleX(-1); translate: 21%; } .bag h3 { margin-bottom: 8px; }
 
-/* The gym */
-.soon { position: relative; overflow: hidden; background: #1a0d0f; } .soon .wrap { display: grid; grid-template-columns: 548px 1fr; gap: 56px; align-items: center; }
-.gym { position: relative; width: 100%; max-width: 548px; overflow: hidden; container-type: inline-size; } .gym > img:first-child { width: 100%; height: auto; } .gym > img + img { --g: calc(100cqw / 137); position: absolute; width: calc(var(--w) * var(--g)); height: auto; }
-.lift { bottom: calc(9 * var(--g)); translate: -50%; } .him { left: 34%; } .her { left: 67%; }
-/* The bosses take turns: eight of them, 4.5 seconds each */
-.peek { animation: 36s steps(1) calc(var(--i) * 4.5s) infinite backwards; } .left, .right { bottom: calc(24 * var(--g)); }
-.left { left: 0; --out: -170% 0; --in: calc(-100% + 16 * var(--g)) 0; scale: -1 1; rotate: 32deg; transform-origin: 50% 100%; animation-name: peek; } .right { right: 0; --out: 170% 0; --in: calc(100% - 16 * var(--g)) 0; rotate: -32deg; transform-origin: 50% 100%; animation-name: peek; } .below { left: 50%; bottom: 0; --out: -50% 100%; --in: -50% calc(100% - 27 * var(--g)); animation-name: peek; } .peek { translate: var(--out); }
-@keyframes peek { 0% { translate: var(--out); animation-timing-function: steps(9); } 1.3% { translate: var(--in); } 7% { translate: var(--in); animation-timing-function: steps(6); } 7.7%, 100% { translate: var(--out); } } .soon .btn { margin-top: 28px; } .soon p { margin-top: 16px; max-width: 34ch; }
+/* Coming soon, back on the street */
+.soon { position: relative; overflow: hidden; padding: 70px 0 calc(128px * var(--px)); background: var(--night); } .soon p { margin: 16px 0 28px; max-width: 34ch; }
 footer { padding: 40px 0 56px; background: #0b0824; } footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 34px; }
 
 /* Privacy and deleting an account */
@@ -66,8 +68,8 @@ footer { padding: 40px 0 56px; background: #0b0824; } footer .wrap { display: fl
 @media (min-width: 900px) and (min-height: 860px) { :root { --px: 4; } .hero { min-height: min(100svh, 1000px); } }
 @media (max-width: 860px) {
   .leg, .leg:nth-of-type(even) { grid-template-columns: 1fr; gap: 30px; padding: 44px 0; } .leg:nth-of-type(even) .shot { order: 0; } .shot { width: min(300px, 100% - 8px); }
-  .line-up { grid-template-columns: 1fr 1fr; } .bag { grid-template-columns: 1fr; } .soon .wrap { grid-template-columns: 1fr; gap: 34px; padding-bottom: 60px; width: 100%; } .soon .text { padding: 0 20px; } .gym { max-width: none; }
+  .line-up { grid-template-columns: 1fr 1fr; } .bag { grid-template-columns: 1fr; }
   .moon { right: 4%; } .btn { width: 100%; padding-inline: 8px; font-size: 14px; } .go { flex-direction: row; justify-content: flex-start; margin-top: 20px; gap: 20px; }
 }
 @media (max-width: 480px) { .btn { font-size: 12px; } .line-up { gap: 34px 14px; } .line-up h3 { font-size: 13px; } .line-up img { width: 112px; height: 112px; } .bag li { grid-template-columns: 96px 1fr; gap: 16px; } .bag img, .bag .pair { width: 96px; height: 96px; } .days { gap: 5px; } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .strip, .foe, .peek { animation: none; } .peek:nth-child(3) { translate: var(--in); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .strip, .foe, .peek { animation: none; } .still { translate: var(--in); } }
