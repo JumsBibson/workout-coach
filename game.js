@@ -1,7 +1,7 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
 import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS, HOLDS, FRUIT, CLOCK, BBALL, BOARD, HOOP, PUCK, PADS, TARGET } from './loot.js';
-import { cutin, auras, inferno, crumble, CHARGE } from './cutin.js';
+import { cutin, auras, inferno, crumble, panic, CHARGE, PANIC } from './cutin.js';
 import { TUNES, startTune, fanfare, thump, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
@@ -548,7 +548,7 @@ const PLAY = {
       jolt -= dt; if (jolt > 0 || (hitIt && real < .25)) shake = 3; if (hitIt && u >= 1 && v < 1) shake = 4; st.style.translate = shake ? `${Math.round(rand(-shake, shake))}px ${Math.round(rand(-shake, shake))}px` : '';
       if (k > T + 4.38) { st.style.translate = ''; finish(good / ((notes.length + raids.length) * .9), `${stage.boss[0]} is beaten!`); }
     };
-    const THROW = .3, HIT = .62, wideT = H16 ? wide16('jab', 'guard', look, size) : size, mid = W - big / 2 - 4, block = H16 ? H16.kind === 'mix' ? 6 : 5 : 8; let thrown = false, gone = false;
+    const THROW = .3, HIT = THROW + PANIC, wideT = H16 ? wide16('jab', 'guard', look, size) : size, mid = W - big / 2 - 4, block = H16 ? H16.kind === 'mix' ? 6 : 5 : 8; let thrown = false, gone = false, scare = null, scareEl = null, screamed = false;
     const finale = dt => {
       if (ally) return duo(dt);
       if (power < CHARGE) return charging(dt);
@@ -558,9 +558,14 @@ const PLAY = {
         if (!thrown) { thrown = true; rally.hidden = true; me.innerHTML = sprite('jab', 'upperA', look, wideT); spin = flick(me); spin(H16 ? 2 : 0); thump(audio, 'big'); thump(audio, 'duck'); buzz(60); sound([196, 294, 440, 659], .05); say('FIRE!'); }
         put(me, from + (h < 0 ? 10 : Math.max(-6, 10 - h * 40)), top - wideT - 6);
       }
-      if (k >= THROW && h < 0) { const u = (k - THROW) / (HIT - THROW), r = ready + (big * .5 - ready) * u; fire.fly(BALL[0] + (mid - BALL[0]) * u * u, BALL[1] + (top - big * .5 - BALL[1]) * u, r, k, r * (.8 + u)); shake = 3; }
+      if (k >= THROW && h < 0) { // it leaves fast, seems to hang there while the boss sees it coming, then slams home
+        const p = (k - THROW) / PANIC, u = p < .08 ? p / .08 * .3 : p < .92 ? .3 + (p - .08) / .84 * .3 : .6 + (p - .92) / .08 * .4, r = ready + (big * .5 - ready) * Math.min(1, u * 1.1); fire.fly(BALL[0] + (mid - BALL[0]) * u, BALL[1] + (top - big * .5 - BALL[1]) * u, r, k, r * (.8 + u)); shake = p > .37 ? 3 : 1; foe.classList.add('ouch');
+        if (!scare) { const bh = Math.min(floor - top - 8, Math.round(W * .66)); scareEl = node('', 'cutin'); scare = panic(scareEl, W, bh, stage.boss[0], H16 ? H16.kind : '8'); put(scareEl, 0, top + (floor - top - bh) / 2); tap.forEach(b => { b.style.visibility = 'hidden'; }); tune.speed(.5); }
+        if (p > .06 && p < .37) say('Oh no...'); if (p >= .37 && !screamed) { screamed = true; say('AAAAARGH!'); thump(audio, 'big'); buzz(80); sound([988, 880, 784, 659, 523, 392], .11, .05); }
+        scare(k - THROW); }
       if (h >= 0) {
         if (!hitIt) { hitIt = true; hp = 0; bar(0); thump(audio, 'big'); buzz([90, 40, 160]); sound([131, 98, 73], .16, .06); say('DIRECT HIT!'); tune.speed(.5); }
+        if (scareEl) { scareEl.style.opacity = Math.max(0, 1 - Math.floor(h / .07) / 6); if (h > .42) { scareEl.remove(); scareEl = null; tap.forEach(b => { b.style.visibility = ''; }); } }
         if (!down && h > .34) { down = 1; thump(audio, 'big'); }
         // Under the fire the boss is burnt black. It stands there for a moment, then comes apart from the top down
         const u = Math.max(0, Math.min(1, (h - 1.3) / .95)); foe.style.filter = h < .3 ? 'brightness(0) invert(1)' : `brightness(.2) sepia(.6) drop-shadow(1px 0 0 ${h < .9 ? '#ffdc50' : '#f0503c'}) drop-shadow(-1px 0 0 #c03028)`; foe.style.clipPath = u ? crumble(big + 12, block, u) : ''; if (u >= 1) foe.style.visibility = 'hidden';

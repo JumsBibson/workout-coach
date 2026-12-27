@@ -1,6 +1,6 @@
 // The end-of-week bonus stages: bosses, pets, hats and what a chest can drop.
 // Art is written as half a picture and mirrored, one letter per pixel.
-const INK = { k: '#191926', w: '#f4f4e8', W: '#b9bccf', r: '#e0344c', R: '#8f1c30', g: '#5cc25a', G: '#2f7d3c', b: '#4f8be8', B: '#2a4d9e', y: '#ffcb3d', Y: '#c98a12', o: '#f08a3c', O: '#b5561c', n: '#a8713f', N: '#6b4224', s: '#f2c29a', S: '#c98d62', e: '#9aa0bd', E: '#5d6383', p: '#8a5bd0', P: '#54358c', i: '#f58ac0', I: '#b84a86', t: '#4fd6c8', T: '#23897f', l: '#d4f04a' };
+export const INK = { k: '#191926', w: '#f4f4e8', W: '#b9bccf', r: '#e0344c', R: '#8f1c30', g: '#5cc25a', G: '#2f7d3c', b: '#4f8be8', B: '#2a4d9e', y: '#ffcb3d', Y: '#c98a12', o: '#f08a3c', O: '#b5561c', n: '#a8713f', N: '#6b4224', s: '#f2c29a', S: '#c98d62', e: '#9aa0bd', E: '#5d6383', p: '#8a5bd0', P: '#54358c', i: '#f58ac0', I: '#b84a86', t: '#4fd6c8', T: '#23897f', l: '#d4f04a' };
 const mirrored = rows => rows.map(r => r + [...r].reverse().join(''));
 export function pix(rows, size, cls = '', ink = null) {
   const by = {}, w = rows[0].length, h = rows.length;
