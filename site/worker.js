@@ -3,7 +3,7 @@
 // It also keeps the website's waiting list: an email, the day it was left and the day it was invited, nothing else. Only the owner of the app can read it or let people in.
 import { DurableObject } from 'cloudflare:workers';
 import { FIREBASE, OWNER } from '../config.js';
-import { invite, ready } from './invite.js';
+import { invite, password, ready } from './invite.js';
 
 const SITE = 'plusexp.com';
 const PAGES = { '/': '/site/', '/privacy': '/site/privacy', '/sw.js': '/site/sw.js' };
@@ -53,6 +53,14 @@ async function waiting(req, env, url) {
   }
   return say(200, { people: await list(env).all(), ready: ready(env), human: !!human(env), done });
 }
+// A themed password email. Limited, so nobody can use it to fill someone's inbox or use up the day's emails.
+async function forgot(req, env, url) {
+  if (req.method !== 'POST' || !same(req, url)) return say(403, { error: { message: 'ORIGIN' } });
+  const b = await req.json().catch(() => ({})), email = clean(b?.email); if (!email) return say(400, { error: { message: 'INVALID_EMAIL' } });
+  if (!await list(env).may(email, req.headers.get('cf-connecting-ip') || '')) return say(429, { error: { message: 'TOO_MANY_ATTEMPTS_TRY_LATER' } });
+  const r = await password(email, env);
+  return r === 'ok' ? say(200, { ok: true }) : r === 'unknown' ? say(400, { error: { message: 'EMAIL_NOT_FOUND' } }) : say(503, { error: { message: 'USE_GOOGLE' } });
+}
 const list = env => env.LIST.get(env.LIST.idFromName('all'));
 
 export default {
@@ -65,6 +73,7 @@ export default {
       if (OLD[url.pathname]) return Response.redirect(new URL(OLD[url.pathname], url), 301);
       if (PAGES[url.pathname]) return env.ASSETS.fetch(new Request(new URL(PAGES[url.pathname], url), request));
     } else if (url.pathname === '/waiting') return waiting(request, env, url);
+    else if (url.pathname === '/password') return forgot(request, env, url);
     return env.ASSETS.fetch(request);
   },
 };
@@ -74,7 +83,15 @@ export class List extends DurableObject {
     super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS people (email TEXT PRIMARY KEY, at INTEGER)');
     if (!this.sql.exec("SELECT name FROM pragma_table_info('people') WHERE name = 'invited'").toArray().length) this.sql.exec('ALTER TABLE people ADD COLUMN invited INTEGER');
     this.sql.exec('CREATE TABLE IF NOT EXISTS bells (endpoint TEXT PRIMARY KEY, p256dh TEXT, auth TEXT)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS asks (who TEXT, at INTEGER)');
     this.tries = new Map(); this.since = 0; // counted in memory for an hour, never stored
+  }
+  // Password emails: three an hour to one address, ten an hour from one connection, sixty a day in all. Kept for a day, scrambled.
+  async may(email, from) {
+    const t = Date.now(), hide = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join(''), [to, by] = [await hide(`to ${email}`), await hide(`by ${from}`)];
+    this.sql.exec('DELETE FROM asks WHERE at < ?', t - 24 * HOUR); const n = (where, ...v) => this.sql.exec(`SELECT COUNT(*) AS n FROM asks WHERE ${where}`, ...v).one().n;
+    if (n('who = ? AND at > ?', to, t - HOUR) >= 3 || n('who = ? AND at > ?', by, t - HOUR) >= 10 || n('1') >= 120) return false;
+    this.sql.exec('INSERT INTO asks VALUES (?, ?), (?, ?)', to, t, by, t); return true;
   }
   async join(email, from) {
     const t = Date.now(); if (t - this.since > HOUR) { this.tries.clear(); this.since = t; }

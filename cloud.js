@@ -144,8 +144,12 @@ export async function signIn(make, email, password, choose, hasData) {
   } else { next.dirty = hasData(); me = next; token = s; keep(); }
   problem = null; await sync(false); return true;
 }
+// Our own server sends the +EXP email. If it can't, Google sends its plain one.
 // Fails with EMAIL_NOT_FOUND for an unknown email, but only while "Email enumeration protection" is off in Firebase. With it on, Google always says yes.
-export const forgot = email => post('sendOobCode', { requestType: 'PASSWORD_RESET', email });
+export const forgot = async email => {
+  try { return await call('/password', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) }); }
+  catch (e) { if (['EMAIL_NOT_FOUND', 'INVALID_EMAIL', 'TOO_MANY_ATTEMPTS_TRY_LATER', 'OFFLINE'].includes(e.code)) throw e; return post('sendOobCode', { requestType: 'PASSWORD_RESET', email }); }
+};
 // The links in the emails: a code that works once. The first says whose password it is for, without using the code up.
 export const linkFor = async code => (await post('resetPassword', { oobCode: code })).email;
 export const newPassword = (code, password) => post('resetPassword', { oobCode: code, newPassword: password });
