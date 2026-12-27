@@ -719,7 +719,7 @@ function viewAccount() {
   const body = {
     up: () => `<h1>Sign up</h1><p class="dim">You need a free account to use the app. Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
       <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Sign up')}</form>${go('in', 'I already have an account')}`,
-    in: () => `<h1>Sign in</h1>${moving() && !left ? `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>${iphone && !installed() ? `On an iPhone, put it on your home screen first. ${howInstall()} Then open it from there and sign in.` : 'Sign in with the same email and password as before, and everything will be here.'}</p></div>` : ''}<form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', 'Sign up instead')}`,
+    in: () => `<h1>Sign in</h1>${moving() && !left ? `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>${iphone && !installed() ? `On an iPhone, put it on your home screen first. ${howInstall()} Then open it from there and sign in.` : `${q.email ? 'Just type your usual password' : 'Sign in with the same email and password as before'}, and everything will be here.`}</p></div>` : ''}<form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', 'Sign up instead')}`,
     forgot: () => `<h1>Reset password</h1><form class="stack"><p class="dim">We'll email you a link to choose a new one.</p>${email}${say}${main('Email me a link')}</form>${go('in', 'Back to sign in')}`,
     newpass: () => `<h1>New password</h1>${q.dead ? `${say}${go('forgot', 'Email me a new link')}` : `<form class="stack"><p class="dim">${q.email ? `For <span style="overflow-wrap:anywhere">${esc(q.email)}</span>` : 'Choose a new password.'}</p>${pass('New password, 8 or more characters', 'new-password')}${say}${main('Save password')}</form>`}`,
     confirm: () => `<h1>${q.mode === 'recoverEmail' ? 'Undo email change' : 'Confirm your email'}</h1>${q.dead ? say : `<form class="stack"><p>${q.mode === 'recoverEmail' ? 'Go back to using this email to sign in to +EXP.' : 'Press the button to confirm this email is yours.'}</p>${say}${main(q.mode === 'recoverEmail' ? 'Undo the change' : 'Confirm my email')}</form>`}`,
@@ -924,29 +924,31 @@ const keepMoving = o => { try { o ? localStorage.setItem(MOVING, JSON.stringify(
 const HOLD = `Hold down its icon on your home screen, then choose ${iphone ? 'Remove App or Delete' : 'Uninstall or Remove'}.`;
 const howInstall = () => iphone ? 'Press the Share button, then Add to Home Screen. If you can’t see Share, open this page in Safari first.' : 'Open the browser menu (three dots), then Add to home screen, then Install. If you can’t see that, choose Open in Chrome first.';
 let installer = null; // Android browsers hand over their own install question
-window.addEventListener('beforeinstallprompt', e => { if (!moving()) return; e.preventDefault(); installer = e; render(); });
-window.addEventListener('appinstalled', () => { installer = null; const m = moving(); if (m) { keepMoving({ ...m, in: 1 }); render(); } });
+window.addEventListener('beforeinstallprompt', e => { if (!moving()) return; e.preventDefault(); installer = e; if (!ui.acct) render(); }); // never while someone is typing their password
+window.addEventListener('appinstalled', () => { installer = null; const m = moving(); if (m) { keepMoving({ ...m, in: 1 }); if (!ui.acct) render(); } });
 const movedCard = () => localStorage.getItem(GONE)
-  ? `<div class="card stack"><h2>You’ve moved</h2><p>This is the old +EXP. Use the new one at <b>${esc(new URL(HOME).host)}</b> from now on.</p><p>Once the new one is on your home screen, remove this one. ${HOLD}</p><button class="btn main" data-act="movego">Open the new +EXP</button><button class="link" data-act="moveto">Go through the move again</button></div>`
-  : `<div class="card stack"><h2>+EXP has moved</h2><p>Its new home is <b>${esc(new URL(HOME).host)}</b>. It takes about two minutes to switch, and your levels, log and prizes come with you.</p><ol class="how"><li>We check your log is saved.</li><li>You sign in at the new address with the same email and password.</li><li>You put the new app on your home screen and remove this one.</li></ol><p class="dim">The new app shows you each step.</p><button class="btn main" data-act="moveto">Start the move</button></div>`;
+  ? `<div class="card stack"><h2>You’ve moved</h2><p>This is the old +EXP. Use the new one at <b>${esc(new URL(HOME).host)}</b> from now on.</p><p>This one won’t disappear by itself. Once the new one is on your home screen, delete this one: ${HOLD[0].toLowerCase()}${HOLD.slice(1)}</p><button class="btn main" data-act="movego">Open the new +EXP</button><button class="link" data-act="moveto">Go through the move again</button></div>`
+  : `<div class="card stack"><h2>+EXP has moved</h2><p>Its new home is <b>${esc(new URL(HOME).host)}</b>. It takes about two minutes to switch, and your levels, log and prizes come with you.</p><ol class="how"><li>We check your log is saved.</li><li>You sign in at the new address with the same password.</li><li>You put the new app on your home screen, then delete this one.</li></ol><p class="dim">The new app shows you each step.</p><button class="btn main" data-act="moveto">Start the move</button></div>`;
 // The list in the new copy
 function moveSteps() {
   const m = moving(); if (!m || left) return '';
-  const a = Cloud.account(), inn = !!m.in || installed(), row = (done, title, text, more = '') => `<li class="mv" ${done ? 'data-done' : ''}>${tickBox(done)}<div><b>${title}</b>${done ? '<p class="dim">Done</p>' : `<p>${text}</p>${more}`}</div></li>`;
+  const a = Cloud.account(), no = Notification.permission === 'denied';
+  // [done, title, what to do, button]. Only the next one is opened up, so there is one thing to do at a time.
   const list = [
-    row(!!a && !a.out, 'Sign in', 'Use the same email and password as before.', '<button class="btn" data-act="acct" data-m="in">Sign in</button>'),
-    row(inn, 'Put +EXP on your home screen', installer ? 'It then opens like any other app.' : howInstall(), installer ? '<button class="btn" data-act="moveinstall">Install</button>' : '<button class="btn" data-act="movein">I’ve done this</button>'),
-    ...(m.bell && Remind.can ? [row(Remind.on(), 'Turn your reminders back on', Notification.permission === 'denied' ? 'Notifications are blocked. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : `You had them at ${esc(m.bell)}.`, Notification.permission === 'denied' ? '' : '<button class="btn" data-act="movebell">Turn on reminders</button>')] : []),
-    row(false, 'Remove the old app', `${HOLD} The old one opens with “You’ve moved” at the top, so you can tell them apart.`, '<button class="btn main" data-act="movedone">All done</button>'),
-  ];
-  return `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>Finish these and you’re all set.</p><ol class="mvs">${list.join('')}</ol><button class="link" data-act="movehide">Hide this list</button></div>`;
+    [!!a && !a.out, 'Sign in', 'Use the same email and password as before.', '<button class="btn main" data-act="acct" data-m="in">Sign in</button>'],
+    [!!m.in || installed(), 'Put +EXP on your home screen', installer ? 'It then opens like any other app.' : howInstall(), installer ? '<button class="btn main" data-act="moveinstall">Install</button>' : '<button class="btn main" data-act="movein">I’ve done this</button>'],
+    ...(m.bell && Remind.can ? [[Remind.on() || !!m.quiet, 'Turn your reminders back on', no ? 'Notifications are blocked. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : `You had them at ${esc(m.bell)}.`, `${no ? '' : '<button class="btn main" data-act="movebell">Turn on reminders</button>'}<button class="link" data-act="movequiet">Skip this</button>`]] : []),
+    [false, 'Delete the old app', `Phones don’t let us do this one for you. ${HOLD} If you’re not sure which is which, open one: the old one says “You’ve moved”.`, '<button class="btn main" data-act="movedone">I’ve deleted it</button>'],
+  ], next = list.findIndex(x => !x[0]);
+  return `<div class="card stack"><h2>Step ${next + 1} of ${list.length}</h2><ol class="mvs">${list.map(([done, title, text, more], i) => `<li class="mv" ${done ? 'data-done' : i === next ? 'aria-current="step"' : 'data-later'}>${tickBox(done)}<div><b>${title}</b>${i === next ? `<p>${text}</p>${more}` : ''}</div></li>`).join('')}</ol><button class="link" data-act="movehide">Hide this list</button></div>`;
 }
 function takeMove() {
   const q = new URLSearchParams(location.search); if (left || !q.has('moved')) return;
-  history.replaceState(null, '', location.pathname + location.hash); const bell = q.get('bell'), art = q.get('art');
+  const mail = new URLSearchParams(location.hash.slice(1)).get('email') || ''; // after the #, so it is never sent to a server
+  history.replaceState(null, '', location.pathname); const bell = q.get('bell'), art = q.get('art');
   if (Object.hasOwn(ARTS, art ?? '') && !localStorage.getItem(ART)) localStorage.setItem(ART, art);
   keepMoving({ bell: /^([01]\d|2[0-3]):[0-5]\d$/.test(bell || '') ? bell : null });
-  const a = Cloud.account(); if (Cloud.ready() && (!a || a.out)) ui.acct = { m: 'in', email: a?.email || '', say: '' };
+  const a = Cloud.account(); if (Cloud.ready() && (!a || a.out)) ui.acct = { m: 'in', email: a?.email || (/^\S+@\S+\.\S+$/.test(mail) && mail.length < 255 ? mail : ''), say: '' };
 }
 function render(top) {
   if (state.onboarded && !ui.setup && C.keepQuest(state, today())) save(); // activity EXP counts towards games from here on
@@ -1397,14 +1399,15 @@ const ACT = {
     if (!a || a.out) return toast('Sign in again under More, then try again.');
     if (a.waiting || a.problem) return toast(a.problem || 'Your log isn’t saved online yet. Try again when you have a signal.');
     const bell = Remind.on() && Remind.time();
-    if (!await ask('Your log is saved online', `Next, sign in at the new address as ${a.email}, with the same password. It will show you what to do after that.${bell ? ' Reminders turn off here, and you can turn them back on there.' : ''}`, 'Next')) return;
+    if (!await ask('Your log is saved online', `Next, sign in at the new address as ${a.email}, with the same password. Your email is filled in for you, so it’s just the password.${bell ? ' Reminders turn off here, and you can turn them back on there.' : ''}`, 'Next')) return;
     if (bell) await quiet(); try { localStorage.setItem(GONE, '1'); } catch { /* only changes the words here */ }
-    render(); location.href = `${HOME}?${new URLSearchParams({ moved: 1, art: artWanted(), ...(bell && { bell }) })}`;
+    render(); location.href = `${HOME}?${new URLSearchParams({ moved: 1, art: artWanted(), ...(bell && { bell }) })}#${new URLSearchParams({ email: a.email })}`;
   },
   movego: () => { location.href = HOME; },
   moveinstall: async () => { const e = installer; if (!e) return; installer = null; try { e.prompt(); if ((await e.userChoice).outcome === 'accepted') keepMoving({ ...moving(), in: 1 }); } catch { /* the written steps show instead */ } render(); },
   movein: () => { keepMoving({ ...moving(), in: 1 }); render(); },
   movebell: async () => { try { toast(await Remind.start(state, moving()?.bell || '07:00') ? 'Reminders on' : 'Notifications were not allowed'); } catch { toast('Reminders aren’t on yet. Try again when you have a signal.'); } render(); },
+  movequiet: () => { keepMoving({ ...moving(), quiet: 1 }); render(); },
   movedone: () => { keepMoving(null); render(true); toast('You’re all moved in. Welcome to the new +EXP!'); },
   movehide: async () => { if (await ask('Hide this list?', 'You can still use everything. Reminders are under More.', 'Hide')) { keepMoving(null); render(); } },
   share: async () => {
