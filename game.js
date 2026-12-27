@@ -199,7 +199,8 @@ const PLAY = {
     // Where the body hangs so that the raised hand is on the hold
     const hang = h => { const s = Math.abs(h.x - W / 2) < W * .1 ? side : h.x > W / 2 ? 1 : -1; return [h.x - (s > 0 ? .77 : .23) * size, h.up + size * .06, s]; };
     const clock = () => { left = all = Math.max(.85, 1.95 - t * .034 - stage.round * .04); out++; };
-    const reach = () => { const h = holds[1], quick = left > all * .5; if (slip > 0 || t >= time) return; from = pos; const was = holds.shift(); was.el.classList.add('used'); old.push(was); h.el.classList.remove('on'); h.el.classList.add('hit'); jump = 0; hits++; run++; best = Math.max(best, run); buzz(18); thump(audio, 'duck'); sound([392 * 2 ** (Math.min(run, 19) / 12)], .06); add(); holds[1].el.classList.add('on'); side = hang(h)[2]; say(run % 5 === 0 ? `${run} in a row!` : quick ? pick(['Quick hands!', 'Flying up!', 'Too easy!']) : pick(['Got it!', 'Keep going!', 'Up you go!'])); if (holds[1].move) say('That one is moving!'); clock(); };
+    const reach = () => { const h = holds[1], quick = left > all * .5; if (slip > 0 || t >= time) return; from = pos; const was = holds.shift(); was.el.classList.add('used'); old.push(was); h.el.classList.remove('on'); h.el.classList.add('hit'); jump = 0; hits++; run++; best = Math.max(best, run); buzz(18); thump(audio, 'duck', .35); sound([262 * 2 ** (Math.min(run, 12) / 12)], .05, .025); add(); // quiet: it plays on every hold
+      holds[1].el.classList.add('on'); side = hang(h)[2]; say(run % 5 === 0 ? `${run} in a row!` : quick ? pick(['Quick hands!', 'Flying up!', 'Too easy!']) : pick(['Got it!', 'Keep going!', 'Up you go!'])); if (holds[1].move) say('That one is moving!'); clock(); };
     add(true); for (let i = 0; i < 3; i++) add(); holds[1].el.classList.add('on'); clock(); left = all = 2.4; side = hang(holds[0])[2]; pos = hang(holds[0]).slice(0, 2); from = pos;
     on(st, 'pointerdown', e => { e.preventDefault(); const r = st.getBoundingClientRect(), h = holds[1], dx = e.clientX - r.left - h.x, dy = e.clientY - r.top - (grip + cam - h.up); if (Math.hypot(dx, dy) < near) reach(); }); // tapping anywhere else does nothing
     on(document, 'keydown', e => { if (e.key === ' ' && !e.repeat && !e.target.closest?.('button')) { e.preventDefault(); reach(); } }); say('Tap the hold that lights up');
@@ -512,13 +513,38 @@ const PLAY = {
     let ko = 0, spin = null, hitIt = false, down = 0, real = 0, won = null, stood = 0; const wide = wide16('spin', 'guard', look, size), tall = wide16('win', 'guard', look, size), SLOW = .36, flat = H16?.hasFoe(stage.boss[0]) ? big * .24 : 0, from = mx - (ally ? W * .14 : 0), to = W - big - 4 - wide * .3, AIR = 1.15;
     const lift = Math.max(24, Math.min(top * .36, top - wide - 2)), toss = Math.min(top * .72, top - big * .7), blaze = H16 ? node([0, 1, 2, 3].map(i => prop(`blaze:${i}`, null, Math.round(wide * .44))).join(''), 'bolt fire') : null; if (blaze) { blaze.hidden = true; st.insertBefore(blaze, me); }
     const dust = () => { for (let i = 0; i < 8; i++) { const d = node('', 'dust'); d.style.cssText = `left:${W - big / 2 - 8}px;top:${top - 16}px;--x:${(i - 3.5) * big * .16}px;--y:${-10 - (i % 3) * 12}px`; setTimeout(() => d.remove(), 600); } };
+    // The team's final blow: the partner launches the boss and lands behind it, you hit it again in the air, then both of you uppercut it at once from either side.
+    const TOGETHER = 1.6, wideP = ally && wide16('spin', 'guard', partner[0], size), homeP = mx + W * .06, far = W - wideP * .72, blazeP = ally && blaze && node(blaze.innerHTML, 'bolt fire gold'), rally = ally && node('TEAM ATTACK!', 'rally'); let spinP = null, struck = 0;
+    if (rally) rally.hidden = true; if (blazeP) { blazeP.hidden = true; st.insertBefore(blazeP, me); }
+    const part = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a))), hop = (k, a, b) => Math.sin(part(k, a, b) * Math.PI) * lift, turnAt = (k, a, b) => (k < a ? 0 : k < a + .08 ? 1 : k < b - .1 ? 2 + Math.floor((k - a - .08) / .065) % 6 : k < b ? 8 : 0);
+    const trail = (el, k, a, b, x, y, w, flip) => { if (!el) return; el.hidden = k < a || k > b - .1; const back = Math.floor((k - a - .08) / .065) % 6, left = (back === 2 || back === 3) !== flip; put(el, x + w * (left ? .16 : .44), Math.max(0, y + w * .02), left ? 'scaleX(-1)' : ''); };
+    const duo = dt => {
+      ko += dt * (hitIt && !down ? SLOW : 1); if (hitIt) real += dt; const k = ko, T = TOGETHER, half = W - big / 2; let shake = 0;
+      const smack = (y, notes) => { thump(audio, 'big'); buzz(50); flash(half, y); sound(notes, .05); jolt = .14; };
+      if (struck === 0) { struck = 1; rally.hidden = false; sound([392, 523, 659, 784], .06); say('TEAM ATTACK!'); }
+      if (k >= .62 && struck === 1) { struck = 2; hp = 2; bar(.02); smack(top - big * .45, [523, 659]); say(`${partner[1]} launches it!`); }
+      if (k >= .95 && struck === 2) { struck = 3; hp = 1; bar(.01); smack(top - big * .75, [659, 880]); say('You hit it again!'); }
+      if (k >= T && !hitIt) { hitIt = true; hp = 0; bar(0); smack(top - big * .45, [784, 1047, 1319]); buzz(90); say('TOGETHER!'); st.classList.add('slow'); tune.speed(.5); }
+      const mine = k < T ? from + (to - from) * part(k, .8, .95) + (k < .5 ? Math.floor(k / .05) % 2 * 2 : 0) : to + (from - to) * .7 * part(k, T + .48, T + .96), yM = top - wide - 6 - hop(k, .95, 1.35) * .8 - hop(k, T + .08, T + .96);
+      const small = wide16('win', 'guard', partner[0], size), rest = Math.max(-small * .2, from + (to - from) * .3 + (wide - tall) / 2 - small * .52), end = rest + (small - wideP) / 2;
+      const theirs = k < T ? homeP + (to - homeP) * part(k, .5, .62) + (far - to) * part(k, .62, 1.05) + (k < .5 ? Math.floor(k / .05) % 2 * -2 : 0) : far + (end - far) * part(k, T + .3, T + .96), yP = top - wideP - 6 - hop(k, .62, 1.05) - hop(k, T + .08, T + .96), flip = k > .95 && k < T + .7;
+      if (k < T + 1.23) { spin(k < T ? turnAt(k, .95, 1.35) : turnAt(k, T, T + .96)); spinP(k < T ? turnAt(k, .62, 1.05) : turnAt(k, T, T + .96)); ally.firstChild.classList.toggle('flip', flip); put(me, mine, yM); put(ally, theirs, yP); }
+      else { if (!won) { cheer(); rally.hidden = true; const a = victor(me, 'upperA', look, tall), b = victor(ally, 'upperB', partner[0], small, true); won = s => { a(s); b(s); }; put(me, mine + (wide - tall) / 2, top - tall - 6); put(ally, rest, top - small - 6); } won(stood += dt); }
+      trail(blaze, k, k < T ? .95 : T + .08, k < T ? 1.35 : T + .8, mine, yM, wide, false); trail(blazeP, k, k < T ? .62 : T + .08, k < T ? 1.05 : T + .8, theirs, yP, wideP, flip);
+      // The boss: knocked up, knocked up again, down between the two, and then right over
+      const u = part(k, T, T + AIR), v = part(k, T + AIR, T + AIR + .3), low = toss * .4, w = part(k, .95, T), h = k < .95 ? low * Math.sin(part(k, .62, .95) * Math.PI / 2) : k < T ? low * (1 - w) + 4 * w * (1 - w) * toss * .55 : 4 * u * (1 - u) * toss + 4 * v * (1 - v) * 18, turn = Math.round((k < T ? -24 * part(k, .62, .8) - 336 * w : u * 450) / 15) * 15;
+      foe.classList.toggle('ouch', k >= .62); if (hitIt && u >= 1 && !down) { down = 1; st.classList.remove('slow'); tune.speed(1); thump(audio, 'big'); buzz([60, 30, 60]); dust(); } put(foe, W - big - 4, top - big - 6 + (hitIt ? flat * u : 0) - h, `rotate(${turn}deg)`);
+      jolt -= dt; if (jolt > 0 || (hitIt && real < .25)) shake = 3; if (hitIt && u >= 1 && v < 1) shake = 4; st.style.translate = shake ? `${Math.round(rand(-shake, shake))}px ${Math.round(rand(-shake, shake))}px` : '';
+      if (k > T + 4.38) { st.style.translate = ''; finish(good / ((notes.length + raids.length) * .9), 'TEAM ATTACK! ' + stage.boss[0] + ' is beaten!'); }
+    };
     const finale = dt => {
+      if (ally) return duo(dt);
       ko += dt * (hitIt && !down ? SLOW : 1); if (hitIt) real += dt; const ground = top - wide - 6; let x = from, y = 0, shake = 0;
       if (ko < .35) x += Math.floor(ko / .05) % 2 * 2; else if (ko < .52) x = from + (to - from) * (ko - .35) / .17; else x = to + (from - to) * .7 * Math.max(0, Math.min(1, (ko - 1) / .48));
       if (ko >= .52 && !hitIt) { hitIt = true; hp = 0; bar(0); thump(audio, 'big'); buzz(90); flash(to + wide * .62, top - wide * .55); say('FINAL BLOW!'); st.classList.add('slow'); tune.speed(.5); }
       if (ko < .52) spin(0); else if (ko < .6) spin(1); else if (ko < 1.3) { spin(2 + Math.floor((ko - .6) / .065) % 6); } else if (ko < 1.48) spin(8); else if (ko < 1.75) spin(0);
       if (ko >= .6 && ko < 1.48) y = Math.sin((ko - .6) / .88 * Math.PI) * lift;
-      if (ko >= 1.75) { if (!won) { cheer(); const a = victor(me, 'upperA', look, tall), p = ally && wide16('win', 'guard', partner[0], size), b = ally && victor(ally, 'upperB', partner[0], p, true); won = s => { a(s); b?.(s); }; if (ally) put(ally, Math.max(-p * .2, x + (wide - tall) / 2 - p * .52), top - p - 6); } won(stood += dt); } put(me, won ? x + (wide - tall) / 2 : x, won ? top - tall - 6 : ground - y);
+      if (ko >= 1.75) { if (!won) { cheer(); won = victor(me, 'upperA', look, tall); } won(stood += dt); } put(me, won ? x + (wide - tall) / 2 : x, won ? top - tall - 6 : ground - y);
       if (blaze) { blaze.hidden = ko < .52 || ko > 1.25; const back = Math.floor((ko - .6) / .065) % 6; const left = back === 2 || back === 3; put(blaze, x + wide * (left ? .16 : .44), Math.max(0, ground - y + wide * .02), left ? 'scaleX(-1)' : ''); }
       if (hitIt) { // up, over and down, then one small bounce
         const u = Math.min(1, (ko - .52) / AIR), v = Math.max(0, Math.min(1, (ko - .52 - AIR) / .3)), h = 4 * u * (1 - u) * toss + 4 * v * (1 - v) * 18, turn = Math.round(u * 450 / 15) * 15; foe.classList.toggle('ouch', true);
@@ -541,7 +567,7 @@ const PLAY = {
       if (ko > 0) return finale(dt);
       pose -= dt; fly -= dt; if (zap > 0 && (zap -= dt) <= 0) { fly = .28; flash(W - big + big * .2, top - size * .5); } if (pose <= 0 && !defend) stand(null);
       const step = attack(dt), my = defend ? W2 : size, back = defend?.kind === 'hurt'; put(me, mx - (ally ? W * .14 : 0) + (size - my) / 2 - (back ? 12 : 0), top - my - 6 - (defend?.kind === 'counter' ? 10 : 0), back ? 'rotate(-12deg)' : ''); if (ally) put(ally, mx + W * .06, top - size - 2); if (reel) foe.classList.toggle('ouch', fly > 0 || pose > 1 || knock > 0); put(foe, W - big - 4 + step + (fly > 0 ? rand(-6, 8) : 0), top - big - 6); bolt.hidden = zap <= 0; put(bolt, mx + size * (H16 ? .45 : .7) + (W - big - mx - size * .7) * (1 - zap / FLY), top - size * (H16 ? .72 : .55));
-      if (done === notes.length && !raid && !defend && !over()) { end += dt; if (end > .35) { ko = .001; bolt.hidden = missile.hidden = true; say('Now for the final blow...'); me.innerHTML = sprite('spin', 'upperA', look, wide); me.classList.add('still'); spin = flick(me); spin(0); foe.classList.add('ko'); } }
+      if (done === notes.length && !raid && !defend && !over()) { end += dt; if (end > .35) { ko = .001; bolt.hidden = missile.hidden = true; say(ally ? 'Get ready, together...' : 'Now for the final blow...'); me.innerHTML = sprite('spin', 'upperA', look, wide); me.classList.add('still'); spin = flick(me); spin(0); if (ally) { ally.innerHTML = `<div class="turn">${sprite('spin', 'upperB', partner[0], wideP)}</div>`; ally.classList.add('still'); spinP = flick(ally); spinP(0); } foe.classList.add('ko'); } }
     };
   },
   dash({ pet, st, W, H, look, partner, say, bar, finish, stage, sound, on }) {

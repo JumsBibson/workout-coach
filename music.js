@@ -181,11 +181,11 @@ export function startTune(ctx, id, quick = 1, style = 8) {
 }
 
 // The noise of a glove on the bag: a low thump, a slap of leather, and the chain when it is a big one. A duck is a swish.
-export function thump(ctx, kind = 'hit') {
+export function thump(ctx, kind = 'hit', loud = 1) {
   if (!ctx) return; const at = ctx.currentTime, air = (type, from, to, len, vol) => {
     const b = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * len), ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; f.type = type; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + len); g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + len); s.connect(f).connect(g).connect(ctx.destination); s.start(at); };
-  if (kind === 'duck') return air('bandpass', 500, 1800, .22, .35);
+  if (kind === 'duck') return air('bandpass', 500, 1800, .22, .35 * loud);
   const big = kind === 'big', o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(big ? 170 : 210, at); o.frequency.exponentialRampToValueAtTime(big ? 38 : 52, at + .16); g.gain.setValueAtTime(big ? .75 : .55, at); g.gain.exponentialRampToValueAtTime(.001, at + (big ? .3 : .2)); o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + .32);
   air('lowpass', 2600, 300, big ? .13 : .09, big ? .6 : .45);
   if (big) [2093, 2489, 1976].forEach((f, i) => voice(ctx, ctx.destination, 'square', f, at + .06 + i * .05, .03, .018));
