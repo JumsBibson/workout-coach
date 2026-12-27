@@ -1,4 +1,4 @@
-# +EXP Training Master
+# +EXP
 
 An installable, offline training log. It picks today's session, shows target weights and reps, runs the rest timer, and works out next time's targets from what you log.
 

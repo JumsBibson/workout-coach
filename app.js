@@ -1412,7 +1412,7 @@ const ACT = {
   movehide: async () => { if (await ask('Hide this list?', 'You can still use everything. Reminders are under More.', 'Hide')) { keepMoving(null); render(); } },
   share: async () => {
     const url = homeUrl();
-    try { if (navigator.share) return await navigator.share({ title: '+EXP Training Master', text: 'Train, earn EXP and level up.', url }); await navigator.clipboard.writeText(url); toast('Link copied'); }
+    try { if (navigator.share) return await navigator.share({ title: '+EXP', text: 'Train, earn EXP and level up.', url }); await navigator.clipboard.writeText(url); toast('Link copied'); }
     catch (e) { if (e.name !== 'AbortError') toast(url); }
   },
   wear: d => { state.look[d.k] = d.v; save(); render(); },
