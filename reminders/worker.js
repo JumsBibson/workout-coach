@@ -1,6 +1,7 @@
 // Sends a push at the times each phone asked for. It holds a notification address and a list of times, nothing else:
 // no names, emails or workouts. The words of the reminder are worked out on the phone.
-import { DurableObject } from 'cloudflare:workers';
+import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
+import { seal } from './seal.js';
 
 const LATE = 2 * 3600, RETRY = 300, BATCH = 40, MOST = 5000; // seconds, seconds, sends per run (free plan allows 50), phones
 // Only real push services, so this can't be used to send requests anywhere else.
@@ -33,6 +34,12 @@ export default {
     return say(404, { error: 'path' });
   },
 };
+
+// Sends one phone a message with words in it. There is no web address for this: only the plus-exp Worker can call it, through its binding.
+export class Bell extends WorkerEntrypoint {
+  async ring(sub, words) { return fits(sub) ? this.env.CLOCK.get(this.env.CLOCK.idFromName('all')).ring(sub, words) : 410; }
+}
+const fits = s => { try { const u = new URL(s.endpoint); return u.protocol === 'https:' && !u.port && SERVICES.test(u.hostname) && s.endpoint.length <= 1000; } catch { return false; } };
 
 export class Clock extends DurableObject {
   constructor(ctx, env) {
@@ -79,10 +86,11 @@ export class Clock extends DurableObject {
     if (left.length) this.sql.exec('UPDATE phones SET next = ?, times = ? WHERE endpoint = ?', left[0], JSON.stringify(left), endpoint);
     else this.sql.exec('DELETE FROM phones WHERE endpoint = ?', endpoint);
   }
-  async send(endpoint) {
+  async ring(sub, words) { return this.send(sub.endpoint, { body: await seal(JSON.stringify(words), sub.p256dh, sub.auth), ttl: 86400, topic: 'waiting' }); }
+  async send(endpoint, { body, ttl = LATE, topic = 'workout' } = {}) {
     const { pub, sign } = await this.pair(), head = `${words({ typ: 'JWT', alg: 'ES256' })}.${words({ aud: new URL(endpoint).origin, exp: now() + 12 * 3600, sub: this.env.APP })}`;
     const sig = b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, sign, new TextEncoder().encode(head)));
-    const r = await fetch(endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { authorization: `vapid t=${head}.${sig}, k=${pub}`, ttl: String(LATE), urgency: 'high', topic: 'workout' } });
+    const r = await fetch(endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { authorization: `vapid t=${head}.${sig}, k=${pub}`, ttl: String(ttl), urgency: 'high', topic, ...body && { 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream' } }, body });
     await r.body?.cancel(); return r.status;
   }
 }
