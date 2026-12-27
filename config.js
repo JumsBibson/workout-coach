@@ -14,4 +14,4 @@ export const REMINDERS = 'https://plus-exp-reminders.plusexp.workers.dev';
 export const HOME = 'https://app.plusexp.com/';
 // Once MOVED is true, copies opened anywhere else say that the app has moved and send new people to HOME.
 // While it is false they carry on as normal, and only someone who opens them with ?move on the end sees the guide.
-export const MOVED = false;
+export const MOVED = true;
