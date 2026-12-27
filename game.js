@@ -612,7 +612,7 @@ const PLAY = {
       pos += dt / len * (T?.rate ?? 1); const heard = tune.pos();
       if (heard !== null) { base ??= Math.ceil((heard - pos) / row) * row; const off = heard - base - pos; if (Math.abs(off) < 4 * row) pos += off * Math.min(1, dt * (pos < row ? 20 : 5)); }
       for (const n of notes) {
-        if (n.over) continue; const away = (n.at - pos) * len; if (away > SEE * 1.7) break; const see = SEE * (T?.slow[n.lane] ?? 1); if (away > see) continue;
+        if (n.over) continue; const away = (n.at - pos) * len; if (away > SEE * 1.7) break; const see = SEE * (n.slow = Math.max(n.slow || 1, T?.slow[n.lane] ?? 1)); if (away > see) { n.slow = 1; continue; }
         n.el ||= Object.assign(node(sprite(n.pose, 'upperA', look, face), `note ${n.gold ? 'gold' : ''}`), { }); n.el.style.setProperty('--l', LANES[n.lane][1]); n.el.dataset.lane = n.lane; n.el.dataset.away = away.toFixed(3); const side = T ? T.lanePos(n, away) : n.lane; put(n.el, lw * side + (lw - face) / 2 - 3, top - 30 + (hit - top + 30) * (1 - away / see) - face / 2 - 3 - Math.sin(Math.abs(side % 1) * Math.PI) * 22);
         if (away < -.24) judge(n, 0);
       }

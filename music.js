@@ -5,6 +5,7 @@ const SCALE = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], do
 const T = (bpm, key, scale, wave, bass, drums, chords, lead) => ({ bpm, key, scale, wave, bass, drums, chords: [...chords].map(Number), lead: lead.split(' ') });
 // Boss tunes are built from short riffs, a to h, counted from the chord they are played over (0 is its root). Eight bars, then a bigger eight.
 const B = (bpm, key, scale, wave, bass, drums, chords, riffs) => { const r = riffs.split(' '); return { ...T(bpm, key, scale, wave, bass, drums, chords, [...'abacabadefegefgh'].map(c => r['abcdefgh'.indexOf(c)]).join(' ')), boss: true }; };
+const K = (bpm, key, scale, band, chords, riffs) => ({ ...B(bpm, key, scale, 'square', 'drive', '........', chords, riffs), band });
 export const TUNES = {
   // Street run: the boxing band again, faster and in A minor, with an octave bass that never stops running.
   run: { ...B(268, 57, 'minor', 'square', 'club', 'k...x...k...x...', '1167136767171167', '5.'), lead: '5.5.8..7.5..3.4. 5-----..3.4.5.3. 6.6.8..6.5..3.1. 2-----..2.3.4.5. 5.5.8..7.5..8.9. a-----..9.8.7.5. 8.8.a..8.6..8.a. 7-----..4.5.7.9. a..8..6-..8.a.8. b..9..7-..9.b.9. c--.a-8.c--.a-8. b-9-7-4-7.7.9.b. 5.5.8..7.5..3.4. 5-----..8.9.a.c. a.a.8..6.8..a.8. 9-----..7.9.b.9.'.split(' '), club: true, slap: [0, null, 7, 0, 0, null, 7, null, 0, null, 7, 0, 0, 7, 7, 4] },
@@ -27,14 +28,15 @@ export const TUNES = {
   // Hockey shoot-out: stomping arena rock in A minor, with a call and an answer.
   hockey: B(162, 57, 'minor', 'sawtooth', 'drive', 'k.s.kks.', '1167116755671167', '0.0.2.4- 4.2.0.-. 7-7.9.7. 6-4.2--- 4.4.7.9- 9-7.4.7. b.b.9.7- 7-9-b---'),
   dash: T(138, 55, 'dorian', 'square', 'walk', 'k.hsk.hs', '14147414', '1.3.5.85 6.4.6.8. 5.3.1.35 6-6.4.2. 7.9.7.42 6.8.6.46 5.8.a.85 4.2.1-..'),
-  boss0: B(152, 50, 'minor', 'square', 'gallop', 'k.s.kks.', '1167114567116755', '0.04.3.2 4-2.0.2. 4.5.6.7- 7-6.4.2. 7--6.4-- 7.8.9-7. 4.6.7--. 9.8.7.6.'),
-  boss1: B(160, 52, 'dorian', 'square', 'octave', 'k.s.k.sk', '1414114747471155', '0.2.4.42 .4.2.0.- 5.4.2.4. 7.7-4.2. 4--4.5.7 7--5.4-- 9--7.5.4 7.6.5.4.'),
-  boss2: B(156, 48, 'minor', 'sawtooth', 'drive', 'k.s.k.s.', '1671167567116475', '0-2.4-2. 4-.42-0. 7-6.4-6. 7-.79-7. 7.7.6.4- 4.5.6.7. 9-.97-4. 7.8.9.b.'),
-  boss3: B(168, 52, 'phrygian', 'sawtooth', 'gallop', 'kks.kks.', '1212117226271122', '0.01.0.2 4.43.1.0 4.5.4.2. 7.75.4.2 7-5-4-2- 7-8-7-4- 9.8.7.5. 7.7.8.8.'),
-  boss4: B(164, 45, 'harmonic', 'square', 'drive', 'k.sxk.s.', '1144115541417755', '0.2.4.7. 9.7.4.2. 6.7.6.4. 9.8.7.4. 7---9-7- 4---7-6- b-9-7-4- 6.7.9.b.'),
-  boss5: B(172, 50, 'minor', 'square', 'gallop', 'k.s.kks.', '1176117567671175', '4.42.0.2 4.46.7.4 7.76.4.6 7.9.7.4. 7.77.9.7 6.66.7.4 9.99.b.9 7.6.7.9.'),
-  boss6: B(150, 47, 'harmonic', 'sawtooth', 'octave', 'k.skk.s.', '1161145567451655', '0-0.3-2. 0-2.4--. 7-6.4-2. 6-7.9--. 7--.9-7. 4--.7-4. b--.9-7. 9.7.6.7.'),
-  boss7: B(166, 53, 'minor', 'square', 'drive', 'kxs.k.sk', '6711671167154475', '4.2.4.7. 7-.46-4. 9.7.6.4. 7-.9b-9. 7.9.b.9. 7.6.4.6. b-.97-9. 7.7.9.b.'),
+  // Every boss has a band of its own: see BANDS below for who plays what.
+  boss0: K(152, 50, 'minor', 'couch', '1167114567116755', '4--2.0.. 0.2.4-2. 4--2.5-4 2.0.0--- 7--5.4-2 4.5.7-5. 7-9-b--- 9.7.5.4.'), // a lazy king's funk
+  boss1: K(160, 52, 'major', 'snooze', '1415641515641455', '0-4-2-4- 5-4-2--- 4-2-1--- 0---4.5. 7-75.4.5 4.5.7-9- b-9-7-5- 4.4.5.7.'), // a lullaby, an alarm clock, then a party
+  boss2: K(156, 48, 'major', 'knight', '1141154141564155', '0-.024-- 4-.420-- 4-.457-- 5-.431-- 7-.754-2 4.4.4-5. 7-.97-b- 9.7.5.4.'), // skipping royal trumpets
+  boss3: K(168, 52, 'phrygian', 'metal', '1212117226271122', '0---1-0. 4---3-1. 4-5-4-1- 0.1.3.4. 7---8-7. 7.5.4.3. 9-8-7-5- 7.8.7.8.'), // heavy guitars and a crunch
+  boss4: K(164, 45, 'harmonic', 'office', '1144115541417755', '0.2.4.3. 4.6.7... 4.3.2.1. 0...0... 7.9.7.6. 4.6.7.9. b-9-7-6- 7.6.4.2.'), // a ticking clock and a phone that will not stop
+  boss5: K(172, 50, 'minor', 'shanty', '1176117567671175', '4.5.4.2. 0.2.4-4. 5.4.2.0. 1.2.0--- 7-7.9.7. 5-5.7.5. 4.5.7.9. b.9.7.6.'), // a squeezebox at sea
+  boss6: K(150, 47, 'harmonic', 'stone', '1161145567451655', '0---0-1. 0---4-3. 4-3-1-0- 0------- 7---6-4. 5---4-2. 7-9-b--- 9-7-6---'), // war drums, an anvil and very low horns
+  boss7: K(166, 53, 'minor', 'acid', '6711671167154475', '0..4..2. 0..5..4. 7..4..2. 1..2..0. 7.7..9.7 5.5..7.5 9-7-b-9- 7.5.4.2.'), // squelchy, wobbly and full of bubbles
 };
 const BASS = { pump: [0, 0, 0, 0, 0, 0, 0, 0], octave: [0, 7, 0, 7, 0, 7, 0, 7], bounce: [0, , 4, , 0, , 4,], half: [0, , , 0, , , 4,], walk: [0, , 2, , 4, , 5,], gallop: [0, [0, 0], 0, [0, 0], 0, [0, 0], 7, [4, 2]], drive: [0, 0, 7, 0, 0, 7, 0, [7, 4]] };
 const hz = (t, step, octave = 0) => 440 * 2 ** ((t.key + octave * 12 + SCALE[t.scale][(step % 7 + 7) % 7] + 12 * Math.floor(step / 7) - 69) / 12);
@@ -83,9 +85,9 @@ function hit(ctx, out, name, at, vol, cut = 0, rate = 1) {
 }
 // Where the band stands: middle, hard left and hard right, under a soft ceiling so the loud hits don't crackle
 const desks = new WeakMap();
-function desk(ctx, out, big) {
+function desk(ctx, out, big, level = 1) {
   let d = desks.get(out); if (d) return d;
-  const mid = ctx.createGain(), roof = ctx.createWaveShaper(); mid.gain.value = big ? .72 : .46; roof.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.7) * 1.02); mid.connect(roof).connect(out);
+  const mid = ctx.createGain(), roof = ctx.createWaveShaper(); mid.gain.value = (big ? .72 : .46) * level; roof.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.7) * 1.02); mid.connect(roof).connect(out);
   const side = v => { const p = ctx.createStereoPanner(); p.pan.value = v; p.connect(mid); return p; }; d = { mid, left: side(-1), right: side(1) }; desks.set(out, d); return d;
 }
 // FM brass: the brightness swells in just after the note starts, and long notes begin to shake only once they have been held a moment
@@ -123,8 +125,84 @@ function club(ctx, dry, t, n, at, len, big) {
   if (end && !t.rave && i >= 10) hit(ctx, [left, mid, right][i % 3], 'tom', at, .75, 0, [1.9, 1.9, 1.5, 1.5, 1.15, .95][i - 10]);
   if (i === 0 && b % 8 === 0) { hit(ctx, left, 'crash', at, .4, 3500); hit(ctx, right, 'crash', at + .01, .4, 3500); }
 }
+// The bosses' bands. Each beat pattern has sixteen steps to a bar: x is loud, o is soft. The bass counts steps up the scale from the chord. From the ninth bar on the drums can change (then).
+const FLOOR = 'x...x...x...x...', TWOFOUR = '....x.......x...', OFF = '..x...x...x...x.';
+const BANDS = {
+  couch: { lead: 'horn', low: 'slap', bass: '0.....0.7.5.4.2.', chop: '..x..x....x..x..', keys: 'organ', kick: 'x.....x...x.....', snare: '........x.....o.', hat: 'x.o.x.o.x.xox.o.', then: { kick: 'x..x..x.x..x..x.', snare: '....x..o.o..x..o' }, loud: 1.25, level: .72 },
+  snooze: { lead: 'saws', low: 'slap', bass: '..0...0...0..07.', chop: 'x..x..x...x.x..x', keys: 'piano', kick: FLOOR, snare: TWOFOUR, hat: 'o.o.o.o.o.o.o.o.', open: OFF, loud: 2, level: .8 },
+  knight: { swing: .66, lead: 'trumpet', low: 'tuba', bass: '0...4...0...4...', chop: OFF, keys: 'reeds', kick: 'x.......x.......', snare: 'o.ooo.x.o.ooo.xx', hat: '', then: { kick: FLOOR }, loud: 1.6, level: .78 },
+  metal: { lead: 'guitar', low: 'chug', bass: '0.0.000.0.0.0010', kick: 'x.xxx.x.x.xxx.x.', snare: TWOFOUR, hat: '', open: FLOOR, then: { kick: 'xxxxx.xxxxxxx.xx' }, loud: 1.45, level: .47 },
+  office: { lead: 'pluck', low: 'tuba', bass: '0...2...4...6...', chop: '......x.......x.', keys: 'strings', kick: 'x.....x.x.....x.', snare: TWOFOUR, hat: 'x.oox.x.oox.x.oo', then: { kick: FLOOR, bass: '0.0.2.2.4.4.6.7.' }, loud: 2, level: .82 },
+  shanty: { lead: 'squeeze', low: 'tuba', bass: '0...4...0...4...', chop: OFF, keys: 'squeeze', kick: FLOOR, snare: TWOFOUR, hat: 'x.oox.oox.oox.oo', loud: 2.5, level: .82 },
+  stone: { lead: 'giant', low: 'sub', bass: '0.......0..0....', chop: 'x...............', keys: 'choir', kick: 'x.......x..x....', snare: '........x.......', hat: '', tom: 'x...x.x.x...x.xx', then: { kick: 'x...x...x..xx...', snare: '....x.......x...' }, loud: 1.2, level: .5 },
+  acid: { lead: 'wobble', low: 'squelch', bass: '0.07.0500.0734.0', kick: FLOOR, snare: TWOFOUR, hat: 'o.o.o.o.o.o.o.o.', open: OFF, loud: 1.3, level: .74 },
+};
+export const BAND_NAMES = Object.keys(BANDS);
+// A guitar amp: whatever goes in comes out fuzzy, with the fizz taken off the top
+const amps = new WeakMap();
+function amp(ctx, to) { let a = amps.get(to); if (a) return a; a = ctx.createWaveShaper(); a.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 9) * .5); const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 3400; a.connect(f).connect(to); amps.set(to, a); return a; }
+// A note through a filter that opens and shuts: from, peak and end are how bright it is along the way
+function filtered(ctx, to, type, freq, at, len, vol, [from, peak, end], q = 1) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = q; f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(peak, at + Math.min(.05, len * .3)); f.frequency.exponentialRampToValueAtTime(end, at + len); f.connect(to); return voice(ctx, f, type, freq, at, len, vol); }
+const bell = (ctx, to, f, at, len, vol, big) => { if (big) fm(ctx, to, f, at, len, vol, 3.5, 1.3, .06); else { voice(ctx, to, 'triangle', f, at, len, vol * 1.5); voice(ctx, to, 'square', f * 2, at, len * .25, vol * .3); } };
+const LEADS = {
+  horn: (c, o, f, at, l, big) => { if (big) { brass(c, o.mid, f, at, l, .34); brass(c, o.right, f / 2, at, l, .16, 8); } else shake(c, [voice(c, o.mid, 'square', f, at, l, .26)], at, l); },
+  saws: (c, o, f, at, l, big) => { if (big) saws(c, [o.mid, o.left, o.right], f, at, l, .15); else { voice(c, o.mid, 'square', f, at, l, .22); voice(c, o.right, 'square', f, at + .08, l, .06); } },
+  trumpet: (c, o, f, at, l, big) => { if (big) { brass(c, o.left, f, at, l, .32); brass(c, o.right, f * 2 ** (l > .3 ? 7 / 12 : 0), at, l, .13, 5); fm(c, o.mid, f, at, l, .16, 1, 3.2, .7); } else { voice(c, o.mid, 'square', f, at, l, .2); voice(c, o.left, 'square', f * 2, at, l * .5, .06); } },
+  guitar: (c, o, f, at, l, big) => { if (big) { const a = amp(c, o.mid), n = [voice(c, a, 'sawtooth', f, at, l, .3), voice(c, a, 'sawtooth', f, at, l, .2)]; n[1].detune.value = 11; n.forEach(x => { x.frequency.setValueAtTime(f * .94, at); x.frequency.linearRampToValueAtTime(f, at + .05); }); shake(c, n, at, l); } else { const n = voice(c, o.mid, 'sawtooth', f * .94, at, l, .26); n.frequency.linearRampToValueAtTime(f, at + .05); shake(c, [n], at, l); } },
+  pluck: (c, o, f, at, l, big) => { const s = Math.min(l, .17); if (big) { filtered(c, o.left, 'sawtooth', f, at, s, .42, [900, 3600, 400]); filtered(c, o.right, 'sawtooth', f * 2, at, s, .2, [900, 4200, 500]); fm(c, o.mid, f, at, s, .2, 2, 1.8, .1); } else { voice(c, o.mid, 'square', f, at, s, .24); voice(c, o.right, 'triangle', f * 2, at, s, .14); } },
+  squeeze: (c, o, f, at, l, big) => { for (const [to, d] of [[o.left, -16], [o.mid, 0], [o.right, 16]]) (big ? filtered(c, to, 'square', f, at, l, .16, [900, 2400, 1900]) : voice(c, to, 'square', f, at, l, .1)).detune.value = d; if (big) voice(c, o.mid, 'sawtooth', f / 2, at, l, .06); },
+  giant: (c, o, f, at, l, big) => { if (big) { for (const [to, d] of [[o.left, -9], [o.right, 9]]) brass(c, to, f / 2, at, l, .36, d); brass(c, o.mid, f, at, l, .2); } else { shake(c, [voice(c, o.mid, 'sawtooth', f / 2, at, l, .24)], at, l); voice(c, o.mid, 'square', f / 2, at, l, .1); } },
+  wobble: (c, o, f, at, l, big, was) => { const n = big ? filtered(c, o.mid, 'sawtooth', was, at, l, .4, [500, 2600, 700], 9) : voice(c, o.mid, 'square', was, at, l, .22); n.frequency.exponentialRampToValueAtTime(f, at + .06); const w = c.createOscillator(), g = c.createGain(); w.frequency.value = 9; g.gain.value = 55; w.connect(g).connect(n.detune); w.start(at); w.stop(at + l); },
+};
+const LOWS = {
+  slap: (c, o, f, at, l, big, up) => { if (big) { fm(c, o.mid, f, at, l, .38, 1, up ? 7.5 : 5, .2); voice(c, o.mid, 'sine', f, at, l, .1); } else { voice(c, o.mid, 'triangle', f, at, l, .38); voice(c, o.mid, 'square', f, at, l * .4, .1); } },
+  tuba: (c, o, f, at, l, big) => { if (big) { fm(c, o.mid, f, at, l * .85, .42, 1, 1.9, .5); voice(c, o.mid, 'sine', f, at, l, .16); } else voice(c, o.mid, 'triangle', f, at, l * .8, .46); },
+  chug: (c, o, f, at, l, big) => { const s = l * .8; for (const [to, d] of [[o.left, -8], [o.right, 8]]) for (const k of [1, 1.498]) { if (big) voice(c, amp(c, to), 'sawtooth', f * k, at, s, .14).detune.value = d; else if (k === 1 || d > 0) voice(c, to, 'sawtooth', f * k, at, s, .15); } voice(c, o.mid, 'triangle', f, at, s, .3); },
+  sub: (c, o, f, at, l, big) => { voice(c, o.mid, big ? 'sine' : 'triangle', f, at, l * 1.7, .34); if (big) voice(c, amp(c, o.mid), 'sawtooth', f * 2, at, l * 1.5, .16); },
+  squelch: (c, o, f, at, l, big, up, n) => { const wet = 700 + 1500 * (.5 + .5 * Math.sin(n / 21)); if (big) filtered(c, o.mid, 'sawtooth', f * 2, at, l, .5, [240, wet, 200], 13); else { const v = voice(c, o.mid, 'square', f * 4, at, l, .16); v.frequency.exponentialRampToValueAtTime(f * 2, at + l * .5); } voice(c, o.mid, 'triangle', f, at, l, .26); },
+};
+const KEYS = {
+  organ: (c, to, f, at, l, big) => { for (const [k, v] of [[1, .1], [2, .06], [3, .035]]) voice(c, to, big ? 'sine' : 'square', f * k, at, l * 1.1, big ? v * 1.5 : v * .5); },
+  piano: (c, to, f, at, l, big) => (big ? piano(c, to, f, at, l * 1.8, .17) : voice(c, to, 'square', f, at, l * .5, .06)),
+  reeds: (c, to, f, at, l, big) => (big ? fm(c, to, f * 2, at, l * .8, .12, 2, .9, .5) : voice(c, to, 'square', f * 2, at, l * .6, .045)),
+  strings: (c, to, f, at, l, big) => (big ? filtered(c, to, 'sawtooth', f * 2, at, l * 1.4, .14, [700, 3200, 900]) : voice(c, to, 'sawtooth', f * 2, at, l, .05)),
+  squeeze: (c, to, f, at, l, big) => (big ? filtered(c, to, 'square', f * 2, at, l * .7, .1, [900, 2200, 1500]) : voice(c, to, 'square', f * 2, at, l * .6, .045)),
+  choir: (c, to, f, at, l, big) => { const long = l * 13; if (big) fm(c, to, f, at, long, .11, 1, .8, .8); else voice(c, to, 'triangle', f, at, long, .09); },
+};
+const tick = (c, to, at, high) => { voice(c, to, 'square', high ? 2300 : 1650, at, .014, .3); noise(c, to, at, .012, .3, 'highpass', 5000); };
+const ring = (c, to, at, secs, a, b, vol) => { const n = Math.round(secs / .045); for (let k = 0; k < n; k++) voice(c, to, 'square', k % 2 ? a : b, at + k * .045, .04, vol); };
+const slide = (c, to, type, a, b, at, len, vol) => voice(c, to, type, a, at, len, vol).frequency.exponentialRampToValueAtTime(b, at + len);
+// The sound only that boss's music makes. i is the half beat in the bar and b the bar
+const SIGNS = {
+  couch: (c, o, b, i, at, len) => { if (b % 4 === 3 && i === 6) { noise(c, o.right, at, .09, .3, 'bandpass', 2600); noise(c, o.left, at + .11, .06, .3, 'bandpass', 1400); } }, // changing the channel
+  snooze: (c, o, b, i, at, len) => { if (b < 3 && i % 2 === 0) tick(c, i % 4 ? o.left : o.right, at, i % 4 === 0); if (b < 3 && i === 0) { noise(c, o.mid, at + len, len * 3, .2, 'lowpass', 240); slide(c, o.mid, 'triangle', 95, 60, at + len, len * 2.6, .14); } if (b === 3 && (i === 0 || i === 4)) { ring(c, o.left, at, len * 2.6, 1568, 1976, .1); ring(c, o.right, at, len * 2.6, 1568, 1976, .1); } }, // tick, tock, snore... BRRRING
+  knight: (c, o, b, i, at, len) => { for (const [k, p] of [[0, 900], [.66, 1250]]) if (i % 2 === 0 || k) voice(c, k ? o.left : o.right, 'triangle', p, at + len * k, .035, .26).frequency.exponentialRampToValueAtTime(p * .7, at + len * k + .035); }, // hooves
+  metal: (c, o, b, i, at) => { if (b % 4 === 3 && (i === 5 || i === 7)) for (const k of [0, .03, .055]) noise(c, k === .03 ? o.left : o.right, at + k, .05, .5, 'bandpass', 900 + k * 14000); }, // crunch, crunch
+  office: (c, o, b, i, at, len) => { if (i % 2 === 0) tick(c, i % 4 ? o.left : o.right, at, i % 4 === 0); if (b % 8 === 3 && (i === 0 || i === 4)) ring(c, o.right, at, len * 2.4, 1319, 1661, .13); if (b % 8 === 7 && i === 7) bell(c, o.left, 2637, at, .5, .2, true); }, // the clock, the phone and the typewriter's bell
+  shanty: (c, o, b, i, at, len) => { if (b % 8 === 0 && i < 2) bell(c, o.right, 1175, at, 1.1, .24, true); if (b % 8 === 5 && (i === 2 || i === 4)) slide(c, o.left, 'square', 1500, 950, at, .16, .07); }, // the ship's bell and a gull
+  stone: (c, o, b, i, at) => { if (i % 4 === 2) { fm(c, i === 2 ? o.left : o.right, 830, at, .3, .16, 1.41, 2.6, .1); fm(c, o.mid, 1240, at, .12, .08, 1.73, 2, .1); } if (b % 4 === 0 && i === 0) noise(c, o.mid, at, 1.2, .3, 'lowpass', 160); }, // hammer on anvil, and the ground shaking
+  acid: (c, o, b, i, at, len) => { const r = (b * 37 + i * 53) % 16; if (r < 5) slide(c, r % 2 ? o.left : o.right, 'sine', 260 + r * 90, 800 + r * 190, at + len * (r % 3) / 3, .07, .24); }, // bubbles
+};
+function band(ctx, dry, wetIn, t, n, at, len, big) {
+  const g = BANDS[t.band], o = desk(ctx, dry, big, g.level), i = n % 8, b = Math.floor(n / 8) % 16, row = t.lead[b], c = row[i], chord = t.chords[b] - 1, root = chord > 3 ? chord - 7 : chord, late = b >= 8, now = late ? { ...g, ...g.then } : g, lull = t.band === 'snooze' && b < 4, end = b % 8 === 7;
+  if (c !== '.' && c !== '-') { let hold = 1; while (row[i + hold] === '-') hold++; const s = root + parseInt(c, 16), long = len * hold * .94, up = t.key < 54 ? 1 : 0, f = hz(t, s, up);
+    if (lull) { if (big) bell(ctx, wetIn, f * 2, at, long * 1.4, .2, true); bell(ctx, o.mid, f * 2, at, long * 1.4, .24, big); }
+    else { const front = (o.front ||= Object.fromEntries(['mid', 'left', 'right'].map(k => { const v = ctx.createGain(); v.gain.value = g.loud; v.connect(o[k]); return [k, v]; }))); let was = f; // the melody stands in front of the band
+       if (g.lead === 'wobble') { let k = i - 1; while (k >= 0 && /[.-]/.test(row[k])) k--; if (k >= 0) was = hz(t, root + parseInt(row[k], 16), up); } LEADS[g.lead](ctx, front, f, at, long, big, was); if (late && g.lead !== 'giant') voice(ctx, o.left, big ? 'sawtooth' : 'square', hz(t, s - 2, up), at, long, big ? .07 : .06); } }
+  for (const k of [0, 1]) { const j = i * 2 + k, when = at + len * (k ? g.swing || .5 : 0), sub = len * (g.swing ? k ? 1 - g.swing : g.swing : .5), x = now.bass[j];
+    if (x !== '.' && !lull) { let gap = 1; while (j + gap < 16 && now.bass[j + gap] === '.' && gap < 4) gap++; LOWS[g.low](ctx, o, hz(t, root + parseInt(x, 16), t.key > 52 ? -2 : -1), when, Math.max(.06, sub * gap * .85), big, x === '7', n); }
+    if (lull) { if (b === 3 && i >= 4) hit(ctx, o.mid, 'snare', when, .15 + (j - 8) * .05, 0, 1 + (j - 8) * .04); continue; }
+    if (g.chop?.[j] === 'x') [0, 2, 4].forEach((y, z) => KEYS[g.keys](ctx, z % 2 ? o.right : o.left, hz(t, root + y, t.key > 54 ? 0 : 1) / (g.keys === 'choir' || g.keys === 'organ' ? 1 : 2), when, sub, big));
+    const loud = p => (p?.[j] === 'x' ? 1 : p?.[j] === 'o' ? .4 : 0), fill = end && j >= 10; let v;
+    if ((v = loud(now.kick))) hit(ctx, o.mid, 'kick', when, v * (big ? .92 : .78)); if ((v = loud(now.snare)) && !fill) { hit(ctx, o.mid, 'snare', when, v * .64); if (v === 1) { hit(ctx, o.left, 'clap', when, .45, 700); hit(ctx, o.right, 'clap', when + .007, .45, 700); } }
+    if ((v = loud(now.hat))) hit(ctx, o.left, 'hat', when, v * .6, 5500); if ((v = loud(now.open))) hit(ctx, o.right, 'open', when, v * .6, 5000); if ((v = loud(now.tom))) hit(ctx, j % 4 ? o.left : o.right, 'tom', when, v * .85, 0, j % 8 ? .85 : .62);
+    if (fill) hit(ctx, [o.left, o.mid, o.right][j % 3], g.tom ? 'tom' : 'snare', when, .35 + (j - 10) * .06, 0, g.tom ? .7 : 1); }
+  if (i === 0 && b % 8 === (t.band === 'snooze' ? 4 : 0)) { hit(ctx, o.left, 'crash', at, .4, 3500); hit(ctx, o.right, 'crash', at + .01, .4, 3500); }
+  SIGNS[t.band](ctx, o, b, i, at, len);
+}
 // One half beat of a tune. n counts up for ever and the tune loops. style is 8 or 16, and echo is where 16-bit voices go to be repeated.
 export function step(ctx, out, t, n, at, len, style = 8, echo = out) {
+  if (t.band) return band(ctx, out, echo, t, n, at, len, style === 16);
   if (t.club) return club(ctx, out, t, n, at, len, style === 16);
   const big = style === 16, bar = t.lead[0].length, b = Math.floor(n / bar) % t.lead.length, i = n % bar, row = t.lead[b], c = row[i], chord = t.chords[b] - 1, late = b >= t.lead.length / 2;
   const root = t.boss ? (chord > 3 ? chord - 7 : chord) : -1, up = t.key < 54 ? 1 : 0, low = [BASS[t.bass][i]].flat(), beat = len / low.length;

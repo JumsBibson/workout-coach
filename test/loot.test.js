@@ -38,8 +38,11 @@ test('a full week earns one stage, and an opened chest is kept and survives sync
 });
 test('every game and boss has its own tune, and each one is written correctly', async () => {
   const { TUNES } = await import('../music.js'), ids = [...L.GAMES, L.DASH].map(g => g[0]).concat(L.BOSSES.map((_, i) => `boss${i}`)); assert.deepEqual(Object.keys(TUNES).sort(), ids.sort());
-  for (const [id, t] of Object.entries(TUNES)) { const boss = /bo(ss|x|ts)|run|goal|lift|climb|slash|hoop|hockey/.test(id); assert.equal(t.lead.length, boss ? 16 : 8, id); assert.equal(t.chords.length, t.lead.length, id); if (boss) assert.ok(t.bpm >= (t.club ? 130 : 148) && t.key > 40, id); for (const r of t.lead) { assert.equal(r.length, t.drums.length, id + r); assert.match(r, /^[0-9abc.-]+$/); assert.notEqual(r[0], '-'); } }
+  for (const [id, t] of Object.entries(TUNES)) { const boss = /bo(ss|x|ts)|run|goal|lift|climb|slash|hoop|hockey/.test(id); assert.equal(t.lead.length, boss ? 16 : 8, id); assert.equal(t.chords.length, t.lead.length, id); if (boss) assert.ok(t.bpm >= (t.club ? 130 : 148) && t.key > 40, id); for (const r of t.lead) { assert.equal(r.length, t.club ? 16 : 8, id + r); assert.equal(r.length, t.drums.length, id); assert.match(r, /^[0-9abc.-]+$/); assert.notEqual(r[0], '-'); } }
   assert.equal(new Set(Object.values(TUNES).map(t => t.lead.join())).size, 19);
+  const { BAND_NAMES } = await import('../music.js'), bosses = L.BOSSES.map((_, i) => TUNES[`boss${i}`]); assert.deepEqual(bosses.map(t => t.band).sort(), [...BAND_NAMES].sort(), 'a different band for every boss');
+  const src = readFileSync(new URL('../music.js', import.meta.url), 'utf8'), bands = src.slice(src.indexOf('const BANDS'), src.indexOf('export const BAND_NAMES')).split('\n').slice(1, 9); assert.equal(new Set(bands.map(b => b.match(/lead: '(\w+)'/)[1])).size, 8, 'and a different lead instrument');
+  for (const b of bands) for (const [, k, v] of b.matchAll(/(bass|chop|kick|snare|hat|open|tom): '([^']+)'/g)) { assert.equal(v.length, 16, k + v); assert.match(v, k === 'bass' ? /^[0-9.]+$/ : /^[xo.]+$/); }
 });
 test('exercises done that week become attacks in the right lanes, and new bests are gold', async () => {
   const s = C.emptyState(), ses = (date, id, w, extra) => ({ id: date, date, workout: 'upperA', done: true, entries: [{ id, sets: [{ w, r: 5 }], ...extra }] });
