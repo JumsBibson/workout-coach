@@ -736,7 +736,7 @@ const PRIVACY = () => [
   ['Who can see it', 'You, when you are signed in. Other people using the app can’t. The person who runs the app could open it in Firebase, and would only do that to fix a problem or if you ask.'],
   ['Cooking for two', 'If you send your partner link while signed in, a small extra copy of what is in the link, and how much of each week’s training you have finished, is kept up to date online for matched meals and the team boss. Only someone signed in with that link can read it. It is deleted when you stop cooking for two or delete your account.'],
   ...(Remind.can ? [['Reminders', 'If you turn on workout reminders, a notification address for your phone and the times to send them are kept with Cloudflare, who may handle them outside Australia. Your name, email and workouts are not. They are deleted when you turn reminders off.']] : []),
-  ['Feedback', 'If you send feedback, your message, your name in the app, your art style and the app version are kept in the same database. Your email is added only if you tick the box. The person who runs the app can read it. It is deleted when they clear it or when you delete your account.'],
+  ['Feedback', 'If you send feedback, your message, your name in the app and the app version are kept in the same database. Your email is added only if you tick the box. The person who runs the app can read it. It is deleted when they clear it or when you delete your account.'],
   ['How long', 'Until you delete your account under More. That removes the online copy straight away. Google may take longer to clear its own backups.'],
   ['Your choices', `You can save a full copy under More, correct anything in the app, or delete it all. For questions, or to ask for any of this, email ${esc(Cloud.project.contact)}. You can also complain to your data protection authority.`],
 ];
@@ -807,17 +807,13 @@ function owner() {
 }
 const tester = () => (owner(), isTester);
 const gameTests = () => `${[...GAMES, DASH].map((g, i) => `<button class="btn" data-act="testgame" data-v="${i % GAMES.length}" data-b="${g[0]}">${g[1]}</button>`).join('')}${BOSSES.map((b, i) => `<button class="btn" data-act="testgame" data-v="${i}" data-b="boss">Boss: ${b[0]}</button>`).join('')}<button class="btn" data-act="testteam">Team boss</button>`;
-// Everyone can pick 8-bit, the blend or 16-bit while the final look is being decided. The choice stays on this phone and nothing in the log changes.
-const ART = 'workout-coach:art', ARTS = { 8: '8-bit', mix: 'Blend', 16: '16-bit' }, artWanted = () => { const v = localStorage.getItem(ART); return Object.hasOwn(ARTS, v ?? '') ? v : '8'; };
-let artLoad = null, artFailed = false;
+// Everyone sees the blend. It is installed with the app; the plain 8-bit drawings only show if it can't load.
+let artLoad = null, artFailed = false, drawn = false; // drawn: the first screen is up
 function pickArt() {
-  const v = artWanted(), use = h => { setHd(h); document.documentElement.classList.toggle('mix', h?.kind === 'mix'); };
-  if (v === '8') { if (hd16()) use(null); return; }
-  if (hd16()?.kind === v || artLoad || artFailed) return;
-  artLoad = import('./hd.js').then(m => m.loadHd(v)).then(h => use(v === artWanted() ? h : null), () => { artFailed = true; use(null); toast(`The ${ARTS[v]} art could not load. Check your connection and try again.`); })
-    .finally(() => { artLoad = null; scene(); if (!ui.acct && (ui.setup ? !document.activeElement?.matches('input, select') : hd16() || v !== artWanted())) render(); });
+  if (hd16() || artLoad || artFailed) return artLoad;
+  return artLoad = import('./hd.js').then(m => m.loadHd('mix')).then(h => { setHd(h); document.documentElement.classList.add('mix'); }, () => { artFailed = true; })
+    .finally(() => { artLoad = null; if (drawn && hd16()) { scene(); if (!ui.acct && (!ui.setup || !document.activeElement?.matches('input, select'))) render(); } });
 }
-const artCard = () => `<div class="card"><h2>Art style</h2><p class="dim">Pick the look you like best. You can switch back any time. Blend and 16-bit need a signal the first time you turn them on.</p><div class="row">${['8', 'mix', '16'].map(v => `<button class="btn grow" data-act="art" data-v="${v}" aria-pressed="${artWanted() === v}">${ARTS[v]}</button>`).join('')}</div><div class="me flex">${sprite('flex', 'upperA', state.look, 160)}</div></div>`;
 // Feedback: anyone signed in can send it. The owner reads it all here; the online rules, not this page, are what keep it private.
 const FEED = { idea: 'An idea', bug: 'Something is broken', other: 'Something else' }, FEEDSEEN = 'workout-coach:feedback-seen';
 const feedNew = () => (ui.inbox || []).filter(x => x.at > (localStorage.getItem(FEEDSEEN) || '')).length;
@@ -834,7 +830,7 @@ function viewFeed() {
     <div class="chips">${Object.entries(FEED).map(([k, l]) => `<button class="chip" data-act="feedkind" data-v="${k}" aria-pressed="${f.k === k}">${l}</button>`).join('')}</div>
     <label>Your message<textarea id="fm" rows="6" maxlength="1000" data-feed placeholder="${f.k === 'bug' ? 'What were you doing, and what happened?' : 'What would make +EXP better?'}">${esc(f.m)}</textarea></label>
     <label class="agree"><input type="checkbox" data-act="feedreply" ${f.reply ? 'checked' : ''}><span>Send my email address too, so I can get a reply</span></label>
-    <p class="dim small">Only the person who runs +EXP can read this. Your name in the app, your art style and the app version are sent with it. Your log is not.</p>
+    <p class="dim small">Only the person who runs +EXP can read this. Your name in the app and the app version are sent with it. Your log is not.</p>
     <p class="bad" role="alert">${esc(f.say)}</p><button class="btn main" data-act="feedsend" ${f.busy ? 'disabled' : ''}>${f.busy ? 'Sending...' : 'Send'}</button></div>`;
 }
 const feedWhen = x => { const d = new Date(x.at); return `${C.longDate(C.iso(d))}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`; };
@@ -852,7 +848,6 @@ function viewMore() {
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>` : ''}
-    ${artCard()}
     ${remindCard()}${alertCard()}${Cloud.ready() ? feedCard() : ''}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button>${C.noLifts() ? '' : '<button class="btn" data-act="focusedit">Change my muscle focus</button>'}<button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
@@ -945,8 +940,7 @@ function moveSteps() {
 function takeMove() {
   const q = new URLSearchParams(location.search); if (left || !q.has('moved')) return;
   const mail = new URLSearchParams(location.hash.slice(1)).get('email') || ''; // after the #, so it is never sent to a server
-  history.replaceState(null, '', location.pathname); const bell = q.get('bell'), art = q.get('art');
-  if (Object.hasOwn(ARTS, art ?? '') && !localStorage.getItem(ART)) localStorage.setItem(ART, art);
+  history.replaceState(null, '', location.pathname); const bell = q.get('bell');
   keepMoving({ bell: /^([01]\d|2[0-3]):[0-5]\d$/.test(bell || '') ? bell : null });
   const a = Cloud.account(); if (Cloud.ready() && (!a || a.out)) ui.acct = { m: 'in', email: a?.email || (/^\S+@\S+\.\S+$/.test(mail) && mail.length < 255 ? mail : ''), say: '' };
 }
@@ -962,7 +956,7 @@ function render(top) {
   if (ui.acct) { $('#app').innerHTML = viewAccount(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   if (ui.setup) {
     try { sessionStorage.setItem(DRAFT, JSON.stringify(ui.setup.redo ? {} : { ...ui.setup, look: state.look })); } catch { /* only a convenience */ }
-    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, open: ui.open, redo: ui.setup.redo, art: artWanted(), artName: ARTS[artWanted()], artBusy: !!artLoad, artFailed: artWanted() !== '8' && artFailed, online: Cloud.ready(), email: Cloud.account()?.email });
+    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, open: ui.open, redo: ui.setup.redo, online: Cloud.ready(), email: Cloud.account()?.email });
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
@@ -1160,7 +1154,6 @@ const ACT = {
   playteam: () => { unlockAudio(); test = null; const t = C.teamBoss(state, today()); if (t?.waiting) playTeam(t); },
   testteam: () => { unlockAudio(); test = true; ui.levelNext = false; playTeam({ n: 0, boss: TEAM[Math.floor(Math.random() * TEAM.length)] }); },
   chestdone: () => { const up = ui.levelNext && !test; test = null; ui.levelNext = false; fxRun++; $('#fx').hidden = true; closeParty(); if (up) levelUp(); else if (ui.walk) ACT.map(); else render(); },
-  art: d => { localStorage.setItem(ART, d.v); artFailed = false; render(); },
   testgame: d => { unlockAudio(); test = true; ui.levelNext = false; playStage({ ...stageFor(+d.v, d.b === 'dash' ? DASH : null), only: d.b === 'boss' ? 'boss' : 'warm', week: C.monday(today()) }); },
   endrun: endRun,
   reset: () => {
@@ -1237,7 +1230,7 @@ const ACT = {
     f.busy = true; f.say = ''; render();
     try {
       const v = globalThis.caches ? (await caches.keys()).map(k => +/^workout-coach-(\d+)$/.exec(k)?.[1] || 0).sort((a, b) => b - a)[0] : 0;
-      await Cloud.feedbackSend({ k: f.k, m, n: (state.name || '').slice(0, 12), v: `Version ${v || 'unknown'}, ${ARTS[artWanted()]}`, reply: f.reply });
+      await Cloud.feedbackSend({ k: f.k, m, n: (state.name || '').slice(0, 12), v: `Version ${v || 'unknown'}`, reply: f.reply });
       ui.feed = null; if (ui.tab === 'feed') ui.tab = 'more'; ui.feedAt = 0; render(true); toast('Thanks! Your feedback was sent.');
     } catch (e) { f.busy = false; f.say = e.status === 403 ? 'Feedback can’t be sent just yet. Please try again later.' : Cloud.explain(e); if (ui.tab === 'feed') render(); }
   },
@@ -1401,7 +1394,7 @@ const ACT = {
     const bell = Remind.on() && Remind.time();
     if (!await ask('Your log is saved online', `Next, sign in at the new address as ${a.email}, with the same password. Your email is filled in for you, so it’s just the password.${bell ? ' Reminders turn off here, and you can turn them back on there.' : ''}`, 'Next')) return;
     if (bell) await quiet(); try { localStorage.setItem(GONE, '1'); } catch { /* only changes the words here */ }
-    render(); location.href = `${HOME}?${new URLSearchParams({ moved: 1, art: artWanted(), ...(bell && { bell }) })}#${new URLSearchParams({ email: a.email })}`;
+    render(); location.href = `${HOME}?${new URLSearchParams({ moved: 1, ...(bell && { bell }) })}#${new URLSearchParams({ email: a.email })}`;
   },
   movego: () => { location.href = HOME; },
   moveinstall: async () => { const e = installer; if (!e) return; installer = null; try { e.prompt(); if ((await e.userChoice).outcome === 'accepted') keepMoving({ ...moving(), in: 1 }); } catch { /* the written steps show instead */ } render(); },
@@ -1511,10 +1504,13 @@ document.addEventListener('visibilitychange', () => {
 // The same app can be open in Chrome and from the home screen. Pick up the other one's changes rather than overwrite them.
 window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) location.reload(); });
 window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') { Cloud.load(); if (!ui.acct) render(); } });
-window.addEventListener('online', () => { Cloud.sync(); pair(); });
+window.addEventListener('online', () => { Cloud.sync(); pair(); artFailed = false; pickArt(); });
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
 if (left && !state.onboarded && !Cloud.account() && navigator.onLine) location.replace(HOME + location.search + location.hash); // new here: start at the new address
-takeMove(); takeMail(); takeLink(); render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
+localStorage.removeItem('workout-coach:art'); // the old setting for the look
+takeMove(); takeMail(); takeLink();
+await Promise.race([pickArt(), new Promise(done => setTimeout(done, 1500))]); // so the app opens in its own look, but never waits long
+drawn = true; render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {

@@ -25,8 +25,11 @@ for (const kind of ['16', 'mix']) test(`every exercise is drawn in ${kind} for e
   for (const fit of Object.keys(FITS)) fine(h.sprite('ohp', 'pull', { ...LOOK, fit, beard: true, glasses: true }));
   for (const b of BOSSES) for (const p of ['', 'hurt']) fine(h.foe(b[0], 96, p));
 });
-test('phones that never turn it on never download it', () => {
-  assert.doesNotMatch(file('sw.js').match(/const FILES = .*/)[0], /hd/); assert.doesNotMatch(file('app.js').split('\n').filter(l => /^import/.test(l)).join(), /hd\.js/);
+test('everyone gets the blend, installed with the app, and nobody is asked to choose', () => {
+  const sw = file('sw.js'), app = file('app.js'), art = sw.match(/const ART = .*/)[0];
+  for (const f of ['hd.js', 'hd/blend.json', ...readdirSync(new URL('../hd', import.meta.url)).filter(f => f.startsWith('mix-')).map(f => 'hd/' + f)]) assert(art.includes(`'${f}'`), `${f} is not installed`);
+  assert.doesNotMatch(sw, /hd\/(art\.json|(?!mix-)[\w-]+\.png)|icons\/style/); assert.match(app, /loadHd\('mix'\)/);
+  assert.doesNotMatch(app + file('setup.js'), /data-act="art"|artWanted|Art style|art style/); assert(app.indexOf('await Promise.race([pickArt()') < app.indexOf('drawn = true; render();'));
 });
 test('the boss is hit with your exercises in both styles, one whole rep at a time', () => {
   const g = file('game.js'), stand = g.split('\n').filter(l => /me\.innerHTML = m \?/.test(l)).join();

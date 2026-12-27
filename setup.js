@@ -72,7 +72,6 @@ const between = (v, a, b) => v !== null && v >= a && v <= b;
 const STEPS = [
   null,
   // First, so the character and everything after it is already in the chosen style. People redoing their plan have the switch under More.
-  { fresh: true, title: 'Pick your art style', body: (d, h) => `<div class="chips three-up styles">${[['8', '8-bit', 'Chunky and classic'], ['mix', 'Blend', 'A bit of both'], ['16', '16-bit', 'Arcade detail']].map(([v, l, t]) => `<button class="chip" data-act="art" data-v="${v}" aria-pressed="${h.art === v}"><img src="icons/style-${v}.png" width="196" height="224" alt=""><span>${l}<small>${t}</small></span></button>`).join('')}</div><p class="dim" aria-live="polite">${h.artBusy ? `Getting the ${h.artName} art. You can carry on while it loads.` : h.artFailed ? `The ${h.artName} art couldn't load, so you'll see 8-bit for now. The app tries again next time you open it.` : 'It changes the pictures and the music. You can switch any time under More.'}</p>` },
   { title: 'Who are you?', body: d => `<label>Name your character<input data-q="name" maxlength="12" autocomplete="off" autocapitalize="words" value="${esc(d.name)}" placeholder="Player 1"></label>
       <p class="dim">Gender</p>${one(d, 'sex', { m: 'Male', f: 'Female', x: 'Rather not say' })}<p class="dim small">This sets your character's look and helps estimate your calories. You can change the look next.</p>`,
     check: d => !d.sex && 'Pick a gender, or Rather not say.' },
@@ -106,7 +105,7 @@ const STEPS = [
 export const sceneArt = char => `<h1>Let's go!</h1><div class="room">${sprite('sofa', 'upperA', char, 160)}${sprite('tv', 'upperA', char, 160)}<div class="hero-me">${['sit', 'leap', 'dash'].map(k => `<div class="${k}">${sprite(k, 'upperA', char, 160)}</div>`).join('')}</div></div>`;
 export const LAST = STEPS.length - 1, BUILD = STEPS.findIndex(s => s?.own);
 // Activities-only people skip the lifting questions. People building their own skip the ones a plan is worked out from.
-const skipped = (s, d) => (s?.own && d.mode !== 'own') || (s?.auto && d.mode === 'own') || (s?.lift && d.mode === 'moves') || (s?.fresh && !!d.redo);
+const skipped = (s, d) => (s?.own && d.mode !== 'own') || (s?.auto && d.mode === 'own') || (s?.lift && d.mode === 'moves');
 export const move = (d, by) => { do d.step += by; while (skipped(STEPS[d.step], d)); };
 export const problem = d => STEPS[d.step]?.check?.(d) || false;
 
