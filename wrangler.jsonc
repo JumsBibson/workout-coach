@@ -2,8 +2,8 @@
   // Hosts the app itself on Cloudflare's free plan. The files it may serve are listed in .assetsignore.
   "name": "plus-exp",
   "compatibility_date": "2026-06-01",
-  "routes": [{ "pattern": "plusexp.com", "custom_domain": true }],
-  "workers_dev": true,
+  "routes": [{ "pattern": "plusexp.com", "custom_domain": true }, { "pattern": "www.plusexp.com", "custom_domain": true }],
+  "workers_dev": false,
   "preview_urls": false,
   "assets": { "directory": "./" }
 }

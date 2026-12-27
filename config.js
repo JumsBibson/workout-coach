@@ -11,4 +11,4 @@ export const TESTERS = ['49fd3af65e0489a2550da23b120acae93846bbc77cf9a4000496ab4
 // While this is empty the app has no reminders.
 export const REMINDERS = 'https://plus-exp-reminders.plusexp.workers.dev';
 // The app's own web address, with a slash at the end, e.g. 'https://example.com/'. Copies opened anywhere else then say that the app has moved.
-export const HOME = '';
+export const HOME = 'https://plusexp.com/';
