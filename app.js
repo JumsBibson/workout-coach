@@ -915,11 +915,13 @@ function upBar() {
 /* ---------- moving to the new address ---------- */
 // The old copy checks the log is saved, then opens the new address with ?moved. The new copy shows a list to work through until the move is finished.
 const GONE = 'workout-coach:gone', MOVING = 'workout-coach:moving', iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+// Coming from the old app, this opens in the old app's own window, which still counts as an installed app. VISIT marks that window.
+const VISIT = 'workout-coach:visit', visiting = () => !!sessionStorage.getItem(VISIT);
+const installed = () => !visiting() && (matchMedia('(display-mode: standalone)').matches || navigator.standalone === true);
 const moving = () => { try { return JSON.parse(localStorage.getItem(MOVING)); } catch { return null; } };
 const keepMoving = o => { try { o ? localStorage.setItem(MOVING, JSON.stringify(o)) : localStorage.removeItem(MOVING); } catch { /* the list just won't be kept */ } };
 const HOLD = `Hold down its icon on your home screen, then choose ${iphone ? 'Remove App or Delete' : 'Uninstall or Remove'}.`;
-const howInstall = () => iphone ? 'Press the Share button, then Add to Home Screen. If you can’t see Share, open this page in Safari first.' : 'Open the browser menu (three dots), then Add to home screen, then Install. If you can’t see that, choose Open in Chrome first.';
+const howInstall = () => !iphone && visiting() && matchMedia('(display-mode: standalone)').matches ? 'You’re still inside the old app. Press the three dots at the top right, then Open in Chrome. This list carries on there.' : iphone ? 'Press the Share button, then Add to Home Screen. If you can’t see Share, open this page in Safari first.' : 'Open the browser menu (three dots), then Add to home screen, then Install. If you can’t see that, choose Open in Chrome first.';
 let installer = null; // Android browsers hand over their own install question
 window.addEventListener('beforeinstallprompt', e => { if (!moving()) return; e.preventDefault(); installer = e; if (!ui.acct) render(); }); // never while someone is typing their password
 window.addEventListener('appinstalled', () => { installer = null; const m = moving(); if (m) { keepMoving({ ...m, in: 1 }); if (!ui.acct) render(); } });
@@ -935,12 +937,15 @@ function moveSteps() {
     [!!a && !a.out, 'Sign in', 'Use the same email and password as before.', '<button class="btn main" data-act="acct" data-m="in">Sign in</button>'],
     [!!m.in || installed(), 'Put +EXP on your home screen', installer ? 'It then opens like any other app.' : howInstall(), installer ? '<button class="btn main" data-act="moveinstall">Install</button>' : '<button class="btn main" data-act="movein">I’ve done this</button>'],
     ...(m.bell && Remind.can ? [[Remind.on() || !!m.quiet, 'Turn your reminders back on', no ? 'Notifications are blocked. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : `You had them at ${esc(m.bell)}.`, `${no ? '' : '<button class="btn main" data-act="movebell">Turn on reminders</button>'}<button class="link" data-act="movequiet">Skip this</button>`]] : []),
-    [false, 'Delete the old app', `Phones don’t let us do this one for you. ${HOLD} If you’re not sure which is which, open one: the old one says “You’ve moved”.`, '<button class="btn main" data-act="movedone">I’ve deleted it</button>'],
+    [false, 'Delete the old app', `First open the new +EXP from your home screen and check your workouts are there. Then delete the old one, which says “You’ve moved” when you open it. ${HOLD}`, '<button class="btn main" data-act="movedone">I’ve deleted it</button>'],
   ], next = list.findIndex(x => !x[0]);
   return `<div class="card stack"><h2>Step ${next + 1} of ${list.length}</h2><ol class="mvs">${list.map(([done, title, text, more], i) => `<li class="mv" ${done ? 'data-done' : i === next ? 'aria-current="step"' : 'data-later'}>${tickBox(done)}<div><b>${title}</b>${i === next ? `<p>${text}</p>${more}` : ''}</div></li>`).join('')}</ol><button class="link" data-act="movehide">Hide this list</button></div>`;
 }
 function takeMove() {
-  const q = new URLSearchParams(location.search); if (left || !q.has('moved')) return;
+  const q = new URLSearchParams(location.search); if (left) return;
+  if (q.has('moved') || q.has('visit')) { try { sessionStorage.setItem(VISIT, '1'); } catch { /* the tick may be wrong */ } }
+  if (q.has('visit')) history.replaceState(null, '', location.pathname);
+  if (!q.has('moved')) return;
   const mail = new URLSearchParams(location.hash.slice(1)).get('email') || ''; // after the #, so it is never sent to a server
   history.replaceState(null, '', location.pathname); const bell = q.get('bell');
   keepMoving({ bell: /^([01]\d|2[0-3]):[0-5]\d$/.test(bell || '') ? bell : null });
@@ -1398,7 +1403,7 @@ const ACT = {
     if (bell) await quiet(); try { localStorage.setItem(GONE, '1'); } catch { /* only changes the words here */ }
     render(); location.href = `${HOME}?${new URLSearchParams({ moved: 1, ...(bell && { bell }) })}#${new URLSearchParams({ email: a.email })}`;
   },
-  movego: () => { location.href = HOME; },
+  movego: () => { location.href = `${HOME}?visit=1`; },
   moveinstall: async () => { const e = installer; if (!e) return; installer = null; try { e.prompt(); if ((await e.userChoice).outcome === 'accepted') keepMoving({ ...moving(), in: 1 }); } catch { /* the written steps show instead */ } render(); },
   movein: () => { keepMoving({ ...moving(), in: 1 }); render(); },
   movebell: async () => { try { toast(await Remind.start(state, moving()?.bell || '07:00') ? 'Reminders on' : 'Notifications were not allowed'); } catch { toast('Reminders aren’t on yet. Try again when you have a signal.'); } render(); },
