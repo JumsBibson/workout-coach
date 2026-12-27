@@ -58,12 +58,12 @@ const STEPS = [
 ];
 // Email apps ignore most modern styling, so this is tables, plain fonts and ordinary pictures
 const F = "font-family:'Courier New',Courier,monospace;", GAP = 'style="display:block;height:auto;border:0;';
-const page = ({ title, peek, pic, wide, alt, intro, more = '', url, go, under, foot }) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${title}</title></head>
+const page = ({ scene = 'gym', title, peek, pic, wide, alt, intro, more = '', url, go, under, foot }) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${title}</title></head>
 <body style="margin:0;padding:0;background:#0b0824" bgcolor="#0b0824"><div style="display:none;max-height:0;overflow:hidden">${peek}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0b0824"><tr><td align="center" style="padding:24px 12px">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#0f0b2f" style="width:100%;max-width:600px;border:4px solid #4d4a8a">
 <tr><td align="center" bgcolor="#140a10" style="padding:30px 20px 22px"><img src="${PICS}/logo.png" width="280" alt="+EXP" ${GAP}width:280px;max-width:80%;${F}font-size:48px;font-weight:bold;color:#ffcb3d"></td></tr>
-<tr><td bgcolor="#140a10"><img src="${PICS}/gym.gif" width="592" alt="" ${GAP}width:100%"></td></tr>
+<tr><td bgcolor="#140a10"><img src="${PICS}/${scene}.gif" width="592" alt="" ${GAP}width:100%"></td></tr>
 <tr><td style="padding:34px 28px 8px"><img src="${PICS}/${pic}.png" width="${wide}" alt="${alt}" ${GAP}width:${wide}px;max-width:100%;${F}font-size:28px;font-weight:bold;color:#f4f4e8"><p style="${F}margin:20px 0 26px;color:#f4f4e8;font-size:18px;line-height:27px">${intro}</p>${more}</td></tr>
 <tr><td align="center" style="padding:6px 28px 36px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#ffcb3d" style="border-bottom:6px solid #c98a12"><a href="${url}" style="${F}display:block;padding:18px 28px;font-size:20px;font-weight:bold;color:#1b1b2f;text-decoration:none">${go}</a></td></tr></table><p style="${F}margin:18px 0 0;font-size:15px;line-height:22px;color:#b9b8dc">${under}</p></td></tr>
 <tr><td bgcolor="#1c1746" style="${F}padding:20px 28px;font-size:14px;line-height:21px;color:#b9b8dc">${foot} <a href="https://plusexp.com/privacy" style="color:#b9b8dc">Privacy</a></td></tr>
@@ -76,6 +76,6 @@ export function letter() {
 }
 export function passwordLetter(email, url) {
   const under = 'The link works once and runs out quickly, so use it soon. If it has stopped working, ask for a new one in the app.', foot = ['Didn’t ask for this? Ignore this email and nothing will change.', 'Stuck? Just reply to this email.'];
-  return { subject: 'Choose your +EXP password', html: page({ title: 'Choose your password', peek: 'Your link to choose a password for +EXP.', pic: 'password', wide: 420, alt: 'Choose your password', intro: `Press the button to choose a password for ${email.replace(/&/g, '&amp;')}. Then sign in to +EXP with it.`, url: url.replace(/&/g, '&amp;'), go: 'Choose password', under, foot: foot.join('<br>') }),
+  return { subject: 'Choose your +EXP password', html: page({ scene: 'desk', title: 'Choose your password', peek: 'Your link to choose a password for +EXP.', pic: 'password', wide: 420, alt: 'Choose your password', intro: `Press the button to choose a password for ${email.replace(/&/g, '&amp;')}. Then sign in to +EXP with it.`, url: url.replace(/&/g, '&amp;'), go: 'Choose password', under, foot: foot.join('<br>') }),
     text: `Choose your password\n\nOpen this link to choose a password for ${email}. Then sign in to +EXP with it.\n\n${url}\n\n${under}\n\n${foot.join('\n')}\nPrivacy: https://plusexp.com/privacy\n` };
 }
