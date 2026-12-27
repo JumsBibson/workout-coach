@@ -6,6 +6,7 @@ const { chromium } = require('playwright'), fs = require('fs'), out = process.ar
   const words = async (name, html, w) => { await p.setContent(`<style>@font-face{font-family:P;src:url(${font})}body{margin:0;background:none}span{display:inline-block;font:80px/1 P;white-space:nowrap}</style>${html}`); await p.evaluate(() => document.fonts.load('80px P')); await p.locator('span').screenshot({ path: `${out}/${name}.png`, omitBackground: true }); };
   await words('logo', '<span style="color:#ffcb3d;letter-spacing:-.06em;padding:8px 14px 10px 0;text-shadow:.09em .09em 0 #c4203a">+EXP</span>');
   await words('in', '<span style="font-size:44px;color:#f4f4e8">You’re in!</span>');
+  await words('password', '<span style="font-size:32px;color:#f4f4e8">Choose your password</span>');
   const svg = n => fs.readFileSync(`site/img/${n}.svg`, 'utf8').replace(/<style>.*?<\/style>/s, '').replace(/\.hf/g, '');
   await p.setContent(`<style>body{margin:0}.r{position:relative;width:148px;height:92px;overflow:hidden;background:#140a10 url(${uri('site/img/gym.png', 'image/png')}) 50% 100%/auto 122px no-repeat;image-rendering:pixelated}svg,svg image{image-rendering:pixelated}svg{position:absolute;bottom:4px;width:42px;height:42px}</style><div class="r"><div id="a">${svg('squat')}</div><div id="b">${svg('db-press')}</div><div id="c">${svg('boss-3')}</div></div>`);
   await p.addStyleTag({ content: '#a svg{left:26px}#b svg{left:80px}#c svg{transform:rotate(-32deg)}' });

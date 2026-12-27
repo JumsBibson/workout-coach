@@ -2,7 +2,7 @@
 import sys, glob
 from PIL import Image
 d = sys.argv[1]
-for n in ('logo', 'in'): Image.open(f'{d}/{n}.png').save(f'site/mail/{n}.png', optimize=True)
+for n in ('logo', 'in', 'password'): Image.open(f'{d}/{n}.png').save(f'site/mail/{n}.png', optimize=True)
 fs = [Image.open(f).convert('RGB') for f in sorted(glob.glob(f'{d}/f*.png'))]
 sheet = Image.new('RGB', (fs[0].width, fs[0].height * len(fs)))
 for i, f in enumerate(fs): sheet.paste(f, (0, i * f.height))
