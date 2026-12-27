@@ -142,7 +142,8 @@ export async function signIn(make, email, password, choose, hasData) {
   } else { next.dirty = hasData(); me = next; token = s; keep(); }
   problem = null; await sync(false); return true;
 }
-export const forgot = email => post('sendOobCode', { requestType: 'PASSWORD_RESET', email }).catch(e => { if (e.code !== 'EMAIL_NOT_FOUND') throw e; });
+// Fails with EMAIL_NOT_FOUND for an unknown email, but only while "Email enumeration protection" is off in Firebase. With it on, Google always says yes.
+export const forgot = email => post('sendOobCode', { requestType: 'PASSWORD_RESET', email });
 // The links in the emails: a code that works once. The first says whose password it is for, without using the code up.
 export const linkFor = async code => (await post('resetPassword', { oobCode: code })).email;
 export const newPassword = (code, password) => post('resetPassword', { oobCode: code, newPassword: password });

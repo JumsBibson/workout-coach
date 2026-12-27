@@ -773,7 +773,10 @@ async function accountForm() {
     const ok = await Cloud.signIn(agreed, email, pass, chooseCopy, hasData);
     if (!ok) { q.busy = false; return bad(''); }
     ui.acct = null; if (ui.setup?.step === 0 && agreed) ui.setup.step = 1; render(true); toast(agreed ? `Signed up. We've sent an email to ${email}. If you can't see it, check your junk folder.` : 'Signed in'); offerMate();
-  } catch (e) { q.busy = false; if (ui.acct === q) bad(Cloud.explain(e)); }
+  } catch (e) {
+    const unknown = e.code === 'EMAIL_NOT_FOUND' && { up: `That email hasn't been invited yet. Check the spelling, or email ${Cloud.project.contact} to ask for an invite.`, forgot: "There's no account with that email. Check the spelling." }[q.m];
+    q.busy = false; if (ui.acct === q) bad(unknown || Cloud.explain(e));
+  }
 }
 const choice = (title, text, buttons) => { // like ask(), with more than one way forward
   const d = $('#dlg'); if (d.open) d.close();

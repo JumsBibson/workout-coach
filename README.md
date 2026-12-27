@@ -32,7 +32,7 @@ Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit
 
 ## Accounts
 
-The app is invite only. To invite someone, add their email in Firebase (Authentication, Users, Add user) with any long password, then send them the link. They press "I have an invite" and get an email to choose their own password. The lock is the Firebase setting Authentication, Settings, User actions, "Enable create (sign-up)", which must stay unticked. To open the app to everyone, tick it and set `INVITE` to false in `config.js`.
+The app is invite only. To invite someone, add their email in Firebase (Authentication, Users, Add user) with any long password, then send them the link. They press "I have an invite" and get an email to choose their own password. With "Email enumeration protection" off (same Firebase page) the app says so when an email hasn't been invited; with it on, Google never tells the app. The lock is the Firebase setting Authentication, Settings, User actions, "Enable create (sign-up)", which must stay unticked. To open the app to everyone, tick it and set `INVITE` to false in `config.js`.
 
 Sign-up uses Firebase Authentication and Firestore, and stays hidden until `config.js` holds a project and a contact email. `cloud.js` does the signing in and saving. When a log is replaced and something would be lost, the phone keeps the old one (last five) under More. Paste `firestore.rules` into Firestore's Rules tab: it is what stops people opening each other's data. Paste it again whenever it changes. The `pairs` part lets two people who swap links keep shared meals matched.
 
