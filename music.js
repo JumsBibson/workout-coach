@@ -190,3 +190,30 @@ export function thump(ctx, kind = 'hit', loud = 1) {
   air('lowpass', 2600, 300, big ? .13 : .09, big ? .6 : .45);
   if (big) [2093, 2489, 1976].forEach((f, i) => voice(ctx, ctx.destination, 'square', f, at + .06 + i * .05, .03, .018));
 }
+
+// The fireball. charge: a growl that climbs and shakes faster until it lets go. fly: the launch, then a roar that swells as it closes in. blast: the hit, a long boom with rubble in it.
+// Returns { stop }, for when someone skips. 8-bit gets square waves and a rougher noise.
+export function beam(ctx, kind, secs, style = 8) {
+  if (!ctx) return { stop() {} };
+  const at = ctx.currentTime + .01, big = style !== 8, out = ctx.createGain(), roof = ctx.createWaveShaper(); roof.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 1.6) * { charge: .52, fly: big ? .66 : .48, blast: .78 }[kind]); out.connect(roof).connect(ctx.destination);
+  const glide = (p, l) => l.forEach(([t, v], i) => (i ? p.exponentialRampToValueAtTime(Math.max(.0001, v), at + t) : p.setValueAtTime(Math.max(.0001, v), at + t)));
+  const tone = (type, pitch, vol, to = out, bend = 0) => { const o = ctx.createOscillator(), g = ctx.createGain(), end = vol.at(-1)[0]; o.type = type; o.detune.value = bend; glide(o.frequency, pitch); glide(g.gain, vol); o.connect(g).connect(to); o.start(at + vol[0][0]); o.stop(at + end + .02); return g; };
+  const air = (type, cut, vol, q = .8) => { const from = vol[0][0], len = vol.at(-1)[0] - from, n = Math.ceil(ctx.sampleRate * len), b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0), hold = big ? 1 : 5; let v = 0; for (let i = 0; i < n; i++) { if (i % hold === 0) v = Math.random() * 2 - 1; d[i] = v; }
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; f.type = type; f.Q.value = q; glide(f.frequency, cut); glide(g.gain, vol); s.connect(f).connect(g).connect(out); s.start(at + from); };
+  const pulse = (rates, deep) => { const g = ctx.createGain(), l = ctx.createOscillator(), w = ctx.createGain(); g.gain.value = 1 - deep; w.gain.value = deep; glide(l.frequency, rates); l.connect(w).connect(g.gain); g.connect(out); l.start(at); l.stop(at + rates.at(-1)[0] + .05); return g; };
+  const wave = big ? 'sawtooth' : 'square', T = secs;
+  if (kind === 'charge') {
+    const p = pulse([[0, 6], [T, 26]], .35), rise = [[0, .01], [.15, .07], [T * .92, .26], [T, .0001]];
+    for (const d of big ? [-11, 0, 11] : [0]) tone(wave, [[0, 55], [T, 330]], rise.map(([t, v]) => [t, v * (big ? .7 : .8)]), p, d);
+    tone('sine', [[0, 48], [T, 110]], [[0, .02], [.3, .3], [T * .92, .42], [T, .0001]], p); tone(big ? 'triangle' : 'square', [[0, 330], [T, 1980]], [[0, .001], [T * .5, .03], [T * .92, big ? .13 : .05], [T, .0001]], p);
+    air('bandpass', [[0, 300], [T, 4200]], [[0, .005], [T * .5, .09], [T * .92, .3], [T, .0001]], 1.4);
+  } else if (kind === 'fly') {
+    tone(wave, [[0, 1100], [.5, 110]], [[0, .4], [.5, .0001]]); air('bandpass', [[0, 4500], [.55, 350]], [[0, .8], [.55, .0001]], .9);
+    const p = pulse([[0, 14], [T, 32]], .3); for (const d of [-14, 14]) tone(wave, [[0, 82], [T * .85, 92], [T, 190]], [[0, .02], [.3, .1], [T * .8, .12], [T, .3]], p, d); air('lowpass', [[0, 500], [T * .8, 900], [T, 5000]], [[0, .02], [.3, .3], [T * .8, .4], [T, .85]]);
+  } else {
+    tone('sine', [[0, 150], [.25, 52], [T, 27]], [[0, 1.1], [.5, .8], [1.3, .3], [T, .0001]]); tone(big ? 'triangle' : 'square', [[0, 240], [.4, 40]], [[0, big ? .7 : .4], [.4, .0001]]);
+    air('lowpass', [[0, 9000], [.3, 2400], [T, 110]], [[0, 1.2], [.35, .7], [T, .0001]]); air('highpass', [[0, 2500], [.18, 5000]], [[0, .5], [.18, .0001]]);
+    for (let i = 0; i < 9; i++) { const t = .3 + i * T * .075 + Math.random() * .05; air('bandpass', [[0, 300 + Math.random() * 900], [T, 200]], [[t, .55 * (1 - i / 11)], [t + .07 + Math.random() * .06, .0001]], 1.2); } // rubble coming down
+  }
+  return { stop: () => { out.gain.cancelScheduledValues(ctx.currentTime); out.gain.setTargetAtTime(0, ctx.currentTime, .03); setTimeout(() => out.disconnect(), 300); } };
+}

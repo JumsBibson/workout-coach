@@ -91,3 +91,6 @@ test('the boss ending is a surprise, but never the same one three times running'
 test('the boss starts on full health, and the warm-up bonus lands with your first hit', () => {
   const g = file('game.js'); assert.match(g, /let hp = 100, bonus = boost/); assert.match(g, /hp - n - bonus\); bonus = 0/);
 });
+test('the fireball is heard: charging, flying and landing, and Skip stops it', () => {
+  const g = file('game.js'); for (const k of ['charge', 'fly', 'blast']) assert.match(g, new RegExp(`roar\\('${k}'`)); assert.match(g, /fx\?\.stop\(\); ended = true/); assert.match(g, /if \(!ally\) \{ roar\('charge'/); // the team attack keeps its own sounds
+});

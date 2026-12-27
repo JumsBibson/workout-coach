@@ -2,7 +2,7 @@
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
 import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS, HOLDS, FRUIT, CLOCK, BBALL, BOARD, HOOP, PUCK, PADS, TARGET } from './loot.js';
 import { cutin, auras, inferno, crumble, panic, nextFinish, CHARGE, PANIC } from './cutin.js';
-import { TUNES, startTune, fanfare, thump, musicOn, setMusic } from './music.js';
+import { TUNES, startTune, fanfare, thump, beam, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
 const rand = (a, b) => a + Math.random() * (b - a), pick = l => l[Math.floor(Math.random() * l.length)];
@@ -51,12 +51,12 @@ export function play(o) {
   root.innerHTML = `<div class="g-top"><h2>${esc(s.title)}</h2><button id="gmusic" aria-label="Music">${NOTE}</button><button class="link" id="gskip" aria-label="${boss ? 'Skip to the chest' : 'Skip to the boss'}">Skip</button></div><div class="g-bar" id="gbar"><i></i></div><p class="g-say" aria-live="polite"></p><div class="stage"></div>
     <div class="g-intro"><div class="panel">${boss ? foeArt(s.boss, 160, 'bob') : ''}<h1>${boss ? 'BOSS FIGHT!' : esc(s.title)}</h1>${boss ? `<h2>${esc(s.title)}</h2>` : ''}${boss ? `<p>"${esc(s.boss[1])}"</p><p>${s.team ? `You and ${esc(o.partner[1])} wore it down together. Land the final blow!` : `This week’s training gave you <b>${o.power} power</b>.`}</p>` : ''}<p>${esc(s.how.replace('your partner', o.partner[1]))}</p><button class="btn main" id="gstart">Start</button></div></div>`;
   $('#gstart').focus({ preventScroll: true });
-  const tune = startTune(o.audio, boss ? s.tune || `boss${s.n % 8}` : s.id, pace(s), hd16() ? 16 : 8), mb = $('#gmusic'); let win = null; const show = () => mb.setAttribute('aria-pressed', musicOn()); show();
+  const tune = startTune(o.audio, boss ? s.tune || `boss${s.n % 8}` : s.id, pace(s), hd16() ? 16 : 8), mb = $('#gmusic'); let win = null, fx = null; const show = () => mb.setAttribute('aria-pressed', musicOn()); show();
   mb.addEventListener('click', () => { setMusic(!musicOn()); tune.on(musicOn()); win?.on(musicOn()); show(); });
   return new Promise(done => {
     const off = new AbortController(), on = (el, ev, f) => el.addEventListener(ev, f, { signal: off.signal, passive: false });
     let ended = false, step = null, last = 0, won = null; const cheer = beat => { tune.stop(); win = fanfare(o.audio, hd16() ? 16 : 8, beat); };
-    const close = v => { if (off.signal.aborted) return; off.abort(); tune.stop(); win?.stop(); ended = true; root.hidden = true; root.innerHTML = ''; document.body.classList.remove('gaming'); done(v); };
+    const close = v => { if (off.signal.aborted) return; off.abort(); tune.stop(); win?.stop(); fx?.stop(); ended = true; root.hidden = true; root.innerHTML = ''; document.body.classList.remove('gaming'); done(v); };
     const say = t => { const e = $('.g-say'); if (e) e.textContent = t; }, bar = v => { $('#gbar i').style.width = `${Math.max(0, Math.min(1, v)) * 100}%`; };
     const finish = (score, text) => { if (ended) return; ended = true; say(text); 
       if (win) { setTimeout(() => close(score), 1500); return; } // the boss fight has already played its fanfare
@@ -65,7 +65,7 @@ export function play(o) {
     const loop = now => { if (ended) return; const dt = Math.min(50, now - (last || now)) / 1000; last = now; step(dt); requestAnimationFrame(loop); };
     on($('#gskip'), 'click', () => close(won));
     on($('#gstart'), 'click', () => {
-      $('.g-intro').remove(); const st = $('.stage'), ctx = { ...o, tune, st, cheer: () => cheer(), W: st.clientWidth, H: st.clientHeight, on, say, bar, finish, over: () => ended };
+      $('.g-intro').remove(); const st = $('.stage'), ctx = { ...o, tune, st, cheer: () => cheer(), roar: (kind, secs) => { fx?.stop(); fx = beam(o.audio, kind, secs, hd16() ? 16 : 8); }, W: st.clientWidth, H: st.clientHeight, on, say, bar, finish, over: () => ended };
       step = PLAY[s.id](ctx); requestAnimationFrame(loop);
     });
   });
@@ -464,7 +464,7 @@ const PLAY = {
       bar(1 - t / time); if (t >= time) { ids.forEach(off); st.style.translate = ''; bow(me, 'box', look, size, 2, ring); finish(hits / Math.max(1, out * .88), `${hits} clean moves!`); }
     };
   },
-  boss({ st, W, H, on, look, partner, pet, say, bar, finish, over, stage, sound, audio, moves, boost, tune, cheer }) {
+  boss({ st, W, H, on, look, partner, pet, say, bar, finish, over, stage, sound, audio, moves, boost, tune, cheer, roar }) {
     const t = TUNES[stage.tune || `boss${stage.n % 8}`], len = 30 / t.bpm / pace(stage), row = t.lead[0].length, notes = chart(moves, len, row, stage.round);
     const top = Math.round(Math.max(120, Math.min(210, H * .37))), big = Math.min(top - 14, W * .46), size = Math.min(top - 20, 150), lw = W / 4, floor = H - 78, hit = floor - 38, face = Math.min(56, lw - 14); document.querySelector('#gbar').classList.add('hp');
     const lanes = node(LANES.map(([l, c], i) => `<button class="lane" style="--l:${c}" aria-label="${l}"><span class="pad"><span style="rotate:${TURN[i]}deg">${ARROW}</span>${l}</span></button>`).join(''), 'lanes'); lanes.style.cssText = `top:${top}px;height:${floor - top}px`;
@@ -523,7 +523,7 @@ const PLAY = {
     // First they power up, with their faces on a banner over the lanes
     let power = 0, banner = null, glow = null, bannerEl = null, glowEl = null, stageOf = 0; const SHIRTS = ['#f04450', '#fc9c3c'], ready = Math.min(size * .27, 38), BALL = [from + wide * .84 + ready * .55, top - size * .42]; let fire = null, fireEl = null;
     const charging = dt => { power += dt;
-      if (!banner) { const st8 = H16 ? H16.kind : '8', bh = Math.min(floor - top - 8, Math.round(W * .66)); bannerEl = node('', 'cutin'); banner = cutin(bannerEl, W, bh, ally ? [look, partner[0]] : [look], SHIRTS, st8); put(bannerEl, 0, top + (floor - top - bh) / 2); glowEl = node('', 'aura'); st.insertBefore(glowEl, blaze || me); glow = auras(glowEl, W, top, st8); if (!ally) { fireEl = node('', 'aura blaze'); fire = inferno(fireEl, W, top - 4, st8); } tap.forEach(b => { b.style.visibility = 'hidden'; }); say('Powering up...'); sound([131, 165, 196, 247], .16, .05); }
+      if (!banner) { const st8 = H16 ? H16.kind : '8', bh = Math.min(floor - top - 8, Math.round(W * .66)); bannerEl = node('', 'cutin'); banner = cutin(bannerEl, W, bh, ally ? [look, partner[0]] : [look], SHIRTS, st8); put(bannerEl, 0, top + (floor - top - bh) / 2); glowEl = node('', 'aura'); st.insertBefore(glowEl, blaze || me); glow = auras(glowEl, W, top, st8); if (!ally) { roar('charge', CHARGE + .3); fireEl = node('', 'aura blaze'); fire = inferno(fireEl, W, top - 4, st8); } tap.forEach(b => { b.style.visibility = 'hidden'; }); say('Powering up...'); sound([131, 165, 196, 247], .16, .05); }
       const at = power < .85 ? 0 : power < 1.55 ? 1 : 2; if (at > stageOf) { stageOf = at; thump(audio, 'big'); buzz(40); sound(at === 1 ? [392, 494, 587] : [523, 659, 784, 1047], .05); if (at === 1) { rally.hidden = false; say(rally.textContent); } }
       banner(power); const j = Math.floor(power / .05) % 2 * (at ? 2 : 1); put(me, from + j, top - wide - 6); if (ally) put(ally, homeP - j, top - wideP - 6); glow(power, [[from + wide * .5, top - 4, wide * .95, size * 1.12], ...ally ? [[homeP + wideP * .5, top - 4, wideP * .95, size * 1.12]] : []]);
       if (fire) { const g = Math.min(1, power / 2.2); fire.clear(); fire.charge(BALL[0] - ready * .5 * (1 - g), BALL[1], ready * (.15 + .85 * g) * (1 + .06 * (Math.floor(power / .08) % 2)), power, g); }
@@ -575,7 +575,7 @@ const PLAY = {
       ko += dt; const k = ko, h = k - HIT; let shake = 0; fire.clear();
       if (k < THROW) { fire.charge(BALL[0], BALL[1], ready * (1.06 + .1 * (Math.floor(k / .06) % 2)), CHARGE + k, 1); put(me, from - k / THROW * 8, top - wide - 6); shake = 2; }
       else if (!won) {
-        if (!thrown) { thrown = true; rally.hidden = true; me.innerHTML = sprite('jab', 'upperA', look, wideT); spin = flick(me); spin(H16 ? 2 : 0); thump(audio, 'big'); thump(audio, 'duck'); buzz(60); sound([196, 294, 440, 659], .05); say('FIRE!'); }
+        if (!thrown) { thrown = true; rally.hidden = true; me.innerHTML = sprite('jab', 'upperA', look, wideT); spin = flick(me); spin(H16 ? 2 : 0); thump(audio, 'big'); roar('fly', PANIC); buzz(60); sound([196, 294, 440, 659], .05); say('FIRE!'); }
         put(me, from + (h < 0 ? 10 : Math.max(-6, 10 - h * 40)), top - wideT - 6);
       }
       if (k >= THROW && h < 0) { // it leaves fast, seems to hang there while the boss sees it coming, then slams home
@@ -584,7 +584,7 @@ const PLAY = {
         if (p > .06 && p < .37) say('Oh no...'); if (p >= .37 && !screamed) { screamed = true; say('AAAAARGH!'); thump(audio, 'big'); buzz(80); sound([988, 880, 784, 659, 523, 392], .11, .05); }
         scare(k - THROW); }
       if (h >= 0) {
-        if (!hitIt) { hitIt = true; hp = 0; bar(0); thump(audio, 'big'); buzz([90, 40, 160]); sound([131, 98, 73], .16, .06); say('DIRECT HIT!'); tune.speed(.5); }
+        if (!hitIt) { hitIt = true; hp = 0; bar(0); roar('blast', 2.4); buzz([90, 40, 160]); say('DIRECT HIT!'); tune.speed(.5); }
         if (scareEl) { scareEl.style.opacity = Math.max(0, 1 - Math.floor(h / .07) / 6); if (h > .42) { scareEl.remove(); scareEl = null; tap.forEach(b => { b.style.visibility = ''; }); } }
         if (!down && h > .34) { down = 1; thump(audio, 'big'); }
         // Under the fire the boss is burnt black. It stands there for a moment, then comes apart from the top down
