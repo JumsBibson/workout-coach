@@ -448,6 +448,14 @@ function viewMate() {
 }
 // A partner's link can arrive before this person has set up, so it waits until they have.
 const INBOX = 'workout-coach:mate';
+// The links in the emails open the app with ?mode= and a code that works once. The code is taken out of the address straight away.
+function takeMail() {
+  const q = new URLSearchParams(location.search), code = q.get('oobCode'), mode = q.get('mode'), reset = mode === 'resetPassword';
+  if (!code || !(reset || ['verifyEmail', 'verifyAndChangeEmail', 'recoverEmail'].includes(mode))) return;
+  history.replaceState(null, '', location.pathname + location.hash); if (!Cloud.ready()) return;
+  const a = ui.acct = { m: reset ? 'newpass' : 'confirm', code, mode, email: '', say: '', busy: reset };
+  if (reset) Cloud.linkFor(code).then(email => { a.email = email; }, e => { a.say = Cloud.explain(e); a.dead = e.code !== 'OFFLINE' && e.status < 500; }).finally(() => { a.busy = false; if (ui.acct === a) render(); });
+}
 function takeLink() {
   if (!location.hash.startsWith('#mate=')) return;
   const m = F.readMate(location.hash); history.replaceState(null, '', location.pathname + location.search);
@@ -713,6 +721,8 @@ function viewAccount() {
       <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Sign up')}</form>${go('in', 'I already have an account')}`,
     in: () => `<h1>Sign in</h1><form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', 'Sign up instead')}`,
     forgot: () => `<h1>Reset password</h1><form class="stack"><p class="dim">We'll email you a link to choose a new one.</p>${email}${say}${main('Email me a link')}</form>${go('in', 'Back to sign in')}`,
+    newpass: () => `<h1>New password</h1>${q.dead ? `${say}${go('forgot', 'Email me a new link')}` : `<form class="stack"><p class="dim">${q.email ? `For <span style="overflow-wrap:anywhere">${esc(q.email)}</span>` : 'Choose a new password.'}</p>${pass('New password, 8 or more characters', 'new-password')}${say}${main('Save password')}</form>`}`,
+    confirm: () => `<h1>${q.mode === 'recoverEmail' ? 'Undo email change' : 'Confirm your email'}</h1>${q.dead ? say : `<form class="stack"><p>${q.mode === 'recoverEmail' ? 'Go back to using this email to sign in to +EXP.' : 'Press the button to confirm this email is yours.'}</p>${say}${main(q.mode === 'recoverEmail' ? 'Undo the change' : 'Confirm my email')}</form>`}`,
     delete: () => `<h1>Delete my account</h1><p>This deletes your sign-in and the copy of your log saved online. It can't be undone. The log on this phone stays.</p><form class="stack">${pass('Your password', 'current-password')}${say}${main('Delete my account')}</form>`,
     privacy: () => `<h1>Privacy</h1><div class="card stack">${PRIVACY().map(([h, t]) => `<h2>${h}</h2><p>${t}</p>`).join('')}</div>`,
   }[m]();
@@ -722,7 +732,7 @@ const PRIVACY = () => [
   ['Why you need one', 'The app keeps your log in your account so you can’t lose it. It also works offline once you have signed in.'],
   ['What an account saves', 'Your email, and a copy of what is in the app: name, date of birth, gender, height, weight, goals, injuries, workouts, activities, food choices, notes, and your partner’s details if you add one. Your password is handled by Google and can’t be read by anyone.'],
   ['Why', 'Only to keep your log safe and move it between your phones. It is not sold, used for adverts or shared. It is saved because you agreed to it, and you can stop at any time.'],
-  ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure.`],
+  ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure. The app’s pages come from Cloudflare, who may do the same.`],
   ['Who can see it', 'You, when you are signed in. Other people using the app can’t. The person who runs the app could open it in Firebase, and would only do that to fix a problem or if you ask.'],
   ['Cooking for two', 'If you send your partner link while signed in, a small extra copy of what is in the link, and how much of each week’s training you have finished, is kept up to date online for matched meals and the team boss. Only someone signed in with that link can read it. It is deleted when you stop cooking for two or delete your account.'],
   ...(Remind.can ? [['Reminders', 'If you turn on workout reminders, a notification address for your phone and the times to send them are kept with Cloudflare, who may handle them outside Australia. Your name, email and workouts are not. They are deleted when you turn reminders off.']] : []),
@@ -732,6 +742,17 @@ const PRIVACY = () => [
 ];
 async function accountForm() {
   const q = ui.acct; if (!q || q.busy) return;
+  if (q.code) {
+    const word = $('#ap')?.value ?? '', no = t => { q.busy = false; q.say = t; if (ui.acct !== q) return; render(); if ($('#ap')) $('#ap').value = word; };
+    if (q.m === 'newpass' && word.length < 8) return no('Use 8 or more characters for your password.');
+    q.busy = true; q.say = ''; render();
+    try {
+      if (q.m === 'newpass') { const r = await Cloud.newPassword(q.code, word); if (ui.acct !== q) return; ui.acct = { m: 'in', email: r.email || q.email, say: '' }; render(true); return toast('Password saved. Sign in with your new one.'); }
+      await Cloud.confirmEmail(q.code); if (ui.acct !== q) return;
+      ui.acct = null; render(true); toast(q.mode === 'recoverEmail' ? 'Done. Your old email is back. Change your password too, if this wasn’t you.' : 'Thanks, your email is confirmed.');
+    } catch (e) { q.dead = ['EXPIRED_OOB_CODE', 'INVALID_OOB_CODE'].includes(e.code); no(Cloud.explain(e)); }
+    return;
+  }
   const email = $('#am')?.value.trim() ?? '', pass = $('#ap')?.value ?? '', bad = t => { q.email = email; q.say = t; const p = pass, g = $('#ag')?.checked; render(); if ($('#ap')) $('#ap').value = p; if ($('#ag')) $('#ag').checked = !!g; };
   if ($('#am') && !/^\S+@\S+\.\S+$/.test(email)) return bad('Enter your email.');
   if ($('#ap') && !pass) return bad('Enter your password.');
@@ -1450,8 +1471,8 @@ window.addEventListener('storage', e => { if (e.key === KEY || e.key === null) l
 window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') { Cloud.load(); if (!ui.acct) render(); } });
 window.addEventListener('online', () => { Cloud.sync(); pair(); });
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
-if (left && !state.onboarded && !Cloud.account() && navigator.onLine) location.replace(HOME + location.hash); // new here: start at the new address
-takeLink(); render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
+if (left && !state.onboarded && !Cloud.account() && navigator.onLine) location.replace(HOME + location.search + location.hash); // new here: start at the new address
+takeMail(); takeLink(); render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {

@@ -234,3 +234,8 @@ test('a finished session adds up its weight', () => {
   assert.deepEqual(C.lifted([[{ unit: 'kg' }, s], [{ unit: 'hand' }, [{ w: 20, r: 10 }]], [{ unit: 'stack' }, s], [{ unit: 'body' }, [{ w: 0, r: 8 }]], [{ unit: 'reps' }, [{ w: 0, r: 12 }]]]), 1200);
   assert.deepEqual(C.lifted([]), 0);
 });
+test('the links in emails use a code once and never leave it in the address', async () => {
+  const { readFileSync } = await import('node:fs'), app = readFileSync(new URL('../app.js', import.meta.url), 'utf8'), take = app.slice(app.indexOf('function takeMail()'), app.indexOf('function takeLink()'));
+  assert.ok(take.indexOf('history.replaceState') > 0 && take.indexOf('history.replaceState') < take.indexOf('Cloud.linkFor')); assert.ok(!take.includes('confirmEmail'), 'confirming waits for a press, so mail scanners cannot use the link up');
+  assert.ok(app.indexOf('\ntakeMail(); takeLink(); render();') > 0);
+});
