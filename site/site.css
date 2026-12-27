@@ -52,7 +52,12 @@ h3 { font-size: 17px; line-height: 1.5; }
 
 /* The gym */
 .soon { position: relative; overflow: hidden; background: #1a0d0f; } .soon .wrap { display: grid; grid-template-columns: 548px 1fr; gap: 56px; align-items: center; }
-.gym { position: relative; width: 100%; max-width: 548px; } .gym > img:first-child { width: 100%; height: auto; } .gym .flex { position: absolute; left: 50%; bottom: 5%; width: 38%; height: auto; translate: -50%; } .soon .btn { margin-top: 28px; } .soon p { margin-top: 16px; max-width: 34ch; }
+.gym { position: relative; width: 100%; max-width: 548px; overflow: hidden; container-type: inline-size; } .gym > img:first-child { width: 100%; height: auto; } .gym > img + img { --g: calc(100cqw / 137); position: absolute; width: calc(var(--w) * var(--g)); height: auto; }
+.lift { bottom: calc(9 * var(--g)); translate: -50%; } .him { left: 34%; } .her { left: 67%; }
+/* The bosses take turns: eight of them, 4.5 seconds each */
+.peek { animation: 36s steps(1) calc(var(--i) * 4.5s) infinite backwards; } .left, .right { bottom: calc(24 * var(--g)); }
+.left { left: 0; --out: -170% 0; --in: calc(-100% + 16 * var(--g)) 0; scale: -1 1; rotate: 32deg; transform-origin: 50% 100%; animation-name: peek; } .right { right: 0; --out: 170% 0; --in: calc(100% - 16 * var(--g)) 0; rotate: -32deg; transform-origin: 50% 100%; animation-name: peek; } .below { left: 50%; bottom: 0; --out: -50% 100%; --in: -50% calc(100% - 27 * var(--g)); animation-name: peek; } .peek { translate: var(--out); }
+@keyframes peek { 0% { translate: var(--out); animation-timing-function: steps(9); } 1.3% { translate: var(--in); } 7% { translate: var(--in); animation-timing-function: steps(6); } 7.7%, 100% { translate: var(--out); } } .soon .btn { margin-top: 28px; } .soon p { margin-top: 16px; max-width: 34ch; }
 footer { padding: 40px 0 56px; background: #0b0824; } footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 34px; }
 
 /* Privacy and deleting an account */
@@ -65,4 +70,4 @@ footer { padding: 40px 0 56px; background: #0b0824; } footer .wrap { display: fl
   .moon { right: 4%; } .btn { width: 100%; padding-inline: 8px; font-size: 14px; } .go { flex-direction: row; justify-content: flex-start; margin-top: 20px; gap: 20px; }
 }
 @media (max-width: 480px) { .btn { font-size: 12px; } .line-up { gap: 34px 14px; } .line-up h3 { font-size: 13px; } .line-up img { width: 112px; height: 112px; } .bag li { grid-template-columns: 96px 1fr; gap: 16px; } .bag img, .bag .pair { width: 96px; height: 96px; } .days { gap: 5px; } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .strip, .foe { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .strip, .foe, .peek { animation: none; } .peek:nth-child(3) { translate: var(--in); } }
