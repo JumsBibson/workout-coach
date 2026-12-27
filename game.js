@@ -1,6 +1,7 @@
 // The end-of-week bonus games. None of them can be lost: a better score only means more bonus EXP.
 import { sprite, foeArt, SKINS, HAIRS } from './sprites.js';
 import { pix, prop, hd16, FOODS, BAG, POW, GLOVE, BELL, DISC, COIN, BIN, HYDRANT, CRATE, SIGN, SHOE, CROSSED, DOUBLE, SHIELD, BALL, BOT, DRONE, DISKS, HOLDS, FRUIT, CLOCK, BBALL, BOARD, HOOP, PUCK, PADS, TARGET } from './loot.js';
+import { cutin, auras, CHARGE } from './cutin.js';
 import { TUNES, startTune, fanfare, thump, musicOn, setMusic } from './music.js';
 
 const $ = s => document.querySelector('#game ' + s);
@@ -518,10 +519,18 @@ const PLAY = {
     if (rally) rally.hidden = true; if (blazeP) { blazeP.hidden = true; st.insertBefore(blazeP, me); }
     const part = (k, a, b) => Math.max(0, Math.min(1, (k - a) / (b - a))), hop = (k, a, b) => Math.sin(part(k, a, b) * Math.PI) * lift, turnAt = (k, a, b) => (k < a ? 0 : k < a + .08 ? 1 : k < b - .1 ? 2 + Math.floor((k - a - .08) / .065) % 6 : k < b ? 8 : 0);
     const trail = (el, k, a, b, x, y, w, flip) => { if (!el) return; el.hidden = k < a || k > b - .1; const back = Math.floor((k - a - .08) / .065) % 6, left = (back === 2 || back === 3) !== flip; put(el, x + w * (left ? .16 : .44), Math.max(0, y + w * .02), left ? 'scaleX(-1)' : ''); };
+    // First both of them power up, with their faces on a banner over the lanes
+    let power = 0, banner = null, glow = null, bannerEl = null, glowEl = null, stageOf = 0; const SHIRTS = ['#f04450', '#fc9c3c'];
+    const charging = dt => { power += dt;
+      if (!banner) { const st8 = H16 ? H16.kind : '8', bh = Math.min(floor - top - 8, Math.round(W * .66)); bannerEl = node('', 'cutin'); banner = cutin(bannerEl, W, bh, [look, partner[0]], SHIRTS, st8); put(bannerEl, 0, top + (floor - top - bh) / 2); glowEl = node('', 'aura'); st.insertBefore(glowEl, blaze || me); glow = auras(glowEl, W, top, st8); tap.forEach(b => { b.style.visibility = 'hidden'; }); say('Powering up...'); sound([131, 165, 196, 247], .16, .05); }
+      const at = power < .85 ? 0 : power < 1.55 ? 1 : 2; if (at > stageOf) { stageOf = at; thump(audio, 'big'); buzz(40); sound(at === 1 ? [392, 494, 587] : [523, 659, 784, 1047], .05); if (at === 1) { rally.hidden = false; say('TEAM ATTACK!'); } }
+      banner(power); const j = Math.floor(power / .05) % 2 * (at ? 2 : 1); put(me, from + j, top - wide - 6); put(ally, homeP - j, top - wideP - 6); glow(power, [[from + wide * .5, top - 4, wide * .95, size * 1.12], [homeP + wideP * .5, top - 4, wideP * .95, size * 1.12]]); foe.classList.toggle('ouch', at > 1); st.style.translate = at > 1 ? `${Math.round(rand(-2, 2))}px ${Math.round(rand(-2, 2))}px` : '';
+      if (power >= CHARGE) { bannerEl.remove(); glowEl.remove(); tap.forEach(b => { b.style.visibility = ''; }); st.style.translate = ''; } };
     const duo = dt => {
+      if (power < CHARGE) return charging(dt);
       ko += dt * (hitIt && !down ? SLOW : 1); if (hitIt) real += dt; const k = ko, T = TOGETHER, half = W - big / 2; let shake = 0;
       const smack = (y, notes) => { thump(audio, 'big'); buzz(50); flash(half, y); sound(notes, .05); jolt = .14; };
-      if (struck === 0) { struck = 1; rally.hidden = false; sound([392, 523, 659, 784], .06); say('TEAM ATTACK!'); }
+      if (struck === 0) { struck = 1; }
       if (k >= .62 && struck === 1) { struck = 2; hp = 2; bar(.02); smack(top - big * .45, [523, 659]); say(`${partner[1]} launches it!`); }
       if (k >= .95 && struck === 2) { struck = 3; hp = 1; bar(.01); smack(top - big * .75, [659, 880]); say('You hit it again!'); }
       if (k >= T && !hitIt) { hitIt = true; hp = 0; bar(0); smack(top - big * .45, [784, 1047, 1319]); buzz(90); say('TOGETHER!'); st.classList.add('slow'); tune.speed(.5); }
@@ -535,7 +544,7 @@ const PLAY = {
       const u = part(k, T, T + AIR), v = part(k, T + AIR, T + AIR + .3), low = toss * .4, w = part(k, .95, T), h = k < .95 ? low * Math.sin(part(k, .62, .95) * Math.PI / 2) : k < T ? low * (1 - w) + 4 * w * (1 - w) * toss * .55 : 4 * u * (1 - u) * toss + 4 * v * (1 - v) * 18, turn = Math.round((k < T ? -24 * part(k, .62, .8) - 336 * w : u * 450) / 15) * 15;
       foe.classList.toggle('ouch', k >= .62); if (hitIt && u >= 1 && !down) { down = 1; st.classList.remove('slow'); tune.speed(1); thump(audio, 'big'); buzz([60, 30, 60]); dust(); } put(foe, W - big - 4, top - big - 6 + (hitIt ? flat * u : 0) - h, `rotate(${turn}deg)`);
       jolt -= dt; if (jolt > 0 || (hitIt && real < .25)) shake = 3; if (hitIt && u >= 1 && v < 1) shake = 4; st.style.translate = shake ? `${Math.round(rand(-shake, shake))}px ${Math.round(rand(-shake, shake))}px` : '';
-      if (k > T + 4.38) { st.style.translate = ''; finish(good / ((notes.length + raids.length) * .9), 'TEAM ATTACK! ' + stage.boss[0] + ' is beaten!'); }
+      if (k > T + 4.38) { st.style.translate = ''; finish(good / ((notes.length + raids.length) * .9), `${stage.boss[0]} is beaten!`); }
     };
     const finale = dt => {
       if (ally) return duo(dt);

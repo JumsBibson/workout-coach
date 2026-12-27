@@ -189,6 +189,10 @@ KM.update(plate2x='glove',platex='iron')
 OWN=dict(squat=dict(f=[fr(38,6,(5.4,43),(15,27.6),(13.4,33.6),26.6,1),fr(41,7,(10,43.4),(15,30.6),(13.4,36.6),29.6,1),fr(44.6,7,(13,43.6),(15,34.2),(13.4,40),33.2,1)],front=1,pp=1),
  flex=dict(f=[fr(38,5.4,(5,43),(18,24),(15.6,31)),fr(38,5.4,(5,43),(15.4,23),(15.8,30.4)),fr(38.6,5.4,(5.2,43),(14.6,21.4),(16.4,29.4)),fr(38,5.4,(5,43),(15.4,23),(15.8,30.4))],front=1,pp=0))
 OWN['trap-bar']=dict(f=[fr(43.6,6,(9,44),(11,46),(10,40),46),fr(40.6,6,(7.4,43.6),(11,43),(10.4,37),43),fr(38,5.4,(5,43),(10.4,40.6),(10.6,35),40.6)],front=1,pp=1)
+# Winning: feet apart, facing you, one fist on the hip and the other thrown straight up
+def win(hy,up,elbow): d=fr(hy,6.4,(5.8,43.4),(6.4,hy-1.4),(13.4,hy-3.6));d.update(W=inv(-up[0],up[1]),E=inv(-elbow[0],elbow[1]));return d
+OWN['win']=dict(f=[win(38,(12,38.4),(11.8,32.8)),win(38.8,(13.4,28.4),(15,34.6)),win(37.6,(10.4,3.4),(11.6,17)),win(38.2,(10.4,4.6),(11.8,18))],front=1,pp=0)
+OWN['icewin']=dict(f=[dict(q,ice=1) for q in OWN['win']['f']],front=1,pp=0)
 if __name__=='__main__':
     J=dict(json.load(open('moves.json')),**OWN);only=sys.argv[3].split(',') if len(sys.argv)>3 else None;jobs=[(g,k) for g in('man','fem') for k in J if not only or k in only]
     for g,k in jobs[int(sys.argv[1])::int(sys.argv[2])]:
