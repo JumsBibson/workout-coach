@@ -10,3 +10,6 @@
 !/icons/**
 !/hd
 !/hd/**
+!/site
+!/site/**
+/site/worker.js

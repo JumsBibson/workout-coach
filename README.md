@@ -30,6 +30,10 @@ Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit
 | `sprites.js` | Pixel figure: poses for each exercise, look options, outfits and backgrounds with the level that unlocks each |
 | `sw.js` | Offline cache, updates, and the rest alert when the app is closed |
 
+## The website
+
+`site/` holds the page at plusexp.com. `site/worker.js` shows it there and the app everywhere else. `node tools/site/art.mjs` remakes its pictures.
+
 ## Accounts
 
 The app is invite only. To invite someone, add their email in Firebase (Authentication, Users, Add user) with any long password, then send them the link. They press "I have an invite" and get an email to choose their own password. With "Email enumeration protection" off (same Firebase page) the app says so when an email hasn't been invited; with it on, Google never tells the app. The lock is the Firebase setting Authentication, Settings, User actions, "Enable create (sign-up)", which must stay unticked. To open the app to everyone, tick it and set `INVITE` to false in `config.js`.

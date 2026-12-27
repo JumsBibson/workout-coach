@@ -11,3 +11,9 @@
 /
   ! Cache-Control
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+/site/
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/site/privacy
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
