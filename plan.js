@@ -23,6 +23,7 @@ export const SPORTS = {
   running: { name: 'Running', hard: true, legs: true }, cycling: { name: 'Cycling', hard: true, legs: true }, swimming: { name: 'Swimming', hard: true }, tennis: { name: 'Tennis', hard: true, legs: true },
   basketball: { name: 'Basketball', hard: true, legs: true }, boxing: { name: 'Boxing', hard: true }, golf: { name: 'Golf' }, hiking: { name: 'Hiking', legs: true },
 };
+export const EXP_EACH = 50, MINI_EXP = 100, BOSS_EXP = 300; // for someone with no workouts: what an activity earns, and how much of that opens a mini game and a boss fight
 export const ANY_WEEK = 3; // activities that fill a week for someone with no workouts who picked no days
 export const poseOf = id => SPORTS[id].pose || id;
 export const cleanText = (v, max) => typeof v === 'string' ? v.replace(/'/g, '’').replace(/&/g, ' and ').replace(/[<>"`\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max).trim() : '';
@@ -209,7 +210,7 @@ export const listOf = areas => areas.map(s => SORE[s].toLowerCase()).join(', ').
 export function reasons(a, plan) {
   const r = [], c = calories(a), n = a.days.length;
   const food = a.goal === 'lose' && !c.cut ? 'Food is set to keep your weight steady rather than lose, which is the safer choice for your age or weight.' : `About ${c.kcal} calories and ${c.protein} g protein a day.`;
-  if (a.mode === 'moves') return ['No workouts to follow. Just tick off what you do.', Object.values(a.sportDays).some(d => d.length) ? 'Do everything you planned for the week to level up.' : `Do any ${ANY_WEEK} activities in a week, on any days, to level up.`, Object.values(a.sportDays).some(d => d.length) ? 'Meals follow your week, with more food on harder days.' : 'Tick something off and that day gets more food to match.', food];
+  if (a.mode === 'moves') return ['No workouts to follow. Just tick off what you do.', Object.values(a.sportDays).some(d => d.length) ? 'Do everything you planned for the week to level up.' : `Do any ${ANY_WEEK} activities in a week, on any days, to level up.`, Object.values(a.sportDays).some(d => d.length) ? 'Meals follow your week, with more food on harder days.' : 'Tick something off and that day gets more food to match.', `Every activity is ${EXP_EACH} EXP. Each ${MINI_EXP} opens a mini game, and each ${BOSS_EXP} opens a boss fight and a chest.`, food];
   if (a.mode === 'own') {
     const areas = sparing(a), hit = [...new Set(Object.values(plan.ex).flat().map(e => e.id))].filter(id => [...LIB[id].avoid].some(t => areas.includes(t))), doc = (a.hurt || []).filter(h => matchInjury(h).doctor);
     r.push(`${n} training day${n > 1 ? 's' : ''} a week, set up your way.`, 'Hit the top of your reps on every set and the weight goes up next time.', 'Every workout starts with a warm-up to match.');

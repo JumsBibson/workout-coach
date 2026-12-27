@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as L from '../loot.js';
 import * as C from '../coach.js';
+import { PROGRAM, useProgram } from '../program.js';
 import { cleanLook, sprite, LOOK } from '../sprites.js';
 
 test('art is complete and every row lines up', () => {
@@ -95,4 +96,26 @@ test('the app and the games import every piece of shared art they use', async ()
 test('every game ends with the victory music', () => {
   const end = readFileSync(new URL('../game.js', import.meta.url), 'utf8').match(/const finish = [\s\S]*?\n    \/\//)[0];
   assert.match(end, /if \(win\)/); assert.match(end, /\n\s*cheer\(/);
+});
+test('with workouts: a mini game halfway through the week, and only a boss at the end', () => {
+  useProgram(null); const s = { ...C.emptyState(), planFrom: '2027-01-04' }, now = '2027-01-08', log = (d, w) => s.sessions.push({ id: d, date: d, workout: w, done: true, entries: PROGRAM[w].ex.map(e => ({ id: e.id, sets: [], done: true })) });
+  assert.equal(C.keepQuest(s, now), false); assert.equal(C.nextMini(s, now), null); const days = [...Array(7)].map((_, i) => C.addDays('2027-01-04', i)).filter(d => PROGRAM[C.planFor(s, d)]);
+  log(days[0], C.planFor(s, days[0])); assert.equal(C.nextMini(s, now), null); log(days[1], C.planFor(s, days[1]));
+  const m = C.nextMini(s, now); assert.equal(m.week, '2027-01-04'); assert.equal(C.bossesWaiting(s), 0); s.minis[m.week] = .8; assert.equal(C.nextMini(s, now), null);
+  for (const d of days.slice(2)) log(d, C.planFor(s, d)); assert.equal(C.bossesWaiting(s), 1); assert.equal(C.miniScore(s, C.nextStage(s, now)), .8);
+  s.games['2027-01-04'] = [50, null]; assert.equal(C.bossesWaiting(s), 0); assert.equal(C.nextMini(s, now), null);
+  const late = structuredClone(s); late.games = {}; late.minis = {}; assert.equal(C.nextMini(late, '2027-01-12').week, '2027-01-04', 'not lost if the week ends first');
+});
+test('activities only: every 100 EXP is a mini game and every 300 a boss, whatever the week', () => {
+  useProgram({ ex: {}, week: Array(7).fill('rest') }); assert.ok(C.noLifts());
+  const s = { ...C.emptyState(), planFrom: '2026-12-01', banked: ['2026-12-07'], games: {} }, now = '2027-01-06'; assert.equal(C.keepQuest(s, now), true); assert.deepEqual(s.quests, { '2027-01-04': '' }); assert.equal(C.keepQuest(s, now), false);
+  assert.equal(C.bossesWaiting(s), 1, 'a boss earned before is still there'); s.games['2026-12-07'] = [50, null]; assert.equal(C.bossesWaiting(s), 0);
+  const tick = d => { (s.act.pilates ||= {})[d] = true; }; tick('2027-01-03'); assert.equal(C.quest(s).xp, 0); tick('2027-01-04'); assert.equal(C.nextMini(s, now), null); assert.equal(C.quest(s).toMini, 50); tick('2027-01-05'); tick('2027-01-06');
+  assert.ok(C.weekProgress(s, now).full); assert.equal(C.bossesWaiting(s), 0, 'a full week alone is not a boss'); assert.equal(C.progress(s).level, 3);
+  const m = C.nextMini(s, now); assert.ok(m.quest); s.minis[m.week] = 1; assert.equal(C.nextMini(s, now), null); tick('2027-01-07'); const m2 = C.nextMini(s, now); assert.notEqual(m2.week, m.week); assert.notEqual(m2.id, m.id); s.minis[m2.week] = .5;
+  tick('2027-01-08'); tick('2027-01-09'); assert.equal(C.quest(s).bosses, 1); const b = C.nextStage(s, now); assert.ok(b.quest); assert.equal(C.miniScore(s, b), .75); const p = C.bossPower(s, b.week, true); assert.equal(p.power, 300); assert.ok(p.real);
+  const other = structuredClone(s); s.games[b.week] = [50, null]; assert.equal(C.bossesWaiting(s), 0); assert.equal(C.bossesWaiting(C.merge(other, s)), 0); delete s.act.pilates['2027-01-09']; assert.equal(C.bossesWaiting(s), 0);
+  const back = C.validate(JSON.parse(JSON.stringify(s))); assert.deepEqual([back.minis, back.quests], [s.minis, s.quests]); assert.deepEqual(C.validate({ ...s, minis: { x: 1, '2027-01-04': 9 }, quests: { '2027-01-04': 'no' } }).minis, {});
+  useProgram(null); assert.equal(C.keepQuest(s, '2027-01-20'), true); assert.deepEqual(s.quests, { '2027-01-04': '2027-01-20' }); assert.equal(C.quest(s).on, false);
+  tick('2027-01-22'); assert.equal(C.quest(s).xp, 250); assert.equal(C.bossesWaiting(s), 0);
 });

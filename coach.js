@@ -1,6 +1,6 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
-import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME, ANY_WEEK } from './plan.js';
+import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME, ANY_WEEK, EXP_EACH, MINI_EXP, BOSS_EXP } from './plan.js';
 import { LOOT, PRICE, TEAM, EGGS, EGG, eggChance, stageFor, kitchen, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
 import { baseTargets, cleanFood, cleanMate, okLink } from './meals.js';
@@ -169,7 +169,7 @@ export function targetFor(state, e) {
 }
 
 /* ---------- EXP and levels: always worked out from the log, so unticking takes them back ---------- */
-export const XP = { set: 10, activity: 50, week: 200 };
+export const XP = { set: 10, activity: EXP_EACH, week: 200 };
 const everySession = state => [...state.sessions.filter(s => s.done), ...(state.active ? [state.active] : [])];
 export function setsDone(state, s, base) {
   const en = entryFor(s, base), need = setCount(base, s.light);
@@ -221,9 +221,40 @@ export function buy(state, item) {
   const price = PRICE[LOOT[item]?.[1]]; if (!price || ownedLoot(state).includes(item) || coins(state) < price) return false;
   state.bought[item] = price; return true;
 }
-export const stagesWaiting = state => fullWeeks(state).filter(w => !state.games?.[w]).sort();
+// With workouts, a full week is a boss and half of one is a mini game, both kept under that Monday.
+// Without any, activity EXP opens them instead. state.quests is { first day: last day, or '' while it is still going }, and what it opens is kept under the day it was played, never a Monday, so the two can't be mixed up.
+const runs = state => Object.entries(state.quests || {});
+export function keepQuest(state, today) { // starts when there are no workouts to follow, and stops when there are
+  const open = runs(state).filter(([, to]) => !to).map(([from]) => from), m = monday(today); state.quests ||= {};
+  if (!noLifts()) { for (const from of open) state.quests[from] = today; return open.length > 0; }
+  if (open.length) return false; const own = state.games?.[m] || state.banked?.includes(m); // this week already has a boss of its own
+  state.quests[!own ? m : today > m ? today : addDays(m, 1)] = ''; return true;
+}
+const played = o => Object.keys(o || {}).filter(d => monday(d) !== d).sort(), freeDay = (o, today) => { let d = today; while (monday(d) === d || o?.[d]) d = addDays(d, 1); return d; };
+const questActs = state => Object.entries(state.act || {}).flatMap(([id, days]) => Object.keys(days).filter(d => runs(state).some(([from, to]) => d >= from && (!to || d <= to))).map(d => [d, id])).sort();
+export function quest(state) {
+  const xp = questActs(state).length * XP.activity, left = (each, done) => Math.max(0, Math.floor(xp / each) - played(done).length);
+  return { on: noLifts() && runs(state).some(([, to]) => !to), xp, minis: left(MINI_EXP, state.minis), bosses: left(BOSS_EXP, state.games), toMini: MINI_EXP - xp % MINI_EXP, toBoss: BOSS_EXP - xp % BOSS_EXP };
+}
+export const stagesWaiting = state => fullWeeks(state).filter(w => !state.games?.[w] && !runs(state).some(([from, to]) => w >= from && (!to || w < monday(to)))).sort();
+export const bossesWaiting = state => stagesWaiting(state).length + quest(state).bosses;
 export function nextStage(state, today) {
-  const week = stagesWaiting(state)[0] || monday(today); return { ...stageFor(Object.keys(state.games || {}).length, state.mate && kitchen(week)), week };
+  const n = Object.keys(state.games || {}).length, week = stagesWaiting(state)[0], q = quest(state);
+  if (!week && (q.on || q.bosses)) return { ...stageFor(n), week: freeDay(state.games, today), quest: true };
+  return { ...stageFor(n, state.mate && kitchen(week || monday(today))), week: week || monday(today) };
+}
+// The next mini game that can be played, or null. A week's one stays open until its boss is beaten.
+export function nextMini(state, today) {
+  const wait = stagesWaiting(state), n = Object.keys(state.games || {}).length, m = monday(today), q = quest(state);
+  const half = !q.on && !wait.includes(m) && !state.games?.[m] && (p => p.total > 0 && p.done * 2 >= p.total)(weekProgress(state, m)), weeks = [...wait, ...(half ? [m] : [])], i = weeks.findIndex(w => state.minis?.[w] === undefined);
+  if (i >= 0) return { ...stageFor(n + i, state.mate && kitchen(weeks[i])), week: weeks[i] };
+  if (!q.minis) return null; const past = played(state.minis), dash = state.mate && !past.some(d => monday(d) === m) && kitchen(m);
+  return { ...stageFor(past.length, dash), week: freeDay(state.minis, today), quest: true };
+}
+// How well the mini games before this boss went, from 0 to 1. It makes the first hit harder and the chest better.
+export function miniScore(state, s) {
+  if (!s.quest) return state.minis?.[s.week] ?? 0;
+  const per = BOSS_EXP / MINI_EXP, i = played(state.games).length * per, l = played(state.minis).slice(i, i + per).map(d => state.minis[d]); return l.length ? l.reduce((a, b) => a + b) / l.length : 0;
 }
 export function rollChest(state, score, rnd, sure) {
   let empties = sure ? 2 : 0; for (const w of Object.keys(state.games).sort().reverse()) { if (state.games[w][1]) break; empties++; }
@@ -232,8 +263,8 @@ export function rollChest(state, score, rnd, sure) {
 // A boss is fought with what you actually trained that week. Each exercise is an attack in one of four lanes: push, pull, legs, or core and activities. New bests are critical hits.
 const LANE = [new Set('bench db-bench chest-press decline dips incline-db pushup inc-pushup close-pushup ohp db-press pike lateral band-lateral pushdown db-tri incline-bar pec-fly db-fly machine-press cable-lateral cable-tri skull'.split(' ')), new Set('cs-row cable-row db-row band-row superman pullup pulldown band-pulldown curl band-curl face-pull rear-fly pull-apart bar-row machine-row chinup close-pulldown rev-fly hammer bar-curl cable-curl'.split(' ')), null, new Set('crunch knee-raise dead-bug floor-crunch leg-raise'.split(' '))];
 export const laneOf = id => { const i = LANE.findIndex(l => l?.has(id)); return i < 0 ? 2 : i; };
-export function bossPower(state, week) {
-  const on = d => monday(d) === week, real = [...finished(state), ...(state.active ? [state.active] : [])], mine = real.filter(s => on(s.date)), acts = Object.entries(state.act).flatMap(([id, d]) => Object.keys(d).filter(on).map(() => id)).filter(id => SPORTS[id]);
+export function bossPower(state, week, forQuest) {
+  const lately = forQuest && questActs(state).slice(-BOSS_EXP / XP.activity), on = d => !lately && monday(d) === week, real = [...finished(state), ...(state.active ? [state.active] : [])], mine = real.filter(s => on(s.date)), acts = (lately ? lately.map(x => x[1]) : Object.entries(state.act).flatMap(([id, d]) => Object.keys(d).filter(on).map(() => id))).filter(id => SPORTS[id]);
   const bw = latestWeight(state) ?? 75, moves = new Map(), top = (list, id) => { const e = LIB[id], sets = list.flatMap(s => s.entries.filter(x => x.id === id).flatMap(x => x.sets.filter(y => y.r > 0))); return sets.length ? strength(e, sets, bw) : null; };
   for (const s of mine) for (const en of s.entries) { const id = en.id; if (!LIB[id] || !(en.sets.length || en.done) || moves.has(id)) continue; const was = top(real.filter(x => x.date < week), id), now = top(mine, id); moves.set(id, { pose: id, name: LIB[id].name, lane: laneOf(id), gold: was !== null && now > was + 1e-6 }); }
   for (const id of new Set(acts)) moves.set('act:' + id, { pose: poseOf(id), name: SPORTS[id].name, lane: 3, gold: false });
@@ -462,7 +493,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
@@ -479,7 +510,8 @@ export function merge(mine, theirs) {
   out.body.push(...theirs.body.filter(t => !mine.body.some(b => b.date === t.date)));
   for (const [id, d] of Object.entries(theirs.act)) out.act[id] = { ...d, ...out.act[id] };
   out.actNotes ||= {}; for (const [id, d] of Object.entries(theirs.actNotes || {})) out.actNotes[id] = { ...d, ...out.actNotes[id] };
-  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'bought']) out[k] = { ...theirs[k], ...out[k] };
+  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'minis', 'quests', 'bought']) out[k] = { ...theirs[k], ...out[k] };
+  for (const [from, to] of runs(theirs)) out.quests[from] ||= to;
   if ((theirs.prizes?.length || 0) > (out.prizes?.length || 0)) { out.prizes = theirs.prizes; if (theirs.team?.link === out.team?.link) out.team = theirs.team; } out.egg ??= theirs.egg; out.team ??= theirs.team;
   if (theirs.badges) out.badges = [...new Set([...(out.badges || []), ...theirs.badges])];
   out.pair ??= theirs.pair; if (!out.dob && theirs.dob) { out.dob = theirs.dob; out.birthday = theirs.birthday; } out.birthday ??= theirs.birthday;
@@ -527,6 +559,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.dob = isDate(raw.dob) && raw.dob > '1900' ? raw.dob : null; if (s.dob) s.birthday = s.dob.slice(5);
   s.badges = Array.isArray(raw.badges) ? raw.badges.filter(b => typeof b === 'string').slice(0, 60) : null;
   s.games = Object.fromEntries(Object.entries(obj(raw.games)).filter(([w, g]) => isDate(w) && Array.isArray(g) && n(g[0], 0, 1000)).map(([w, g]) => [w, [g[0], Object.hasOwn(LOOT, g[1]) ? g[1] : null]]));
+  s.minis = Object.fromEntries(Object.entries(obj(raw.minis)).filter(([w, v]) => isDate(w) && n(v, 0, 1))); s.quests = Object.fromEntries(Object.entries(obj(raw.quests)).filter(([a, b]) => isDate(a) && (b === '' || isDate(b))));
   s.prizes = Array.isArray(raw.prizes) ? raw.prizes.filter(g => Array.isArray(g) && n(g[0], 0, 1000)).slice(0, 500).map(g => [g[0], Object.hasOwn(LOOT, g[1]) ? g[1] : null]) : [];
   s.bought = Object.fromEntries(Object.entries(obj(raw.bought)).filter(([k, p]) => Object.hasOwn(LOOT, k) && n(p, 0, 5000)));
   s.team = raw.team && okLink(raw.team.link) && isDate(raw.team.from) && n(raw.team.won, 0, 1e4) ? { link: raw.team.link, from: monday(raw.team.from), won: Math.floor(raw.team.won) } : null; s.egg = n(raw.egg, 0, EGGS - 1) ? Math.floor(raw.egg) : null;

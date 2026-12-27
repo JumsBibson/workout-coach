@@ -113,7 +113,7 @@ export const PADS = ['..nnnn.........wwwwww.', '.nnnnnn........wrrrrw.', '.nnNnn
 export const TARGET = ['...rrrr...', '.rrwwwwrr.', '.rwwyywwr.', 'rwwwyywwwr', 'rwyyyyyywr', 'rwwyyyywwr', 'rwwyyyywwr', '.rwywwywr.', '.rrwwwwrr.', '...rrrr...'];
 export const FOODS = ['.oooo oowoo ooooo ggggg rrrrr NNNNN ooooo .oooo', '..... wwwww wwwww wwwyy wwyyy wwwyy wwwww .wwww', '...gg .gglg gglgg grggg wwwww Wwwww .wwww ..www', '..... ..W.W ...W. wwwww wNNNN wwwww wwwww .wwww', '.OOOO OyyyO yyryy yyyyy .yyry .yyyy ..yyy ....y'].map(M);
 
-// Every week ends the same way: a quick warm-up game, then a boss. The warm-ups come round in this order.
+// The mini games, played halfway through the week. They come round in this order. A boss ends the week.
 export const GAMES = [
   ['run', 'Street run', 'Run the city streets. Tap Jump, Slide or Punch when it lights up, to clear what is in the way. Grab coins as you go. It gets faster!'],
   ['rope', 'Skipping rope', 'Tap each move as it lights up, before the rope comes round: jump, left foot, right foot, cross and double. It gets faster as you go.'],
