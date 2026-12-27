@@ -719,7 +719,7 @@ function viewAccount() {
   const body = {
     up: () => `<h1>Sign up</h1><p class="dim">You need a free account to use the app. Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
       <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Sign up')}</form>${go('in', 'I already have an account')}`,
-    in: () => `<h1>Sign in</h1><form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', 'Sign up instead')}`,
+    in: () => `<h1>Sign in</h1>${moving() && !left ? `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>${iphone && !installed() ? `On an iPhone, put it on your home screen first. ${howInstall()} Then open it from there and sign in.` : 'Sign in with the same email and password as before, and everything will be here.'}</p></div>` : ''}<form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', 'Sign up instead')}`,
     forgot: () => `<h1>Reset password</h1><form class="stack"><p class="dim">We'll email you a link to choose a new one.</p>${email}${say}${main('Email me a link')}</form>${go('in', 'Back to sign in')}`,
     newpass: () => `<h1>New password</h1>${q.dead ? `${say}${go('forgot', 'Email me a new link')}` : `<form class="stack"><p class="dim">${q.email ? `For <span style="overflow-wrap:anywhere">${esc(q.email)}</span>` : 'Choose a new password.'}</p>${pass('New password, 8 or more characters', 'new-password')}${say}${main('Save password')}</form>`}`,
     confirm: () => `<h1>${q.mode === 'recoverEmail' ? 'Undo email change' : 'Confirm your email'}</h1>${q.dead ? say : `<form class="stack"><p>${q.mode === 'recoverEmail' ? 'Go back to using this email to sign in to +EXP.' : 'Press the button to confirm this email is yours.'}</p>${say}${main(q.mode === 'recoverEmail' ? 'Undo the change' : 'Confirm my email')}</form>`}`,
@@ -915,7 +915,39 @@ function upBar() {
   document.body.classList.toggle('has-up', on); if (el.hidden === !on) return;
   el.hidden = !on; el.innerHTML = on ? '<div class="grow"><b>Update ready</b><p>Refresh to get the latest version. Your log is safe.</p></div><button class="link" data-act="uplater">Later</button><button class="btn main" data-act="update">Refresh</button>' : '';
 }
-const movedCard = () => `<div class="card stack"><h2>+EXP has a new address</h2><p>It’s now at <b>${esc(new URL(HOME).host)}</b>. Your levels, log and prizes are saved to your account and will be there when you sign in.</p><button class="btn main" data-act="moveto">Move to the new address</button></div>`;
+/* ---------- moving to the new address ---------- */
+// The old copy checks the log is saved, then opens the new address with ?moved. The new copy shows a list to work through until the move is finished.
+const GONE = 'workout-coach:gone', MOVING = 'workout-coach:moving', iphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const moving = () => { try { return JSON.parse(localStorage.getItem(MOVING)); } catch { return null; } };
+const keepMoving = o => { try { o ? localStorage.setItem(MOVING, JSON.stringify(o)) : localStorage.removeItem(MOVING); } catch { /* the list just won't be kept */ } };
+const HOLD = `Hold down its icon on your home screen, then choose ${iphone ? 'Remove App or Delete' : 'Uninstall or Remove'}.`;
+const howInstall = () => iphone ? 'Press the Share button, then Add to Home Screen. If you can’t see Share, open this page in Safari first.' : 'Open the browser menu (three dots), then Add to home screen, then Install. If you can’t see that, choose Open in Chrome first.';
+let installer = null; // Android browsers hand over their own install question
+window.addEventListener('beforeinstallprompt', e => { if (!moving()) return; e.preventDefault(); installer = e; render(); });
+window.addEventListener('appinstalled', () => { installer = null; const m = moving(); if (m) { keepMoving({ ...m, in: 1 }); render(); } });
+const movedCard = () => localStorage.getItem(GONE)
+  ? `<div class="card stack"><h2>You’ve moved</h2><p>This is the old +EXP. Use the new one at <b>${esc(new URL(HOME).host)}</b> from now on.</p><p>Once the new one is on your home screen, remove this one. ${HOLD}</p><button class="btn main" data-act="movego">Open the new +EXP</button><button class="link" data-act="moveto">Go through the move again</button></div>`
+  : `<div class="card stack"><h2>+EXP has moved</h2><p>Its new home is <b>${esc(new URL(HOME).host)}</b>. It takes about two minutes to switch, and your levels, log and prizes come with you.</p><ol class="how"><li>We check your log is saved.</li><li>You sign in at the new address with the same email and password.</li><li>You put the new app on your home screen and remove this one.</li></ol><p class="dim">The new app shows you each step.</p><button class="btn main" data-act="moveto">Start the move</button></div>`;
+// The list in the new copy
+function moveSteps() {
+  const m = moving(); if (!m || left) return '';
+  const a = Cloud.account(), inn = !!m.in || installed(), row = (done, title, text, more = '') => `<li class="mv" ${done ? 'data-done' : ''}>${tickBox(done)}<div><b>${title}</b>${done ? '<p class="dim">Done</p>' : `<p>${text}</p>${more}`}</div></li>`;
+  const list = [
+    row(!!a && !a.out, 'Sign in', 'Use the same email and password as before.', '<button class="btn" data-act="acct" data-m="in">Sign in</button>'),
+    row(inn, 'Put +EXP on your home screen', installer ? 'It then opens like any other app.' : howInstall(), installer ? '<button class="btn" data-act="moveinstall">Install</button>' : '<button class="btn" data-act="movein">I’ve done this</button>'),
+    ...(m.bell && Remind.can ? [row(Remind.on(), 'Turn your reminders back on', Notification.permission === 'denied' ? 'Notifications are blocked. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : `You had them at ${esc(m.bell)}.`, Notification.permission === 'denied' ? '' : '<button class="btn" data-act="movebell">Turn on reminders</button>')] : []),
+    row(false, 'Remove the old app', `${HOLD} The old one opens with “You’ve moved” at the top, so you can tell them apart.`, '<button class="btn main" data-act="movedone">All done</button>'),
+  ];
+  return `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>Finish these and you’re all set.</p><ol class="mvs">${list.join('')}</ol><button class="link" data-act="movehide">Hide this list</button></div>`;
+}
+function takeMove() {
+  const q = new URLSearchParams(location.search); if (left || !q.has('moved')) return;
+  history.replaceState(null, '', location.pathname + location.hash); const bell = q.get('bell'), art = q.get('art');
+  if (Object.hasOwn(ARTS, art ?? '') && !localStorage.getItem(ART)) localStorage.setItem(ART, art);
+  keepMoving({ bell: /^([01]\d|2[0-3]):[0-5]\d$/.test(bell || '') ? bell : null });
+  const a = Cloud.account(); if (Cloud.ready() && (!a || a.out)) ui.acct = { m: 'in', email: a?.email || '', say: '' };
+}
 function render(top) {
   if (state.onboarded && !ui.setup && C.keepQuest(state, today())) save(); // activity EXP counts towards games from here on
   upBar();
@@ -932,7 +964,7 @@ function render(top) {
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
-  $('#app').innerHTML = (left && !state.active && ['today', 'more'].includes(ui.tab) ? movedCard() : '') + VIEWS[ui.tab]();
+  $('#app').innerHTML = (!state.active && ['today', 'more'].includes(ui.tab) ? left ? movedCard() : moveSteps() : '') + VIEWS[ui.tab]();
   $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake(); if (ui.walk && ui.tab === 'map') walkOn();
   if (top) scrollTo(0, 0);
@@ -963,7 +995,7 @@ function tellRest(end) {
 const NUDGED = 'workout-coach:notify';
 async function askNotify() {
   const d = $('#dlg'), was = (() => { try { return JSON.parse(localStorage.getItem(NUDGED)) || { n: 0, at: 0 }; } catch { return { n: 0, at: 0 }; } })();
-  if (!canAlert || Notification.permission !== 'default' || !state.onboarded || was.n > 1 || Date.now() - was.at < 12096e5) return;
+  if (moving() || !canAlert || Notification.permission !== 'default' || !state.onboarded || was.n > 1 || Date.now() - was.at < 12096e5) return;
   if (ui.setup || ui.acct || locked() || state.active || d.open || ui.tab !== 'today' || document.visibilityState !== 'visible' || !$('#party').hidden || !$('#scene').hidden) return;
   localStorage.setItem(NUDGED, JSON.stringify({ n: was.n + 1, at: Date.now() }));
   const lifts = !C.noLifts(), days = Remind.can && !C.anyDay(state), list = [...(days ? [lifts ? 'A reminder on your training days' : 'A reminder on your activity days'] : []), ...(lifts ? ['An alert when your rest between sets is over'] : []), 'A message when an update is ready'];
@@ -1364,10 +1396,17 @@ const ACT = {
     toast('Checking your log is saved…'); await Cloud.sync(); const a = Cloud.account();
     if (!a || a.out) return toast('Sign in again under More, then try again.');
     if (a.waiting || a.problem) return toast(a.problem || 'Your log isn’t saved online yet. Try again when you have a signal.');
-    const bell = Remind.on();
-    if (!await ask('Your log is saved online', `At the new address, sign in as ${a.email} with the same password. Then install it from the browser menu, and remove this old one from your phone.${bell ? ' Reminders turn off here, so turn them on again there under More.' : ''}`, 'Open it')) return;
-    if (bell) await quiet(); location.href = HOME;
+    const bell = Remind.on() && Remind.time();
+    if (!await ask('Your log is saved online', `Next, sign in at the new address as ${a.email}, with the same password. It will show you what to do after that.${bell ? ' Reminders turn off here, and you can turn them back on there.' : ''}`, 'Next')) return;
+    if (bell) await quiet(); try { localStorage.setItem(GONE, '1'); } catch { /* only changes the words here */ }
+    render(); location.href = `${HOME}?${new URLSearchParams({ moved: 1, art: artWanted(), ...(bell && { bell }) })}`;
   },
+  movego: () => { location.href = HOME; },
+  moveinstall: async () => { const e = installer; if (!e) return; installer = null; try { e.prompt(); if ((await e.userChoice).outcome === 'accepted') keepMoving({ ...moving(), in: 1 }); } catch { /* the written steps show instead */ } render(); },
+  movein: () => { keepMoving({ ...moving(), in: 1 }); render(); },
+  movebell: async () => { try { toast(await Remind.start(state, moving()?.bell || '07:00') ? 'Reminders on' : 'Notifications were not allowed'); } catch { toast('Reminders aren’t on yet. Try again when you have a signal.'); } render(); },
+  movedone: () => { keepMoving(null); render(true); toast('You’re all moved in. Welcome to the new +EXP!'); },
+  movehide: async () => { if (await ask('Hide this list?', 'You can still use everything. Reminders are under More.', 'Hide')) { keepMoving(null); render(); } },
   share: async () => {
     const url = homeUrl();
     try { if (navigator.share) return await navigator.share({ title: '+EXP Training Master', text: 'Train, earn EXP and level up.', url }); await navigator.clipboard.writeText(url); toast('Link copied'); }
@@ -1472,7 +1511,7 @@ window.addEventListener('storage', e => { if (e.key === 'workout-coach:cloud') {
 window.addEventListener('online', () => { Cloud.sync(); pair(); });
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
 if (left && !state.onboarded && !Cloud.account() && navigator.onLine) location.replace(HOME + location.search + location.hash); // new here: start at the new address
-takeMail(); takeLink(); render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
+takeMove(); takeMail(); takeLink(); render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
