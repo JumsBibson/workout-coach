@@ -28,7 +28,7 @@ h3 { font-size: 17px; line-height: 1.5; }
 .road { bottom: 0; height: calc(30px * var(--px)); background-image: url(img/road.png); background-size: calc(48px * var(--px)); animation: road 2.1s steps(48) infinite; }
 @keyframes far { to { background-position-x: calc(-160px * var(--px)); } } @keyframes near { to { background-position-x: calc(-240px * var(--px)); } } @keyframes road { to { background-position-x: calc(-48px * var(--px)); } }
 .moon { position: absolute; right: 9%; bottom: calc(104px * var(--px)); width: calc(40px * var(--px)); height: auto; }
-.who { position: absolute; bottom: calc(8px * var(--px)); width: calc(43px * var(--px)); height: auto; } .sam { left: max(4%, 50% - 420px); } .foe { right: max(2%, 50% - 420px); animation: tease 5s steps(20) infinite alternate; }
+.who { position: absolute; bottom: calc(8px * var(--px)); width: calc(43px * var(--px)); height: auto; } .sam { left: max(4%, 50% - 420px); } .foe { width: calc(33px * var(--px)); right: max(6%, 50% - 400px); animation: tease 5s steps(20) infinite alternate; }
 @keyframes tease { to { translate: calc(-14px * var(--px)); } }
 .say { position: relative; z-index: 1; }
 .hero h1 { font-size: clamp(64px, 15vw, 148px); line-height: 1; letter-spacing: -.06em; color: var(--gold); text-shadow: .09em .09em 0 var(--red); margin-left: -.04em; }

@@ -11,14 +11,24 @@ mat('goblin','#2c5c30','#38783c','#68b848','#a8e070');mat('steel','#4c587c','#5c
 G_=62;OX=12;OY=10
 def eye(f,x,y,t,m='eye'): f.raw(int(round((x)*K)),int(round((y)*K)),m,t)
 K=B.K_
-def body(c,b,hit):
+def stride(p,A=7):
+    """One leg p of the way round a walk: planted and going back under the body, then lifted and brought forward"""
+    if p<.5: return 34+A*(1-4*p),52,0
+    q=2*p-1;a=-.55*np.cos(np.pi*q/2)**2+.3*np.sin(np.pi*q/2)**4;return 34-A*np.cos(np.pi*q),52-3*np.sin(np.pi*q)-8*np.sin(max(0,-a)),a # up on the toes first
+def knee(hx_,hy,ax,ay,l=6.6):
+    d=np.hypot(ax-hx_,ay-hy);h=np.sqrt(max(0,l*l-d*d/4));return (hx_+ax)/2+h*(ay-hy)/d,(hy+ay)/2-h*(ax-hx_)/d
+def body(c,b,hit,walk=None):
     """Facing right, heavier than the hero"""
     f=Fig(84,64);w=c.get('w',1.5);hx_,hy=36+OX,37+b+OY;sx,sy=35-hit*2+OX,27+b+OY;o=lambda x,y:(x+OX,y+OY);sk,top,pant,bm,gl=c['skin'],c['top'],c['pant'],c['boot'],c.get('glove',c['skin'])
-    legs=[(o(30,43),o(28,47)),(o(42,43),o(43,47))];arms=[(o(36-hit*4,35+b),o(43-hit*6,33+b)),(o(45,32+b),o(50-hit*3,28+b))];flow=2+hit*3
+    legs=[(o(30,43),o(28,47)),(o(42,43),o(43,47))];arms=[(o(36-hit*4,35+b),o(43-hit*6,33+b)),(o(45,32+b),o(50-hit*3,28+b))];flow=2+hit*3;feet=[(26,52,0),(41.6,52,0)]
+    if walk is not None:
+        b=.4+.8*np.cos(4*np.pi*walk);hy=37+b+OY;sy=27+b+OY;feet=[stride(walk),stride((walk+.5)%1)];legs=[];arms=[];flow=2+1.2*np.sin(2*np.pi*walk)
+        for (x,y,a),h in zip(feet,(35.5,37.5)): an=(x+2-a*2,y-5+abs(a));legs.append((o(*knee(h,37+b,*an)),o(*an)))
+        for s_,z in((-np.cos(2*np.pi*walk),34),(np.cos(2*np.pi*walk),39)): e=(z+s_*4.5,36.5+b-abs(s_));arms.append((o(*e),o(e[0]+5.5+s_*1.5,e[1]+1-s_*3.5)))
     if c.get('back'): c['back'](f,sx,sy,hx_,hy,flow)
     fe,fh=arms[1];sl=c.get('sleeve',.5);f.lay(limb([(sx+4,sy+2),fe,fh],[4.6+w,4+w,3.6+w]),top if sl>=1 else sk,dark=1);q=.5;f.lay(limb([(sx+4,sy+1),(sx+4+(fe[0]-sx-4)*q,sy+1+(fe[1]-sy-1)*q)],[6+w,6+w]),top,dark=1);fist(f,*fh,mat=gl,dark=1,big=.8)
-    shoe(f,*o(41.6,52),1,0,bm);kn,an=legs[1];f.lay(limb([(hx_+1.5,hy),kn,an],[7+w,6+w,6.4+w]),pant,dark=1)
-    shoe(f,*o(26,52),0,0,bm);kn,an=legs[0];f.lay(limb([(hx_-.5,hy),kn,an],[7.6+w,6.6+w,7+w])+[[(hx_-4-w,hy-3),(hx_+4.4+w,hy-3),(hx_+5+w,hy+2),(hx_,hy+4),(hx_-4.6-w,hy+2)]],pant)
+    shoe(f,*o(*feet[1][:2]),1,feet[1][2],bm);kn,an=legs[1];f.lay(limb([(hx_+1.5,hy),kn,an],[7+w,6+w,6.4+w]),pant,dark=1)
+    shoe(f,*o(*feet[0][:2]),0,feet[0][2],bm);kn,an=legs[0];f.lay(limb([(hx_-.5,hy),kn,an],[7.6+w,6.6+w,7+w])+[[(hx_-4-w,hy-3),(hx_+4.4+w,hy-3),(hx_+5+w,hy+2),(hx_,hy+4),(hx_-4.6-w,hy+2)]],pant)
     f.ln([(hx_+1.8,hy+1),(kn[0]+2,kn[1]-2)],5,pant);f.ln([(kn[0]-2,kn[1]),(kn[0]+1,kn[1])],1,pant)
     f.lay([[(sx-4.4-w,sy+.6),(sx-1,sy-1.6),(sx+4,sy-1.4),(sx+6+w,sy+1.4),(sx+5.4+w,sy+5),(hx_+4.4+w,hy-1),(hx_+4+w,hy+.6),(hx_-3-w,hy+1),(hx_-4-w-flow,hy+1.6+flow*.3),(hx_-4.4-w,hy-2)]],top)
     f.tone([(sx+1,sy+4),(sx+6+w,sy+3.6),(sx+5+w,sy+5.6),(sx,sy+6)],2,top);f.tone([(sx+2.6,sy),(sx+5.6+w,sy+1),(sx+5+w,sy+3.4),(sx+2,sy+3)],4,top);f.ln([(sx-3,sy+6),(hx_-3-flow,hy+1)],1,top)
@@ -118,14 +128,15 @@ def slime(b,hit):
     look(f,29+x-hit*2,17+y+b*.6,hit);X=int(round((29+x-hit*2)*K));Y=int(round((17+y+b*.6)*K))
     return f
 def im(n,b,hit): return (slime(b,hit) if n=='Sugar Slime' else body(C[n],b,hit)).im().transpose(Image.FLIP_LEFT_RIGHT)
-out={};sheet=[]
-for n in [*C,'Sugar Slime']:
-    fs=[im(n,b,0) for b in(0,.5,1,.5)]+[im(n,0,1)];bb=[f.getbbox() for f in fs];x0,y0,x1,y1=min(b[0] for b in bb),min(b[1] for b in bb),max(b[2] for b in bb),max(b[3] for b in bb);s=max(x1-x0,y1-y0)+2;X=(x0+x1)//2-s//2;Y=y1+1-s;r=[]
-    for f in fs:
-        q=Image.new('RGBA',(s,s));q.alpha_composite(f.crop((max(0,X),max(0,Y),X+s,Y+s)),(max(0,-X),max(0,-Y)));o=io.BytesIO();q.quantize(48,method=Image.Quantize.FASTOCTREE,dither=0).save(o,'PNG',optimize=True);r.append(base64.b64encode(o.getvalue()).decode());sheet.append(q)
-    out[n]=dict(w=s,f=r[:4],hurt=r[4])
-json.dump(out,open('foes.json','w'),separators=(',',':'));print({k:v['w'] for k,v in out.items()})
-W=Image.new('RGB',(8*64,2*64),(70,85,127))
-for i in range(8):
-    for j,k in enumerate((0,4)): q=sheet[i*5+k];W.paste(q,(i*64+(64-q.width)//2,j*64+64-q.height),q)
-W.resize((W.width*4,W.height*4),0).save('foes.png')
+if __name__=='__main__':
+    out={};sheet=[]
+    for n in [*C,'Sugar Slime']:
+        fs=[im(n,b,0) for b in(0,.5,1,.5)]+[im(n,0,1)];bb=[f.getbbox() for f in fs];x0,y0,x1,y1=min(b[0] for b in bb),min(b[1] for b in bb),max(b[2] for b in bb),max(b[3] for b in bb);s=max(x1-x0,y1-y0)+2;X=(x0+x1)//2-s//2;Y=y1+1-s;r=[]
+        for f in fs:
+            q=Image.new('RGBA',(s,s));q.alpha_composite(f.crop((max(0,X),max(0,Y),X+s,Y+s)),(max(0,-X),max(0,-Y)));o=io.BytesIO();q.quantize(48,method=Image.Quantize.FASTOCTREE,dither=0).save(o,'PNG',optimize=True);r.append(base64.b64encode(o.getvalue()).decode());sheet.append(q)
+        out[n]=dict(w=s,f=r[:4],hurt=r[4])
+    json.dump(out,open('foes.json','w'),separators=(',',':'));print({k:v['w'] for k,v in out.items()})
+    W=Image.new('RGB',(8*64,2*64),(70,85,127))
+    for i in range(8):
+        for j,k in enumerate((0,4)): q=sheet[i*5+k];W.paste(q,(i*64+(64-q.width)//2,j*64+64-q.height),q)
+    W.resize((W.width*4,W.height*4),0).save('foes.png')
