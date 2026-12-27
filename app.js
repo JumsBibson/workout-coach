@@ -616,7 +616,7 @@ function activityDone(id, n, test) {
   const p = $('#party'), [pal, side] = partner(); clearTimeout(partyT); p.className = 'soft'; p.hidden = false;
   const two = a => sprite(a, 'upperA', state.look, 144) + sprite(a, side, pal, 144, true), team = id === 'pilates';
   p.innerHTML = `<div class="panel"><h2>${SPORTS[id].name} done!</h2><div class="perform"><div class="duo doing">${team ? two('teaser') : sprite(poseOf(id), 'upperA', state.look, 192)}</div><div class="duo yay">${team ? two('hifive') : sprite('hooray', 'upperA', state.look, 192)}</div></div><p>Nice one, ${esc(myName())}!</p><p>${test ? 'Just a test' : `+${C.XP.activity} EXP. ${n} this week`}</p></div>`;
-  partyT = setTimeout(() => { closeParty(); offer(); }, 5000);
+  cheer(); partyT = setTimeout(() => { closeParty(); offer(); }, 5000);
 }
 function levelUp(test) {
   const p = $('#party'), pr = C.progress(state); clearTimeout(partyT); p.className = 'level'; p.hidden = false;
@@ -661,7 +661,7 @@ function sessionDone(name, shirt, list, exp, best, then, end = POSES_END[Math.fl
     if (!el.isConnected) return;
     el.classList.add('won'); art.innerHTML = `<div class="withpet"><div class="me ${end}">${sprite(end, shirt, state.look, 200)}</div>${petArt(68)}</div>`; say.textContent = name;
     if (end === 'win') { const pose = victor(art.querySelector('.me'), shirt, state.look, 200); if (still) pose(.5); else { const t0 = performance.now(), id = setInterval(() => { if (!art.isConnected) return clearInterval(id); pose((performance.now() - t0) / 1000); }, 80); } }
-    confetti(); navigator.vibrate?.([60, 40, 60, 40, 160]); jingle([523, 523, 523, 659, 784, 659, 784, 1047], .11);
+    confetti(); navigator.vibrate?.([60, 40, 60, 40, 160]); cheer(true);
   };
   const next = () => {
     if (!el.isConnected) return; if (i >= did.length) return finale();
@@ -1060,6 +1060,16 @@ function beep() {
 function jingle(notes, len, vol = .09) {
   if (audio) notes.forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * len, end = t + len * (i === notes.length - 1 ? 4 : .9); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0, end); o.connect(g).connect(audio.destination); o.start(t); o.stop(end); });
 }
+// Something is finished: a short bouncy tune in F with a second voice and a bass under it. A workout gets a longer ending than an activity.
+// Level up keeps its own straight climb in C, so the two are never mixed up. Each note is [when, how long, pitch, kind].
+const DONE = [[0, .08, 523], [.1, .08, 698], [.2, .1, 880], [.34, .08, 784], [.46, .5, 1047], [.46, .5, 880, 'under'], [0, .3, 175, 'bass'], [.46, .5, 131, 'bass']];
+const DONE_BIG = [...DONE.map(n => n[0] === .46 ? [.46, .16, ...n.slice(2)] : n), [.68, .08, 880], [.8, .08, 932], [.92, .08, 1047], [1.06, 1, 1397], [1.06, 1, 1047, 'under'], [1.06, 1, 880, 'under'], [.68, .3, 117, 'bass'], [1.06, 1, 175, 'bass']];
+function cheer(big) {
+  if (audio) for (const [at, len, f, kind] of big ? DONE_BIG : DONE) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + .02 + at, vol = { under: .04, bass: .16 }[kind] || .08;
+    o.type = kind === 'bass' ? 'triangle' : 'square'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + len * .4); g.gain.linearRampToValueAtTime(0, t + len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+  }
+}
 // Hand the end time to the service worker, which can still alert when the app is closed or the screen is off.
 const ALERTS = 'workout-coach:alerts';
 const canAlert = 'Notification' in window && 'serviceWorker' in navigator, alertsOn = () => canAlert && Notification.permission === 'granted' && localStorage.getItem(ALERTS) === '1';
@@ -1356,10 +1366,11 @@ const ACT = {
     if (!await ask('Delete this message?', 'It is removed for good.', 'Delete')) return;
     try { await Cloud.feedbackDrop(d.id); ui.inbox = ui.inbox.filter(x => x.id !== d.id); render(); } catch (e) { toast(Cloud.explain(e)); }
   },
-  testfive: () => { fireworks(); activityDone('pilates', 0, true); },
+  testfive: () => { unlockAudio(); fireworks(); activityDone('pilates', 0, true); },
   sessiondone: () => { const then = ui.after; ui.after = null; fxRun++; $('#fx').hidden = true; closeParty(); then?.(); if ($('#party').hidden && C.nextMini(state, today())) { ui.prize = true; offer(); } checkBadges(); },
   closeparty: () => { closeParty(); fxRun++; $('#fx').hidden = true; if (ui.walk) ACT.map(); else offer(); },
   finish: async then => {
+    unlockAudio();
     const a = state.active, got = a.entries.some(x => x.sets.length || x.done), missing = a.entries.filter((x, i) => !isDone(i)).length;
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
@@ -1394,6 +1405,7 @@ const ACT = {
     save(); render(true);
   },
   activity: d => {
+    unlockAudio();
     const was = weekFull(), had = C.quest(state), days = state.act[d.id] ||= {}, on = !days[d.d];
     if (on) days[d.d] = true; else delete days[d.d];
     const got = C.quest(state); ui.prize = on && (got.minis > had.minis || got.bosses > had.bosses);
