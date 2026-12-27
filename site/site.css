@@ -31,13 +31,11 @@ h3 { font-size: 17px; line-height: 1.5; }
 
 /* The street */
 .strip { position: absolute; left: 0; right: 0; image-rendering: pixelated; background-repeat: repeat-x; }
-.far { bottom: calc(30px * var(--px)); height: calc(120px * var(--px)); background-image: url(img/far.png); background-size: calc(160px * var(--px)); animation: far 60s steps(160) infinite; }
-.near { bottom: calc(30px * var(--px)); height: calc(65px * var(--px)); background-image: url(img/near.png); background-size: calc(240px * var(--px)); animation: near 24s steps(240) infinite; }
-.road { bottom: 0; height: calc(30px * var(--px)); background-image: url(img/road.png); background-size: calc(48px * var(--px)); animation: road 2.1s steps(48) infinite; }
-@keyframes far { to { background-position-x: calc(-160px * var(--px)); } } @keyframes near { to { background-position-x: calc(-240px * var(--px)); } } @keyframes road { to { background-position-x: calc(-48px * var(--px)); } }
+.far { bottom: calc(30px * var(--px)); height: calc(120px * var(--px)); background-image: url(img/far.png); background-size: calc(160px * var(--px)); }
+.near { bottom: calc(30px * var(--px)); height: calc(65px * var(--px)); background-image: url(img/near.png); background-size: calc(240px * var(--px)); }
+.road { bottom: 0; height: calc(30px * var(--px)); background-image: url(img/road.png); background-size: calc(48px * var(--px)); }
 .moon { position: absolute; right: 9%; bottom: calc(104px * var(--px)); width: calc(40px * var(--px)); height: auto; }
-.who { position: absolute; bottom: calc(8px * var(--px)); width: calc(43px * var(--px)); height: auto; } .sam { left: max(4%, 50% - 420px); } .foe { width: calc(33px * var(--px)); right: max(6%, 50% - 400px); animation: tease 5s steps(20) infinite alternate; }
-@keyframes tease { to { translate: calc(-14px * var(--px)); } }
+.who { position: absolute; bottom: calc(8px * var(--px)); width: calc(43px * var(--px)); height: auto; } .sam { left: calc(50% - 44px * var(--px)); } .foe { left: calc(50% + 2px * var(--px)); }
 .say { position: relative; z-index: 1; }
 .hero h1 { font-size: clamp(64px, 15vw, 148px); line-height: 1; letter-spacing: -.06em; color: var(--gold); text-shadow: .09em .09em 0 var(--red); margin-left: -.04em; }
 .hero .line { font: clamp(12px, 3.3vw, 22px)/1.5 var(--disp); margin-top: 26px; }
@@ -58,11 +56,11 @@ h3 { font-size: 17px; line-height: 1.5; }
 /* Everything else */
 .more { padding: 96px 0; } .bag { display: grid; grid-template-columns: 1fr 1fr; gap: 44px 60px; margin-top: 48px; padding: 0; list-style: none; } .bag li { display: grid; grid-template-columns: 126px 1fr; gap: 22px; align-items: center; } .bag img { width: 126px; height: 126px; background: #3b4378; } .bag .pair { position: relative; width: 126px; height: 126px; overflow: hidden; background: #3b4378; } .bag .pair img { position: absolute; inset: 0; background: none; translate: -21%; } .bag .pair img + img { transform: scaleX(-1); translate: 21%; } .bag h3 { margin-bottom: 8px; }
 
-/* Coming soon, back on the street */
+/* Coming soon: squaring up on the street */
 .soon { position: relative; overflow: hidden; padding: 70px 0 calc(128px * var(--px)); background: var(--night); } .soon p { margin: 16px 0 28px; max-width: 34ch; }
 footer { padding: 40px 0 56px; background: #0b0824; } footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 34px; }
 
-/* Privacy and deleting an account */
+/* Privacy */
 .page { padding: 60px 0 90px; } .page .wrap { max-width: 700px; } .page h1 { font-size: clamp(24px, 5vw, 36px); line-height: 1.4; margin: 34px 0 18px; } .page h2 { font-size: 17px; line-height: 1.6; margin: 36px 0 8px; color: var(--gold); } .page ol { padding-left: 1.2em; } .page li + li, .page p + p { margin-top: 10px; } .home { font: 26px var(--disp); color: var(--gold); text-decoration: none; text-shadow: 3px 3px 0 var(--red); }
 
 @media (min-width: 900px) and (min-height: 860px) { :root { --px: 4; } .hero { min-height: min(100svh, 1000px); } }
@@ -72,4 +70,4 @@ footer { padding: 40px 0 56px; background: #0b0824; } footer .wrap { display: fl
   .moon { right: 4%; } .btn { width: 100%; padding-inline: 8px; font-size: 14px; } .go { flex-direction: row; justify-content: flex-start; margin-top: 20px; gap: 20px; }
 }
 @media (max-width: 480px) { .btn { font-size: 12px; } .line-up { gap: 34px 14px; } .line-up h3 { font-size: 13px; } .line-up img { width: 112px; height: 112px; } .bag li { grid-template-columns: 96px 1fr; gap: 16px; } .bag img, .bag .pair { width: 96px; height: 96px; } .days { gap: 5px; } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .strip, .foe, .peek { animation: none; } .still { translate: var(--in); } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .peek { animation: none; } .still { translate: var(--in); } }

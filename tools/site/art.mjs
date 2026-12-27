@@ -8,5 +8,5 @@ const save = (name, svg, t) => {
   writeFileSync(`site/img/${name}.svg`, svg.replace(/<svg /, '<svg xmlns="http://www.w3.org/2000/svg" ').replace(' data-foe ', ' ').replace(/(<svg[^>]*>)/, `$1${css.replace('<style>', '<style>image{image-rendering:pixelated}')}`)); console.log(name, n, Math.round(svg.length / 1024) + ' KB', svg.match(/viewBox="[^"]*"/)[0]);
 };
 const sam = { ...LOOK }, pal = { ...LOOK, fem: true, style: 'pony', hair: 3 };
-for (const [id, t, look = sam, s = 'upperA'] of [['running', .6], ['chef', 1.2], ['swimming', 1.1, pal, 'lowerA'], ['highfive', 1.4], ['highfive-2', 1.4, pal, 'lowerB'], ['yoga', 2.4, pal, 'lowerB'], ['squat', 2], ['db-press', 1.7, pal, 'lowerB']]) save(id, h.sprite(id.replace('-2', ''), s, look, 168), t);
+for (const [id, t, look = sam, s = 'upperA'] of [['guard', 1], ['chef', 1.2], ['swimming', 1.1, pal, 'lowerA'], ['highfive', 1.4], ['highfive-2', 1.4, pal, 'lowerB'], ['yoga', 2.4, pal, 'lowerB'], ['squat', 2], ['db-press', 1.7, pal, 'lowerB']]) save(id, h.sprite(id.replace('-2', ''), s, look, 168), t);
 BOSSES.forEach((b, i) => save(`boss-${i}`, h.foe(b[0], 168, ''), 1.1));
