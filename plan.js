@@ -23,7 +23,7 @@ export const SPORTS = {
   running: { name: 'Running', hard: true, legs: true }, cycling: { name: 'Cycling', hard: true, legs: true }, swimming: { name: 'Swimming', hard: true }, tennis: { name: 'Tennis', hard: true, legs: true },
   basketball: { name: 'Basketball', hard: true, legs: true }, boxing: { name: 'Boxing', hard: true }, golf: { name: 'Golf' }, hiking: { name: 'Hiking', legs: true },
 };
-export const EXP_EACH = 50, MINI_EXP = 100, BOSS_EXP = 300; // for someone with no workouts: what an activity earns, and how much of that opens a mini game and a boss fight
+export const EXP_EACH = 50, MINI_EXP = 200, BOSS_EXP = 500; // for someone with no workouts: what an activity earns, and how much of that opens a mini game and a boss fight
 export const ANY_WEEK = 3; // activities that fill a week for someone with no workouts who picked no days
 export const poseOf = id => SPORTS[id].pose || id;
 export const cleanText = (v, max) => typeof v === 'string' ? v.replace(/'/g, '’').replace(/&/g, ' and ').replace(/[<>"`\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max).trim() : '';

@@ -234,7 +234,8 @@ const played = o => Object.keys(o || {}).filter(d => monday(d) !== d).sort(), fr
 const questActs = state => Object.entries(state.act || {}).flatMap(([id, days]) => Object.keys(days).filter(d => runs(state).some(([from, to]) => d >= from && (!to || d <= to))).map(d => [d, id])).sort();
 export function quest(state) {
   const xp = questActs(state).length * XP.activity, left = (each, done) => Math.max(0, Math.floor(xp / each) - played(done).length);
-  return { on: noLifts() && runs(state).some(([, to]) => !to), xp, minis: left(MINI_EXP, state.minis), bosses: left(BOSS_EXP, state.games), toMini: MINI_EXP - xp % MINI_EXP, toBoss: BOSS_EXP - xp % BOSS_EXP };
+  const next = (each, done) => (Math.max(Math.floor(xp / each), played(done).length) + 1) * each - xp; // counts from what has been played, in case it opened earlier than it would now
+  return { on: noLifts() && runs(state).some(([, to]) => !to), xp, minis: left(MINI_EXP, state.minis), bosses: left(BOSS_EXP, state.games), toMini: next(MINI_EXP, state.minis), toBoss: next(BOSS_EXP, state.games) };
 }
 export const stagesWaiting = state => fullWeeks(state).filter(w => !state.games?.[w] && !runs(state).some(([from, to]) => w >= from && (!to || w < monday(to)))).sort();
 export const bossesWaiting = state => stagesWaiting(state).length + quest(state).bosses;
