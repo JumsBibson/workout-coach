@@ -30,7 +30,7 @@ async function call(url, opt) {
 const post = (what, data) => call(`${AUTH}${what}?key=${FIREBASE.apiKey}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
 const SAY = {
   OFFLINE: 'No connection. Try again when you have a signal.', EMAIL_EXISTS: 'There is already an account with that email. Sign in instead.', INVALID_EMAIL: 'Check the email address.', MISSING_EMAIL: 'Enter your email.',
-  INVALID_LOGIN_CREDENTIALS: "That email and password don't match.", INVALID_PASSWORD: "That email and password don't match.", EMAIL_NOT_FOUND: "That email and password don't match.", USER_DISABLED: 'This account has been switched off.',
+  INVALID_LOGIN_CREDENTIALS: "That email and password don't match.", INVALID_PASSWORD: "That email and password don't match.", EMAIL_NOT_FOUND: "That email and password don't match.", USER_DISABLED: 'This account has been switched off.', ADMIN_ONLY_OPERATION: '+EXP is invite only at the moment.',
   EXPIRED_OOB_CODE: 'This link is too old. Ask for a new one.', INVALID_OOB_CODE: 'This link has been used or replaced by a newer one. Use the latest email, or ask for a new one.',
   TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many tries. Wait a few minutes, then try again.', WEAK_PASSWORD: 'Use a longer password.', PASSWORD_DOES_NOT_MEET_REQUIREMENTS: 'Use a longer password with a mix of letters and numbers.', TOO_BIG: 'Your log is too big to save online. Save a backup instead.', OLD_BROWSER: 'Update your browser to save online.',
 };

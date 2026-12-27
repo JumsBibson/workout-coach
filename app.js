@@ -8,7 +8,7 @@ import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Cloud from './cloud.js';
 import * as Remind from './remind.js';
-import { OWNER, TESTERS, HOME, MOVED } from './config.js';
+import { OWNER, TESTERS, HOME, MOVED, INVITE } from './config.js';
 import { TIPS, GRIP } from './tips.js';
 import { HATS, PETS, DECOR, LOOT, COIN, PRICE, GAMES, DASH, BOSSES, TEAM, AREAS, STOPS, EGGS, areaOf, land, buddy, stageOf, nextGrow, stageFor, bossOf, pix, pet, chest, prop, decor, setHd, hd16 } from './loot.js';
 import { play, victor } from './game.js';
@@ -502,7 +502,7 @@ async function pair(look = true) {
   } catch (e) { if (e.code !== 'GONE') pairSay = e.status === 403 ? 'Matching is not available yet. Meals still use the last link you opened.' : 'Could not check just now. It will try again.'; }
   finally { pairing = false; const el = $('#pair'); if (el) el.textContent = pairLine(); }
 }
-const pairLine = () => !Cloud.account() ? 'Sign up on both phones, then swap links again, and your meals stay matched by themselves.' : !state.mate?.link || !state.pair ? 'To keep your meals matched by themselves, both sign in, then send each other your links once more.' : pairSay || 'Matching by itself.';
+const pairLine = () => !Cloud.account() ? 'Sign in on both phones, then swap links again, and your meals stay matched by themselves.' : !state.mate?.link || !state.pair ? 'To keep your meals matched by themselves, both sign in, then send each other your links once more.' : pairSay || 'Matching by itself.';
 
 /* ---------- fireworks: low-resolution canvas scaled up for chunky pixels ---------- */
 let fxRun = 0;
@@ -708,9 +708,10 @@ const weekFull = () => { const d = state.active?.date || ui.day; return C.weekPr
 const RULES = ['Compounds: stop with 1-2 reps left. Last set of isolation work: 0-1.', 'Rest 2-3 min on the first two lifts, 60-90 sec on the rest.', 'Add a rep somewhere each week. Add load when every set reaches the top of its range.', 'Stick to the listed number of sets.', 'Take a lighter week every 5-6 weeks: half the sets, about the same weights.', 'If two main lifts drop for two weeks running, eat 150-200 more calories a day or take a lighter week.'];
 /* ---------- account ---------- */
 const hasData = () => state.onboarded || !!(state.sessions.length || state.active || state.body.length || Object.keys(state.known).length || Object.values(state.act).some(d => Object.keys(d).length));
+const JOIN = INVITE ? 'I have an invite' : 'Sign up';
 function accountCard() {
   const a = Cloud.account();
-  if (!a) return `<div class="card"><h2>Account</h2><p class="dim">Sign up with your email and your log saves online by itself. Sign in on a new phone and it's all there.</p><button class="btn main" data-act="acct" data-m="up">Sign up</button><button class="btn" data-act="acct" data-m="in">Sign in</button></div>`;
+  if (!a) return `<div class="card"><h2>Account</h2><p class="dim">${INVITE ? 'Sign in' : 'Sign up with your email'} and your log saves online by itself. Sign in on a new phone and it's all there.</p><button class="btn main" data-act="acct" data-m="up">${JOIN}</button><button class="btn" data-act="acct" data-m="in">Sign in</button></div>`;
   return `<div class="card"><h2>Account</h2><p style="overflow-wrap:anywhere">${esc(a.email)}</p><p class="dim" id="cloud" aria-live="polite">${cloudLine(a)}</p>${a.out ? '<button class="btn main" data-act="acct" data-m="in">Sign in again</button>' : '<button class="btn" data-act="syncnow">Save online now</button>'}<button class="btn" data-act="signout">Sign out</button><div class="row"><button class="link grow" data-act="acct" data-m="privacy">Privacy</button><button class="link grow" data-act="acct" data-m="delete">Delete my account</button></div></div>`;
 }
 const cloudLine = a => a.out ? 'Signed out online. Your log is still on this phone.' : a.problem ? `Not saved online yet. ${esc(a.problem)}` : a.waiting ? 'Saving online...' : a.at ? `Saved online ${C.longDate(C.iso(new Date(a.at))).slice(0, -5)} at ${new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.` : 'Saves online by itself.';
@@ -719,9 +720,10 @@ function viewAccount() {
   const email = `<label>Email<input id="am" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(q.email)}"></label>`, pass = (l, kind) => `<label>${l}<input id="ap" type="password" autocomplete="${kind}" maxlength="200"></label>`;
   const say = q.say ? `<p role="alert"><b>${esc(q.say)}</b></p>` : '', main = l => `<button class="btn main" ${off}>${q.busy ? 'One moment...' : l}</button>`;
   const body = {
-    up: () => `<h1>Sign up</h1><p class="dim">You need a free account to use the app. Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
+    up: () => INVITE ? `<h1>Invite only</h1><p>+EXP isn't open to everyone yet. If you've been invited, type your email and we'll send you a link to choose a password.</p><form class="stack">${email}
+      <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Email me a link')}</form>${go('in', 'I already have a password')}<p class="dim">No invite yet? Email ${esc(Cloud.project.contact)}.</p>` : `<h1>Sign up</h1><p class="dim">You need a free account to use the app. Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
       <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Sign up')}</form>${go('in', 'I already have an account')}`,
-    in: () => `<h1>Sign in</h1>${moving() && !left ? `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>${iphone && !installed() ? `On an iPhone, put it on your home screen first. ${howInstall()} Then open it from there and sign in.` : `${q.email ? 'Just type your usual password' : 'Sign in with the same email and password as before'}, and everything will be here.`}</p></div>` : ''}<form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', 'Sign up instead')}`,
+    in: () => `<h1>Sign in</h1>${moving() && !left ? `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>${iphone && !installed() ? `On an iPhone, put it on your home screen first. ${howInstall()} Then open it from there and sign in.` : `${q.email ? 'Just type your usual password' : 'Sign in with the same email and password as before'}, and everything will be here.`}</p></div>` : ''}<form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', INVITE ? 'I have an invite' : 'Sign up instead')}`,
     forgot: () => `<h1>Reset password</h1><form class="stack"><p class="dim">We'll email you a link to choose a new one.</p>${email}${say}${main('Email me a link')}</form>${go('in', 'Back to sign in')}`,
     newpass: () => `<h1>New password</h1>${q.dead ? `${say}${go('forgot', 'Email me a new link')}` : `<form class="stack"><p class="dim">${q.email ? `For <span style="overflow-wrap:anywhere">${esc(q.email)}</span>` : 'Choose a new password.'}</p>${pass('New password, 8 or more characters', 'new-password')}${say}${main('Save password')}</form>`}`,
     confirm: () => `<h1>${q.mode === 'recoverEmail' ? 'Undo email change' : 'Confirm your email'}</h1>${q.dead ? say : `<form class="stack"><p>${q.mode === 'recoverEmail' ? 'Go back to using this email to sign in to +EXP.' : 'Press the button to confirm this email is yours.'}</p>${say}${main(q.mode === 'recoverEmail' ? 'Undo the change' : 'Confirm my email')}</form>`}`,
@@ -759,12 +761,13 @@ async function accountForm() {
   if ($('#am') && !/^\S+@\S+\.\S+$/.test(email)) return bad('Enter your email.');
   if ($('#ap') && !pass) return bad('Enter your password.');
   if (q.m === 'up') {
-    if (pass.length < 8) return bad('Use 8 or more characters for your password.');
+    if (!INVITE && pass.length < 8) return bad('Use 8 or more characters for your password.');
     if (state.me && state.me.age < 18) return bad('The app is for people aged 18 or over. You can still save a backup of your log.');
     if (!$('#ag').checked) return bad('Tick the box to agree.');
   }
   const agreed = q.m === 'up'; q.busy = true; bad(''); if ($('#ag')) $('#ag').checked = agreed;
   try {
+    if (INVITE && q.m === 'up') { await Cloud.forgot(email); q.busy = false; ui.acct = { m: 'in', email, say: '' }; render(true); return toast('If that email has an invite, a link is on its way. Choose a password there, then sign in here. Check your junk folder too.'); }
     if (q.m === 'forgot') { await Cloud.forgot(email); q.busy = false; ui.acct = { m: 'in', email, say: '' }; render(true); return toast('If that email has an account, a link is on its way. Check your junk folder too.'); }
     if (q.m === 'delete') { await Cloud.remove(pass, state.pair); state.pair = null; localStorage.removeItem(PAIR); save(); ui.acct = null; render(true); return toast('Account deleted. Your log is still on this phone.'); }
     const ok = await Cloud.signIn(agreed, email, pass, chooseCopy, hasData);
@@ -849,7 +852,7 @@ function viewMore() {
       <button class="btn main" data-act="backup">Save backup</button><button class="btn" data-act="import">Import backup or data file</button>${earlier().length ? '<button class="btn" data-act="earlier">Bring back an earlier log</button>' : ''}</div>
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
-    ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p><button class="btn" data-act="share">Share the app</button></div>` : ''}
+    ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p>${INVITE ? `<p class="dim">+EXP is invite only. Add their email in Firebase before you send the link.</p><a class="btn" href="https://console.firebase.google.com/project/${Cloud.project.projectId}/authentication/users" target="_blank" rel="noopener">Add someone</a>` : ''}<button class="btn" data-act="share">Share the app</button></div>` : ''}
     ${remindCard()}${alertCard()}${Cloud.ready() ? feedCard() : ''}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button>${C.noLifts() ? '' : '<button class="btn" data-act="focusedit">Change my muscle focus</button>'}<button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
@@ -863,8 +866,8 @@ function viewMore() {
 // Someone who was already using it finishes the session they are in first. Their log is never touched.
 const needsAccount = () => Cloud.ready() && !Cloud.account();
 const locked = () => needsAccount() && !ui.setup && !state.active && !broken;
-const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once more' : 'Account needed'}</h1><p>${Cloud.moved() ? 'Accounts have moved to a new home.' : 'You now need a free account to use +EXP.'} ${hasData() ? 'Your log is safe on this phone, and is saved to your account when you sign up.' : ''}</p>
-  <button class="btn main" data-act="acct" data-m="up">Sign up</button><button class="btn" data-act="acct" data-m="in">Sign in</button><button class="link center" data-act="acct" data-m="privacy">What is saved and who can see it</button>
+const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once more' : 'Account needed'}</h1><p>${Cloud.moved() ? 'Accounts have moved to a new home.' : INVITE ? 'You need an account to use +EXP. Sign in, or use your invite.' : 'You now need a free account to use +EXP.'} ${hasData() ? 'Your log is safe on this phone, and is saved to your account when you sign in.' : ''}</p>
+  <button class="btn main" data-act="acct" data-m="up">${JOIN}</button><button class="btn" data-act="acct" data-m="in">Sign in</button><button class="link center" data-act="acct" data-m="privacy">What is saved and who can see it</button>
   ${ui.update ? '<button class="btn" data-act="update">Update now</button>' : ''}${hasData() ? '<button class="link center" data-act="backup">Save a backup first</button>' : ''}</div>`;
 
 /* ---------- render ---------- */
@@ -963,7 +966,7 @@ function render(top) {
   if (ui.acct) { $('#app').innerHTML = viewAccount(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   if (ui.setup) {
     try { sessionStorage.setItem(DRAFT, JSON.stringify(ui.setup.redo ? {} : { ...ui.setup, look: state.look })); } catch { /* only a convenience */ }
-    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, open: ui.open, redo: ui.setup.redo, online: Cloud.ready(), email: Cloud.account()?.email });
+    $('#app').innerHTML = Q.setupView(ui.setup, { look: () => `<div class="me">${sprite('skip', 'upperA', state.look, 160)}</div>${lookEditor()}`, char: state.look, other: ui.other, bar, open: ui.open, redo: ui.setup.redo, online: Cloud.ready(), invite: INVITE, email: Cloud.account()?.email });
     $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return;
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
