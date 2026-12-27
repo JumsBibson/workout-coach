@@ -49,6 +49,9 @@ export function trickster(g) {
   };
   on(document, 'keydown', e => { if (e.key !== ' ' || e.repeat || e.target.closest?.('button')) return; const o = [...things].find(x => !x.gone); if (o) { e.preventDefault(); o.tap(); } }); // the space bar taps whatever is up
   const free = i => { const busy = notes.slice(i, i + 4).map(n => n.lane); return [...new Set(busy)]; }; // lanes about to be used
+  // Something the boss says, in a bubble beside it, and things that are only there while it arrives
+  const talk = (words, secs = 1.3) => { T.hush?.(); const b = node(`<b>${words}</b>`, 'gag talk'), w = Math.min(W * .56, words.length * 8.4 + 18); b.style.cssText = `width:${w}px;height:34px;pointer-events:none`; put(b, Math.max(4, W - big * .8 - w), 30); const bye = setTimeout(() => T.hush?.(), secs * 1000); T.hush = () => { clearTimeout(bye); b.remove(); T.hush = null; }; };
+  const cast = {}, extra = (k, art) => cast[k] ||= Object.assign(node(art(), 'treat'), { hidden: false });
   const thud = y => { thump('big'); buzz(40); g.shake(.25); for (let i = 0; i < 2; i++) bits(foeX + (i ? 1 : -1) * big * .3, y ?? top - 14, ['#c9b89a', '#8f8068'], 5); };
 
   const KIT = {
@@ -73,18 +76,21 @@ export function trickster(g) {
         if (T.fake && (T.fake.t += dt) > .72) { unfake(); hurt(1); g.good(.5); say('You saw through it!'); pop(foeX, top - big * .8, 'Hmph!'); } },
     },
     'Doughnut Dragon': {
-      extra: 1, enter(u) { const k = out(part(u, 0, .75)); T.x = (1 - k) * big * 1.2; T.y = -(1 - k) * top * 1.1 - arc(part(u, .1, .7) * 2 % 1) * 14; T.more = `rotate(${Math.round((1 - k) * -4) * 5}deg)`; if (once('down', u > .74)) thud(); if (once('puff', u > .8)) { T.puff = .5; sound([147, 196, 131], .08); } },
+      extra: 1, enter(u) { // caught in the middle of a snack: three doughnuts, tossed up and swallowed whole, then a fiery burp
+        const s = Math.round(big * .3), mx = foeX - big * .16, my = top - big * .62; let bite = 0;
+        for (let k = 0; k < 3; k++) { const a = .04 + k * .22, v = part(u, a, a + .2), el = extra(k, () => prop('treat', TREAT, s)); el.hidden = v >= 1; const x0 = foeX - big * [.6, .5, .7][k], y0 = top - s * [1.2, .55, .55][k]; put(el, x0 + (mx - x0) * v - s / 2, y0 + (my - y0) * v - arc(v) * big * .42 - s / 2, `rotate(${Math.round(v * 8) * 45}deg) scale(${1 - .35 * part(v, .75, 1)})`); if (once(`nom${k}`, v >= 1)) { thump('duck'); sound([220 - k * 20, 165], .05); bits(mx, my, ['#f58ac0', '#a8713f', '#ffcb3d'], 7); pop(mx - 26, my - 34, 'NOM!', 'gold'); } bite = Math.max(bite, arc(part(u, a + .2, a + .3))); }
+        const full = part(u, .7, .8), burp = arc(part(u, .8, 1)); T.more = `scale(${1 + bite * .07 + full * .1 * (1 - part(u, .82, .95))}, ${1 - bite * .1 + burp * .06})`; if (once('burp', u > .8)) { T.puff = .5; thump('big'); g.shake(.3); pop(foeX - big * .75, top - big * .4, 'BURP!', 'gold'); sound([98, 87, 78], .13, .08); } },
       start(e) { say('Doughnuts! Don’t touch!'); sound([587, 698], .06); const n = e.mad ? 3 : 4; for (let k = e.i; k < e.i + n && k + 1 < notes.length; k++) { if (g.raids.some(r => r.i === k + 1)) break; const lanes = [0, 1, 2, 3].filter(l => l !== notes[k].lane && l !== notes[k + 1].lane); T.treats.push({ at: (notes[k].at + notes[k + 1].at) / 2, lane: pick(lanes) }); } },
-      step(dt) { if (T.puff > 0) { T.puff -= dt; flames(1 - T.puff, .45); if (T.puff <= 0) flames(0, 0); } },
+      step(dt) { if (T.puff > 0) { T.puff -= dt; flames(1 - T.puff, .45); if (T.puff <= 0) { flames(0, 0); talk('Oh. Hello.', 1.2); } } },
     },
     'Monday Monster': {
-      extra: 0, enter(u) { const k = out(part(u, .15, .6)); T.y = (1 - k) * (big + 10); foe.style.clipPath = k < 1 ? `inset(-40px -40px ${Math.max(0, Math.round(T.y) - 6)}px)` : ''; if (once('mon', u > .02)) { sound([98, 92], .2, .06); } if (u < .6) g.shake(.1); if (once('up', u > .6)) thud(); T.more = u > .6 ? `scale(${1 + .1 * arc(part(u, .6, .85))})` : ''; },
+      extra: 0, enter(u) { const k = out(part(u, .15, .6)); T.y = (1 - k) * (big + 10); foe.style.clipPath = k < 1 ? `inset(-40px -40px ${Math.max(0, Math.round(T.y) - 6)}px)` : ''; if (once('mon', u > .02)) { sound([98, 92], .2, .06); } if (u < .6) g.shake(.1); if (once('up', u > .6)) { thud(); talk('Every day is Monday!', 2); sound([196, 196, 147], .13); } T.more = u > .6 ? `scale(${1 + .1 * arc(part(u, .6, .85))})` : ''; },
       start() { live = { t: 0 }; T.busy = true; g.empty(); g.reel(.5); thump('big'); say('Is that it? Did you win?'); sound([392, 330, 262, 196], .1); },
       step(dt) { if (!live) return; live.t += dt; const t = live.t, d = out(part(t, 0, .35)), r = out(part(t, 1.35, 1.75)); T.more = `rotate(${Math.round(-90 * (d - r) / 15) * 15}deg)`; T.y = -(d - r) * big * .16 - arc(part(t, 0, .35)) * big * .3; T.x = (d - r) * big * .3; if (once('flop', t > .33)) thud(); if (t > .4 && t < 1.2 && every(.3)) pop(foeX - big * .3 + rand(-20, 20), top - big * .4, '*', 'gold');
-        if (once('again', t > 1.3)) { say('"It is always my turn again!"'); shout('ROUND 2!', 1.4); g.refill(); sound([196, 262, 330, 392], .09); } if (t > 1.9) { live = null; T.busy = false; T.x = T.y = 0; T.more = ''; want = 1.15; g.rage(); } },
+        if (once('again', t > 1.3)) { say('It got back up!'); talk('Guess what? Monday again!', 1.8); shout('ROUND 2!', 1.4); g.refill(); sound([196, 262, 330, 392], .09); } if (t > 1.9) { live = null; T.busy = false; T.x = T.y = 0; T.more = ''; want = 1.15; g.rage(); } },
     },
     'Captain Excuse': {
-      extra: 2.4, enter(u) { const k = out(part(u, 0, .85)); T.x = (1 - k) * (big + 24); T.y = -Math.abs(Math.sin(u * 9)) * 7 * (1 - part(u, .85, 1)); T.more = `rotate(${Math.round(Math.sin(u * 9) * 2 * (1 - part(u, .8, 1))) * 4}deg)`; if (once('late', u > .3)) { const b = node('<b>Sorry I’m late!</b>', 'gag talk'); b.style.cssText = 'width:132px;height:34px'; put(b, W - 142, 30); T.bye = () => b.remove(); setTimeout(T.bye, 1300); sound([220, 220], .12); } },
+      extra: 2.4, enter(u) { const k = out(part(u, 0, .85)); T.x = (1 - k) * (big + 24); T.y = -Math.abs(Math.sin(u * 9)) * 7 * (1 - part(u, .85, 1)); T.more = `rotate(${Math.round(Math.sin(u * 9) * 2 * (1 - part(u, .8, 1))) * 4}deg)`; if (once('late', u > .3)) { talk('Sorry I’m late!'); sound([220, 220], .12); } },
       start(e) { const n = e.mad ? 4 : 3, w = Math.min(172, W * .47), h = 44, words = [...EXCUSES].sort(() => Math.random() - .5), gap = Math.min(50, Math.max(45, (top + 30 - h) / (n - 1))); say('Excuses! Pop them!'); sound([330, 349, 330], .07);
         for (let k = 0; k < n; k++) { const o = thing(`<b>${words[k]}</b>`, `Pop: ${words[k]}`, w, h, o => { bits(o.x + w / 2, o.y + h / 2, ['#fff', '#c9cde0'], 7); sound([784 + k * 98, 1175], .04); hurt(.8); g.reel(); say(pick(['Popped!', 'No excuses!', 'Not today!'])); o.end(); }, 'talk'); o.step = () => { const s = clamp((o.t - k * .12) / .15); o.x = W - w - 5 - k % 2 * W * .1; o.y = 5 + k * gap; put(o.el, o.x, o.y + Math.round(Math.sin(o.t * 4 + k) * 2), `scale(${s})`); if (o.t > 5.5) o.end(); }; } },
       step() { const up = things.size > 0; T.power = up ? .3 : 1; T.note = up ? 'It’s not listening!' : ''; },
@@ -94,10 +100,13 @@ export function trickster(g) {
       hit(q) { if (soft > 0) { if (q && !--soft) { grow(T.mad ? 4 : 6); say('The rocks grow back!'); sound([131, 165], .1); } return; } if (!q) { if (rocks.length < (T.mad ? 4 : 6)) grow(1); return; } const r = rocks.pop(); if (!r) return; r.remove(); bits(foeX, top - big * .5, ['#7c84a8', '#4a4f78'], 7); thump('hit'); T.power = rocks.length ? .7 : 2; if (!rocks.length) { soft = T.mad ? 5 : 6; T.note = 'DOUBLE!'; shout('ARMOUR OFF!'); sound([523, 659, 988], .06); g.shake(.25); } },
     },
     'Sugar Slime': {
-      extra: 2.4, enter(u) { const k = part(u, .1, .45), s = arc(part(u, .45, .7)), b = arc(part(u, .7, .9)); T.y = -(1 - k * k) * (top + 10); T.more = u < .45 ? 'scale(.8, 1.3)' : `scale(${1 + s * .35 - b * .12}, ${1 - s * .45 + b * .15})`; if (once('splat', u >= .45)) { thump('duck'); sound([196, 147], .08); bits(foeX, top - 12, '#4fd6c8', 12); } },
+      extra: 2.4, enter(u) { // little slimes bounce in from both sides and pile up into the big one
+        const n = 6, w = Math.min(54, Math.round(big * .4)); let grown = 0, wob = 0;
+        for (let k = 0; k < n; k++) { const a = k * .095, v = part(u, a, a + .34), el = extra(k, () => foeArt(boss, w)), left = k % 2 === 0, x0 = left ? -w : W + 4, h = v * 3 % 1; el.hidden = v >= 1 || v <= 0; put(el, x0 + (foeX - w / 2 - x0) * v, top - w - 4 - arc(h) * big * (.3 + v * .3), `scale(${1 + .2 * (1 - arc(h))}, ${1 - .2 * (1 - arc(h))})`); if (v >= 1) grown++; if (once(`gulp${k}`, v >= 1)) { thump('duck'); sound([262 + k * 65], .05); bits(foeX, top - 14, '#4fd6c8', 5); } wob = Math.max(wob, arc(part(u, a + .34, a + .46))); }
+        const boom = part(u, .84, .92), size = grown ? .3 + grown * .08 + boom * .22 : 0; foe.style.visibility = grown ? '' : 'hidden'; const z = arc(part(u, .86, 1)) * .14; T.more = `scale(${size * (1 + wob * .22 - z)}, ${size * (1 - wob * .2 + z * 1.6)})`; if (once('whole', u > .84)) { thump('big'); g.shake(.3); bits(foeX, top - big * .5, ['#4fd6c8', '#ffcb3d'], 14); talk('Stick together!', 1.5); sound([294, 370, 440, 587], .06); } },
       start(e) { const l = free(e.i + 1).slice(0, e.mad ? 2 : 1); live = { until: at(e.i + 6), lanes: l }; l.forEach(k => { const el = node(prop('goo', GOO, Math.round(lw)), 'goo'); el.style.cssText = `left:${lw * k}px;top:${top}px;width:${lw}px;height:${hit - top - 34}px`; st.insertBefore(el, g.lanes.nextSibling); (live.els ||= []).push(el); }); say('It split up! Get the little ones!'); sound([294, 370, 294], .06); bits(foeX, top - big * .3, '#4fd6c8', 9);
         const w = Math.min(64, lw - 8); for (let k = 0; k < 3; k++) { const spot = (k + .7) * W / 3.4 - w / 2, o = thing(foeArt(boss, w), 'Splat the little slime', w, w, o => { bits(o.x + w / 2, o.y + w / 2, '#4fd6c8', 8); thump('duck'); sound([659 + k * 120], .05); hurt(.8); g.reel(); say(pick(['Splat!', 'Got one!', 'Squish!'])); o.end(); }, 'mini'); o.step = () => { const u = part(o.t, k * .12, k * .12 + .45), b = part(o.t, 4.2, 4.7), v = u - b, bob = u >= 1 && !b ? Math.abs(Math.sin(o.t * 5 + k)) * 12 : 0; o.x = foeX - w / 2 + (spot - foeX + w / 2) * v; o.y = top - w + (w + 26) * v - arc(v) * 40 - bob; put(o.el, o.x, o.y); if (b >= 1) o.end(); }; } },
-      step(dt, pos) { const n = things.size; T.more = n ? `scale(${1 - n * .09})` : ''; if (live && pos >= live.until) { live.els.forEach(e => e.remove()); live = null; } for (let l = 0; l < 4; l++) { const to = live?.lanes.includes(l) ? 1.7 : 1; T.slow[l] += Math.max(-dt * 2, Math.min(dt * 2, to - T.slow[l])); } },
+      step(dt, pos) { const n = things.size; if (did.has('ready')) T.more = n ? `scale(${1 - n * .09})` : ''; if (live && pos >= live.until) { live.els.forEach(e => e.remove()); live = null; } for (let l = 0; l < 4; l++) { const to = live?.lanes.includes(l) ? 1.7 : 1; T.slow[l] += Math.max(-dt * 2, Math.min(dt * 2, to - T.slow[l])); } },
     },
   }[name];
 
@@ -128,13 +137,13 @@ export function trickster(g) {
   T.step = (dt, pos, secs) => {
     clock += dt; if (shoutEl && (shoutT -= dt) <= 0) { shoutEl.remove(); shoutEl = null; }
     if (secs < ARRIVE) { if (once('name', true)) { shout(name, ARRIVE); foe.style.visibility = ''; } KIT.enter(secs / ARRIVE); }
-    else { if (once('ready', true)) { T.x = T.y = 0; T.more = ''; if (name === 'Soreness Golem' && !rocks.length) grow(6); say('Your first hit does extra damage!'); }
+    else { if (once('ready', true)) { Object.values(cast).forEach(e => e.remove()); foe.style.visibility = ''; T.x = T.y = 0; T.more = ''; if (name === 'Soreness Golem' && !rocks.length) grow(6); say('Your first hit does extra damage!'); }
       if (next < tricks.length && pos >= tricks[next].at - 1) KIT.start?.(tricks[next++]); }
     KIT.step?.(dt, pos); T.ring?.(); for (const o of [...things]) { o.t += dt; o.step(dt); }
     for (const x of T.treats) { if (x.over) continue; const away = (x.at - pos) * len; if (away > 1.4) continue; const s = Math.min(48, lw - 18); x.el ||= node(prop('treat', TREAT, s), 'treat'); put(x.el, laneX(x.lane) - s / 2, top - 30 + (hit - top + 30) * (1 - away / 1.4) - s / 2); if (away < -.2) { x.over = true; x.el.remove(); hurt(.3); pop(laneX(x.lane), hit - 40, 'Nice!', 'gold'); } }
     T.rate += Math.max(-dt * 3, Math.min(dt * 3, want - T.rate));
   };
   T.rage = () => { if (T.mad) return; T.mad = true; foe.classList.add('rage'); st.classList.add('fury'); if (name !== 'Monday Monster') { shout('RAGE!'); say(`${name} is getting angry!`); } sound([110, 117, 110, 104], .09, .07); buzz([50, 40, 80]); g.shake(.4); };
-  T.end = () => { for (const o of [...things]) o.end(); shoutEl?.remove(); live?.els?.forEach(e => e.remove()); live = null; rocks.splice(0).forEach(r => r.remove()); fires.forEach(f => f.remove()); T.treats.forEach(t => t.el?.remove()); T.treats = []; unfake(); st.querySelectorAll('.alarm').forEach(e => e.remove()); foe.classList.remove('rage'); foe.style.clipPath = ''; st.classList.remove('fury'); T.rate = T.power = 1; };
+  T.end = () => { T.hush?.(); for (const o of [...things]) o.end(); shoutEl?.remove(); live?.els?.forEach(e => e.remove()); live = null; rocks.splice(0).forEach(r => r.remove()); fires.forEach(f => f.remove()); T.treats.forEach(t => t.el?.remove()); T.treats = []; unfake(); st.querySelectorAll('.alarm').forEach(e => e.remove()); foe.classList.remove('rage'); foe.style.clipPath = ''; st.classList.remove('fury'); T.rate = T.power = 1; };
   foe.style.visibility = 'hidden'; return T;
 }
