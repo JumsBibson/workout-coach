@@ -32,7 +32,7 @@ Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit
 
 ## The website
 
-`site/` holds the page at plusexp.com. `site/worker.js` shows it there and the app everywhere else. `node tools/site/art.mjs` remakes its pictures.
+`site/` holds the page at plusexp.com. `site/worker.js` shows it there and the app everywhere else. `node tools/site/art.mjs` remakes its pictures. The sign-up box keeps emails in a Durable Object (`List`) and the owner reads them in the app under More, Waiting list. When emailing several people, put them in Bcc.
 
 ## Accounts
 

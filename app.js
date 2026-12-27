@@ -831,6 +831,21 @@ function feedLoad(force) { // looks again at most every five minutes
   Cloud.feedbackList().then(l => { ui.inbox = l; ui.feedSay = ''; }, e => { ui.feedSay = e.status === 403 ? 'Feedback isn’t switched on yet. Publish the new rules in Firebase first.' : Cloud.explain(e); })
     .finally(() => { ui.feedBusy = false; if (!ui.setup && !ui.acct && (ui.tab === 'inbox' || (ui.tab === 'more' && JSON.stringify(ui.inbox) !== was && !document.activeElement?.matches('input, select')))) render(); });
 }
+// The website's waiting list, for the owner only. The server checks who is asking.
+const WAITSEEN = 'workout-coach:waiting-seen', waitNew = () => (ui.wait || []).filter(x => x.at > +(localStorage.getItem(WAITSEEN) || 0)).length;
+function waitLoad(force) {
+  if (!owner() || !Cloud.usable() || ui.waitBusy || (!force && Date.now() - (ui.waitAt || 0) < 3e5)) return;
+  ui.waitBusy = true; ui.waitAt = Date.now(); const was = JSON.stringify(ui.wait);
+  Cloud.waiting().then(l => { ui.wait = l; ui.waitSay = ''; }, e => { ui.waitSay = e.status === 403 ? 'Only the owner can see this list. Sign out and in again, then try once more.' : Cloud.explain(e); })
+    .finally(() => { ui.waitBusy = false; if (!ui.setup && !ui.acct && (ui.tab === 'wait' || (ui.tab === 'more' && JSON.stringify(ui.wait) !== was && !document.activeElement?.matches('input, select')))) render(); });
+}
+function viewWait() {
+  if (!owner()) return viewMore();
+  const l = ui.wait, seen = ui.waitWas || 0;
+  return `<div class="stack"><button class="link" data-act="tab" data-t="more">Back</button><h1>Waiting list</h1><p class="dim">People who left their email on plusexp.com. To let someone in, copy their email, add them in Firebase, then email them the link.</p>${ui.waitSay ? `<p class="bad" role="alert">${esc(ui.waitSay)}</p>` : ''}
+    <button class="btn" data-act="waitlook" ${ui.waitBusy ? 'disabled' : ''}>${ui.waitBusy ? 'Checking...' : 'Check again'}</button>${l?.length ? `<button class="btn" data-act="waitcopy">Copy all ${l.length > 1 ? l.length : ''} emails</button>` : ''}
+    ${!l ? '' : !l.length ? '<p class="dim">Nobody yet.</p>' : l.map(x => `<div class="card feed"><p class="said">${esc(x.email)}${x.at > seen ? ' <span class="tag">New</span>' : ''}</p><p class="dim small">${feedWhen(x)}</p><button class="link" data-act="waitcopy" data-v="${esc(x.email)}">Copy</button><button class="link" data-act="waitdrop" data-v="${esc(x.email)}">Remove</button></div>`).join('')}</div>`;
+}
 const feedCard = () => { feedLoad(); const n = feedNew(); return `<div class="card"><h2>Feedback</h2><p class="dim">Got an idea, or found something broken? Tell us.</p><button class="btn" data-act="tab" data-t="feed">Send feedback</button>${owner() ? `<button class="btn" data-act="inbox">Read feedback${n ? ` (${n} new)` : ''}</button>` : ''}</div>`; };
 function viewFeed() {
   const f = ui.feed ||= { k: 'idea', m: '', reply: false, say: '' };
@@ -855,7 +870,7 @@ function viewMore() {
       <button class="btn main" data-act="backup">Save backup</button><button class="btn" data-act="import">Import backup or data file</button>${earlier().length ? '<button class="btn" data-act="earlier">Bring back an earlier log</button>' : ''}</div>
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
-    ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p>${INVITE ? `<p class="dim">+EXP is invite only. Add their email in Firebase before you send the link.</p><a class="btn" href="https://console.firebase.google.com/project/${Cloud.project.projectId}/authentication/users" target="_blank" rel="noopener">Add someone</a>` : ''}<button class="btn" data-act="share">Share the app</button></div>` : ''}
+    ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p>${INVITE ? `<p class="dim">+EXP is invite only. Add their email in Firebase before you send the link.</p><a class="btn" href="https://console.firebase.google.com/project/${Cloud.project.projectId}/authentication/users" target="_blank" rel="noopener">Add someone</a>` : ''}${waitLoad() || `<button class="btn" data-act="waitlist">Waiting list${waitNew() ? ` (${waitNew()} new)` : ''}</button>`}<button class="btn" data-act="share">Share the app</button></div>` : ''}
     ${remindCard()}${alertCard()}${Cloud.ready() ? feedCard() : ''}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button>${C.noLifts() ? '' : '<button class="btn" data-act="focusedit">Change my muscle focus</button>'}<button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
@@ -874,7 +889,7 @@ const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once
   ${ui.update ? '<button class="btn" data-act="update">Update now</button>' : ''}${hasData() ? '<button class="link center" data-act="backup">Save a backup first</button>' : ''}</div>`;
 
 /* ---------- render ---------- */
-const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap, feed: viewFeed, inbox: viewInbox };
+const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap, feed: viewFeed, inbox: viewInbox, wait: viewWait };
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
 let sceneLook = '', goT;
 const sceneKey = () => JSON.stringify(state.look) + season.hat + hd16()?.kind;
@@ -974,7 +989,7 @@ function render(top) {
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   $('#app').innerHTML = (!state.active && ['today', 'more'].includes(ui.tab) ? left ? movedCard() : moveSteps() : '') + VIEWS[ui.tab]();
-  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
+  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more', wait: 'more' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake(); if (ui.walk && ui.tab === 'map') walkOn();
   if (top) scrollTo(0, 0);
 }
@@ -1248,6 +1263,13 @@ const ACT = {
     } catch (e) { f.busy = false; f.say = e.status === 403 ? 'Feedback can’t be sent just yet. Please try again later.' : Cloud.explain(e); if (ui.tab === 'feed') render(); }
   },
   inbox: () => { ui.feedWas = localStorage.getItem(FEEDSEEN) || ''; ui.tab = 'inbox'; if (ui.inbox?.[0]) localStorage.setItem(FEEDSEEN, ui.inbox[0].at); feedLoad(true); render(true); },
+  waitlist: () => { ui.waitWas = +(localStorage.getItem(WAITSEEN) || 0); ui.tab = 'wait'; if (ui.wait?.[0]) localStorage.setItem(WAITSEEN, ui.wait[0].at); waitLoad(true); render(true); },
+  waitlook: () => { waitLoad(true); render(); },
+  waitcopy: d => navigator.clipboard.writeText(d.v || ui.wait.map(x => x.email).join('\n')).then(() => toast('Copied'), () => toast('Could not copy')),
+  waitdrop: async d => {
+    if (!await ask('Remove this email?', `${d.v} comes off the waiting list for good.`, 'Remove')) return;
+    try { ui.wait = await Cloud.waiting(d.v); render(); } catch (e) { toast(Cloud.explain(e)); }
+  },
   feedlook: () => { feedLoad(true); render(); },
   feedcopy: () => navigator.clipboard.writeText(ui.inbox.map(x => `${FEED[x.k] || 'Something else'} (${x.n || 'No name'}, ${feedWhen(x)}, ${x.v})\n${x.m}`).join('\n\n')).then(() => toast('Copied'), () => toast('Could not copy')),
   feeddrop: async d => {

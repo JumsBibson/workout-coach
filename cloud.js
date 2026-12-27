@@ -95,6 +95,8 @@ export async function feedbackList() {
   const l = await feedbackFind(await bearer(), { orderBy: [{ field: { fieldPath: 'at' }, direction: 'DESCENDING' }], limit: 300 });
   return l.map(({ name, fields: f }) => ({ id: name.split('/').pop(), k: f.k.stringValue, m: f.m.stringValue, n: f.n.stringValue, v: f.v.stringValue, e: f.e?.stringValue || '', at: f.at.timestampValue }));
 }
+// The website's waiting list. site/worker.js asks Google who this is, and only answers the owner.
+export const waiting = async drop => (await call('/waiting', { method: 'POST', headers: { authorization: `Bearer ${await bearer()}`, 'content-type': 'application/json' }, body: JSON.stringify({ drop }) })).people;
 export const feedbackDrop = async id => feedbackGone(await bearer(), id);
 
 let timer, busy = null, again = false;

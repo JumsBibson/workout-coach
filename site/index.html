@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'">
 <meta name="theme-color" content="#0b0824">
 <title>+EXP: train, earn EXP, level up</title>
 <meta name="description" content="A training plan built around you, with a boss fight at the end of every full week. Coming soon.">
@@ -26,13 +26,14 @@
     <h1>+EXP</h1>
     <p class="line">Train. Earn EXP. Level up.</p>
     <p class="sub">A training plan built around you, with a boss to beat every week.</p>
-    <div class="go"><strong class="tag">Coming soon</strong><a class="btn" href="mailto:hello@plusexp.com?subject=Tell%20me%20when%20%2BEXP%20is%20ready">Tell me when it’s ready</a></div>
+    <strong class="tag">Coming soon</strong>
+    <form class="join" action="/join" method="post" novalidate><label for="e1">Your email</label><div class="ask"><input id="e1" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="you@example.com"><input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn">Tell me when it’s ready</button></div><p class="fine" aria-live="polite">We’ll only use it to tell you when +EXP is ready.</p></form>
   </div>
 </section>
 <section class="week"><div class="wrap">
   <h2>One week in +EXP</h2>
   <article class="leg"><div><ul class="days" aria-hidden="true"><li class=on style="--c:#ff5268">M</li><li class=on style="--c:#ff5268">T</li><li style="--c:#ff5268">W</li><li class=on style="--c:#ff5268">T</li><li class=on style="--c:#ff5268">F</li><li style="--c:#ff5268">S</li><li style="--c:#ff5268">S</li></ul><h3>Train</h3><p>Answer a few questions and get a plan that fits your days, your equipment and your goal.</p><p class="dim">It remembers what you lifted and tells you what to try next. Every exercise shows you how it’s done.</p></div><img class="shot" src="/site/img/session.png" width="720" height="1440" alt="A workout in the app, with a pixel character showing the exercise and a target to lift" loading="lazy"></article>
-  <article class="leg"><div><ul class="days" aria-hidden="true"><li style="--c:#ffcb3d">M</li><li style="--c:#ffcb3d">T</li><li style="--c:#ffcb3d">W</li><li style="--c:#ffcb3d">T</li><li style="--c:#ffcb3d">F</li><li style="--c:#ffcb3d">S</li><li class=on style="--c:#ffcb3d">S</li></ul><h3>Fight</h3><p>Finish the week and a boss is waiting. The exercises you logged become your moves, coming down the lanes in time with the music.</p><p class="dim">You can’t lose. The work was already done in the gym.</p></div><img class="shot" src="/site/img/boss.png" width="720" height="1440" alt="A boss fight: the player throws a fireball at the Doughnut Dragon" loading="lazy"></article>
+  <article class="leg"><div><ul class="days" aria-hidden="true"><li style="--c:#ffcb3d">M</li><li style="--c:#ffcb3d">T</li><li style="--c:#ffcb3d">W</li><li style="--c:#ffcb3d">T</li><li style="--c:#ffcb3d">F</li><li style="--c:#ffcb3d">S</li><li class=on style="--c:#ffcb3d">S</li></ul><h3>Fight</h3><p>Finish the week and a boss is waiting. The exercises you logged become your moves, coming down the lanes in time with the music.</p><p class="dim">Bosses hit back, so be ready to block, duck and counter. Skip your workouts and you don’t get the chance.</p></div><img class="shot" src="/site/img/boss.png" width="720" height="1440" alt="A boss fight: the player throws a fireball at the Doughnut Dragon" loading="lazy"></article>
   <article class="leg"><div><ul class="days" aria-hidden="true"><li style="--c:#4fd077">M</li><li style="--c:#4fd077">T</li><li style="--c:#4fd077">W</li><li style="--c:#4fd077">T</li><li style="--c:#4fd077">F</li><li style="--c:#4fd077">S</li><li class=on style="--c:#4fd077">S</li></ul><h3>Explore</h3><p>Open the chest, spend your coins, and walk on to the next stop on the map.</p><p class="dim">There are hats, pets and things for your room to collect. Keep an eye out for the dragon egg.</p></div><img class="shot" src="/site/img/map.png" width="720" height="1440" alt="The world map, with three stops cleared in Gym Town and a boss at the fourth" loading="lazy"></article>
 </div></section>
 <section class="foes"><div class="wrap">
@@ -46,7 +47,7 @@
 <section class="soon">
   <div class="strip far"></div><img class="moon" src="/site/img/moon.png" width="40" height="46" alt=""><div class="strip near"></div><div class="strip road"></div>
   <img class="who sam" src="/site/img/guard.svg" width="168" height="168" alt=""><img class="who foe" src="/site/img/boss-3.svg" width="168" height="168" alt="">
-  <div class="wrap say"><h2>Coming soon</h2><p>+EXP works on Android and iPhone. Send us an email and we’ll tell you when it opens.</p><a class="btn" href="mailto:hello@plusexp.com?subject=Tell%20me%20when%20%2BEXP%20is%20ready">Tell me when it’s ready</a></div>
+  <div class="wrap say"><h2>Coming soon</h2><p>+EXP works on Android and iPhone. Leave your email and we’ll tell you when it opens.</p><form class="join" action="/join" method="post" novalidate><label for="e2">Your email</label><div class="ask"><input id="e2" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" maxlength="254" placeholder="you@example.com"><input class="trap" name="website" tabindex="-1" autocomplete="off" aria-hidden="true"><button class="btn">Tell me when it’s ready</button></div><p class="fine" aria-live="polite">We’ll only use it to tell you when +EXP is ready.</p></form></div>
 </section>
 </main>
 <footer><div class="wrap"><a href="mailto:hello@plusexp.com">hello@plusexp.com</a><a href="/privacy">Privacy</a></div></footer>
