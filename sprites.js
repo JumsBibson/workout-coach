@@ -390,6 +390,13 @@ const rise = { S: [14, 13], H: [14, 20], D: [15, 8], K: [13, 25], F: [12, 29], K
 POSES.spin = [{ ...rise, S: [14, 20], H: [11, 24], D: [16, 15], K: [17, 26], F: [18, 29], K2: [8, 26], F2: [5, 29], E: [10, 23], W: [8, 27], E2: [18, 23], W2: [21, 19] }, { ...rise, S: [14, 15], H: [12, 21], D: [16, 10], K: [16, 25], F: [18, 29], K2: [9, 24], F2: [6, 29], E: [17, 19], W: [21, 15], E2: [16, 20], W2: [19, 17] },
   rise, { ...rise, turned: 'us' }, { ...rise, flip: true }, { ...rise, flip: true, E2: [11, 16], W2: [13, 19] }, { ...rise, turned: 'away' }, { ...rise, E2: [11, 16], W2: [13, 19] }, { ...rise, K: [12, 24], F: [10, 28], F2: [18, 28], E: [12, 17], W: [15, 13], E2: [19, 16], W2: [22, 13] }];
 // Winning: stand tall, then throw one fist in the air and hold it there.
+// Smoothie slash: a sword in both hands. Ready (two), raised, half way through the cut, and low at the end of it
+POSES.katana = [
+  { S: [14, 13], H: [12, 20], K: [17, 23], F: [19, 29], K2: [9, 24], F2: [6, 29], D: [15, 8], E: [15, 18], W: [20, 18], E2: [17, 18], W2: [19, 19], kit: [['line', 19, 20, 20, 18, 'bat', 1], ['line', 21, 17, 28, 10, 'metal', 1], ['line', 22, 18, 20, 16, 'plate', 1]], bare: true },
+  { S: [14, 14], H: [12, 20], K: [17, 23], F: [19, 29], K2: [9, 24], F2: [6, 29], D: [15, 9], E: [15, 19], W: [20, 19], E2: [17, 18], W2: [19, 20], kit: [['line', 19, 20, 20, 19, 'bat', 1], ['line', 21, 18, 28, 11, 'metal', 1], ['line', 22, 19, 20, 17, 'plate', 1]], bare: true },
+  { S: [14, 13], H: [13, 19], K: [17, 23], F: [19, 29], K2: [10, 24], F2: [6, 29], D: [15, 8], E: [19, 12], W: [22, 7], E2: [20, 11], W2: [21, 9], kit: [['line', 21, 9, 22, 7, 'bat', 1], ['line', 23, 6, 26, 0, 'metal', 1], ['line', 24, 7, 22, 5, 'plate', 1]], bare: true },
+  { S: [15, 14], H: [12, 20], K: [20, 23], F: [22, 29], K2: [8, 25], F2: [3, 29], D: [17, 9], E: [19, 17], W: [23, 16], E2: [20, 16], W2: [21, 16], kit: [['line', 21, 16, 23, 16, 'bat', 1], ['line', 24, 15, 31, 13, 'metal', 1], ['line', 25, 16, 24, 14, 'plate', 1]], bare: true },
+  { S: [16, 15], H: [12, 21], K: [20, 24], F: [22, 29], K2: [8, 25], F2: [3, 29], D: [18, 10], E: [18, 20], W: [22, 21], E2: [19, 19], W2: [21, 20], kit: [['line', 20, 20, 22, 21, 'bat', 1], ['line', 23, 21, 31, 23, 'metal', 1], ['line', 23, 22, 24, 20, 'plate', 1]], bare: true }];
 const proud = { E2: [23, 16], W2: [20, 19], bare: true };
 POSES.win = [front({ ...proud, E: [8, 17], W: [8, 21] }), front({ ...proud, E: [7, 15], W: [9, 10] }), front({ ...proud, E: [9, 8], W: [10, 2] }), front({ ...proud, E: [9, 9], W: [10, 3] })];
 POSES.icewin = POSES.win.map(f => ({ ...f, bare: true, ice: true })); // the same in hockey kit

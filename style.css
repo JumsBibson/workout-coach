@@ -336,3 +336,4 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 .stage > .ice { width: 100%; background: linear-gradient(#a8d0ec, #e4f2fc 45%, #c4e0f4); } .ice > i { position: absolute; left: 0; right: 0; top: 14px; height: 4px; background: #d03048; } .ice > u { position: absolute; left: 0; right: 0; top: 52%; height: 8px; background: #3f7be0; opacity: .7; }
 .net.red { border-color: #d03048; background-color: rgb(12 14 40 / .55); } .stage > .lamp { width: 24px; height: 14px; background: #6b1a28; box-shadow: 0 0 0 3px #12121f, inset 0 3px 0 #8f3040; } .stage > .lamp.on { background: #ff3048; box-shadow: 0 0 0 3px #12121f, 0 0 0 9px rgb(255 60 80 / .5), inset 0 3px 0 #ffb0b0; }
 #game .goalie .bob { animation: none; }
+.stage > .me.front { z-index: 3; } .stage > .blade { z-index: 4; }

@@ -48,7 +48,7 @@ test('trying a hat on shows that hat, even on a day with a seasonal one', async 
 
 for (const kind of ['16', 'mix']) test(`the game poses have the same pictures in the same order in 8-bit and ${kind}`, async () => {
   const { loadHd } = await import('../hd.js'), h = await loadHd(kind), count = s => new Set(s.match(/class="(?:fr n\d+ f\d+|hf h\d+[^"]*" style="--i:\d+)"/g)).size;
-  for (const [id, n] of [['box', 12], ['skipping', 8], ['spin', 9], ['win', 4], ['flex', 4], ['rumble', 8], ['keeper', 6], ['barbell', 6], ['climber', 4], ['hoops', 4], ['hockey', 4], ['icewin', 4]]) for (const l of [LOOK, PARTNER]) { assert.equal(count(sprite(id, 'upperA', l)), n); assert.equal(count(h.sprite(id, 'upperA', l)), n); if (['box', 'skipping', 'barbell', 'hoops'].includes(id)) for (let i = 0; i < n; i++) for (const p of h.hands(id, i, l.fem)) assert(p.every(v => v > 0 && v < 1)); }
+  for (const [id, n] of [['box', 12], ['skipping', 8], ['spin', 9], ['win', 4], ['flex', 4], ['rumble', 8], ['keeper', 6], ['barbell', 6], ['climber', 4], ['hoops', 4], ['hockey', 4], ['icewin', 4], ['katana', 5]]) for (const l of [LOOK, PARTNER]) { assert.equal(count(sprite(id, 'upperA', l)), n); assert.equal(count(h.sprite(id, 'upperA', l)), n); if (['box', 'skipping', 'barbell', 'hoops'].includes(id)) for (let i = 0; i < n; i++) for (const p of h.hands(id, i, l.fem)) assert(p.every(v => v > 0 && v < 1)); }
 });
 for (const kind of ['16', 'mix']) test(`every picture the games ask for exists in 8-bit and ${kind}`, async () => {
   const { loadHd } = await import('../hd.js'), h = await loadHd(kind), ids = [...new Set([...file('game.js').matchAll(/sprite\('([\w-]+)'/g)].map(m => m[1]))]; assert.ok(ids.length > 7);

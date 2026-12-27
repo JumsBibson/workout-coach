@@ -20,8 +20,8 @@ export const TUNES = {
   lift: { ...B(246, 50, 'phrygian', 'sawtooth', 'club', 'k...x...k...x...', '1121112167121672', '5.'), lead: '1-----..1.1.2.1. 5-----4.2-----.. 1-----..1.1.2.4. 5---4---2---1... 1.1.8.1.1.7.1.5. 4.4.2.4.5-----.. 1.1.8.1.1.9.1.8. 7---5---4---2... 8-------9---8... 7-------5---4... 6-------7---8... 9---b---9---7... 8.8..8.9.8.7.5.. 4.4..4.5.4.2.1.. 6.6..6.7.6.8.9.. b--.9--.8--.7--.'.split(' '), club: true, slap: [0, null, 0, null, 0, 0, null, 7, 0, null, 0, null, 0, 7, 1, null] },
   // Wall climb: an adventure that keeps stepping upwards, in D dorian.
   climb: B(152, 50, 'dorian', 'square', 'gallop', 'k.s.k.sk', '1144771144557755', '0.2.4.5. 7-5.4-2. 4.5.7.9. 8-7.5.4. 9-.79-b. 7.5.7.9- b-9.b.c. 9.8.7.9.'),
-  // Smoothie slash: the boxing band in C minor, quick and light on its feet.
-  slash: { ...B(272, 60, 'minor', 'square', 'club', 'k...x...k...x...', '1167116766771457', '5.'), lead: '1.3.5.1.3.5.8--. 7.5.4.5.3-----.. 6.8.a.6.8.a.c--. b.9.7.9.8-----.. 1.3.5.1.3.5.8--. 7.8.9.7.5-----.. 4.6.8.4.6.8.a--. 9-8-7-5-1-----.. c-----a.8.a.c.a. b-----9.7-----.. a.8.6.8.a.b.c.a. 9---b---9---7... 8.8.5.8.a.8.5.3. 7.7.4.7.9.7.5.4. 6.8.a.c.a.8.6.8. 9.a.b.9.8---5...'.split(' '), club: true, slap: [0, null, 0, 7, null, 0, 7, null, 0, null, 0, 7, null, 4, 5, 7] },
+  // Smoothie slash: a happy hands-in-the-air dance tune in C major at 140 beats a minute, played by rave() on top of the club drums.
+  slash: { ...B(280, 60, 'major', 'square', 'club', 'k...x...k...x...', '6415641545164455', '5.'), lead: 'a--a..a-9.8.9... 8--8..8-6.5.6... 5--5..8-9.a.9.8. 9-----7-5-..5.7. a--a..a-9.8.9.a. c--c..a-8.6.8... a--a..9-8.5.8.9. b--b..9-7-..7.9. 6.8.b-..6.8.b-.. 7.9.b-..7.9.b-a. a.8.5-..a.8.a-.. a.8.6-..8.a.c-b. b--b..a-8.6.8.a. b.a.8.a.b-..c-.. b--b..9-7.9.b.9. 9-b-9-b-c---....'.split(' '), club: true, rave: true, slap: [null, null, 0, 7, null, null, 0, 7, null, null, 0, 7, null, 0, 7, 4] },
   // Hoop shots: early 90s street court swing in F, slower, with a bass that struts.
   hoop: { ...B(212, 53, 'dorian', 'square', 'club', 'k...x...k...x...', '1144114411447755', '5.'), lead: '1--.1-3.4--.3-1. ....1-3.5-4-3-1. 6--.6-5.4--.5-3. ....1-3.4-3-1--. 1--.1-3.4--.5-8. ....8-7.5-4-5--. 6--.6-8.a--.8-6. 9-7-5-4-5-----.. 8--.8-a.8--.5-3. 7--.7-9.7--.5-4. 6--.6-8.6--.5-3. 5--.7-9.b-----.. 8-5-8-a.8--.5-3. 4-5-4-3.1--.3-4. 6-8-a-8.6--.5-3. 9--.7--.5--.4--.'.split(' '), club: true, slap: [0, null, null, 7, null, 0, null, 4, 0, null, 5, null, 7, null, 6, 5] },
   // Hockey shoot-out: stomping arena rock in A minor, with a call and an answer.
@@ -98,22 +98,29 @@ function brass(ctx, out, freq, at, len, vol, bend = 0) {
 function shake(ctx, notes, at, len) {
   if (len < .4) return; const l = ctx.createOscillator(), w = ctx.createGain(); l.frequency.value = 6; w.gain.setValueAtTime(0, at); w.gain.setValueAtTime(0, at + .2); w.gain.linearRampToValueAtTime(38, at + .42); l.connect(w); for (const o of notes) w.connect(o.detune); l.start(at); l.stop(at + len);
 }
+// The dance band's extras: a wide lead from three saw waves a hair apart, and a piano that bounces against the beat
+const PIANO = [1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0, 0, 1];
+function saws(ctx, [mid, left, right], f, at, len, vol) { for (const [o, d] of [[left, -13], [mid, 0], [right, 13]]) voice(ctx, o, 'sawtooth', f, at, len, vol).detune.value = d; }
+function piano(ctx, out, f, at, len, vol) { fm(ctx, out, f, at, len, vol, 1, 2.2, .15); fm(ctx, out, f, at, len * .35, vol * .4, 7, 1.1, .05); }
 function club(ctx, dry, t, n, at, len, big) {
   const { mid, left, right } = desk(ctx, dry, big), i = n % 16, b = Math.floor(n / 16) % 16, row = t.lead[b], c = row[i], chord = t.chords[b] - 1, root = chord > 3 ? chord - 7 : chord, busy = b >= 4, high = b >= 8 && b < 12, full = b >= 12, last = b % 4 === 3, end = b % 8 === 7;
   if (c !== '.' && c !== '-') { let hold = 1; while (row[i + hold] === '-') hold++; const s = parseInt(c, 16) - 1, long = len * hold * .96, f = hz(t, s, 1);
-    if (big) { brass(ctx, mid, f, at, long, .36); brass(ctx, mid, f, at, long, .16, 9); if (high || full) brass(ctx, right, hz(t, s - 2, 1), at, long, .2, -6); }
+    if (t.rave) { if (big) { saws(ctx, [mid, left, right], f, at, long, .15); saws(ctx, [mid, left, right], f / 2, at, long, .07); } else { voice(ctx, mid, 'square', f, at, long, .17); voice(ctx, right, 'square', f, at + len * .75, long, .05); } if (high || full) voice(ctx, left, big ? 'sawtooth' : 'square', hz(t, s - 2, 1), at, long, .08); }
+    else if (big) { brass(ctx, mid, f, at, long, .36); brass(ctx, mid, f, at, long, .16, 9); if (high || full) brass(ctx, right, hz(t, s - 2, 1), at, long, .2, -6); }
     else { shake(ctx, [voice(ctx, mid, 'square', f, at, long, .2), voice(ctx, mid, 'sawtooth', f, at, long, .1)], at, long); if (high || full) voice(ctx, right, 'square', hz(t, s - 2, 1), at, long, .08); } }
   const low = (t.slap || SLAP)[i]; if (low !== null) { const up = low === 7, f = hz(t, root + low, -1), l = len * (up ? .55 : .9); if (big) { fm(ctx, mid, f, at, l, .36, 1, up ? 7.5 : 5.4, .2); fm(ctx, mid, f, at, .045, .16, 3, 6, .2); voice(ctx, mid, 'sine', f, at, l, .07); } else { voice(ctx, mid, 'triangle', f, at, l, .34); voice(ctx, mid, 'square', f, at, l * .5, .11); } }
   // House chords, thrown from one side to the other
-  if (STAB[i] && !(end && i > 8)) for (const [k, x] of [0, 2, 4, 6].entries()) { const f = hz(t, root + x, big ? 0 : 1), o = STAB[i] < 0 ? left : right; if (big) { fm(ctx, o, f, at, len * .75, .24, 1, 3.4, .25, k * 6 - 9); fm(ctx, o, f, at, len * .6, .12, 2, 2.6, .2, 9 - k * 6); } else voice(ctx, o, 'square', f, at + k * len * .2, len * .3, .15); }
+  if (t.rave) { if (PIANO[i]) for (const [k, x] of [0, 2, 4, 7].entries()) { const f = hz(t, root + x, 0), o = k % 2 ? right : left; if (big) piano(ctx, o, f, at, len * 1.6, .2); else voice(ctx, o, 'square', f, at + k * len * .2, len * .3, .13); } }
+  else if (STAB[i] && !(end && i > 8)) for (const [k, x] of [0, 2, 4, 6].entries()) { const f = hz(t, root + x, big ? 0 : 1), o = STAB[i] < 0 ? left : right; if (big) { fm(ctx, o, f, at, len * .75, .24, 1, 3.4, .25, k * 6 - 9); fm(ctx, o, f, at, len * .6, .12, 2, 2.6, .2, 9 - k * 6); } else voice(ctx, o, 'square', f, at + k * len * .2, len * .3, .15); }
   // Square-wave runs, one note left and the next right
   if (busy) voice(ctx, i % 2 ? right : left, 'square', hz(t, root + ARP[n % 8], high || full ? 2 : 1), at, len * .7, high || full ? .12 : .085);
   if (i % 4 === 0) hit(ctx, mid, 'kick', at, big ? .95 : .8);
   if (i === 4 || i === 12) { hit(ctx, mid, 'snare', at, .66); hit(ctx, left, 'clap', at, .55, 700); hit(ctx, right, 'clap', at + .007, .55, 700); }
   if (b % 2 && (i === 7 || i === 9)) hit(ctx, mid, 'snare', at, .2, 0, 1.15);
+  if (t.rave && end && i >= 8) hit(ctx, mid, 'snare', at, .2 + (i - 8) * .06, 0, 1 + (i - 8) * .04); // a roll that builds back into the tune
   if (i % 4 === 2) hit(ctx, right, 'open', at, .75, 5000); else hit(ctx, left, 'hat', at, i % 2 ? .32 : .5, 5500);
   if (last && i >= 13 && !end) hit(ctx, mid, 'snare', at, .3 + (i - 13) * .1);
-  if (end && i >= 10) hit(ctx, [left, mid, right][i % 3], 'tom', at, .75, 0, [1.9, 1.9, 1.5, 1.5, 1.15, .95][i - 10]);
+  if (end && !t.rave && i >= 10) hit(ctx, [left, mid, right][i % 3], 'tom', at, .75, 0, [1.9, 1.9, 1.5, 1.5, 1.15, .95][i - 10]);
   if (i === 0 && b % 8 === 0) { hit(ctx, left, 'crash', at, .4, 3500); hit(ctx, right, 'crash', at + .01, .4, 3500); }
 }
 // One half beat of a tune. n counts up for ever and the tune loops. style is 8 or 16, and echo is where 16-bit voices go to be repeated.
@@ -140,13 +147,13 @@ export function stand(ctx, out, style) {
   const echo = ctx.createGain(), wait = ctx.createDelay(1), back = ctx.createGain(), wet = ctx.createGain(); wait.delayTime.value = .27; back.gain.value = .32; wet.gain.value = .3; echo.connect(main); echo.connect(wait); wait.connect(back).connect(wait); wait.connect(wet).connect(main); return [main, echo];
 }
 
-// The victory fanfare for the end of a boss fight: horns run up to a high note, march down, and climb again to a big last chord. Plays once.
+// The victory fanfare, slower after a boss fight and quicker after the other games: horns run up to a high note, march down, and climb again to a big last chord. Plays once.
 // Each line is [beat, length in beats, step up the C major scale].
 const T3 = 1 / 3, WIN = [[0, T3, -3], [T3, T3, 0], [2 * T3, T3, 2], [1, 1.5, 4], [2.5, .5, 2], [3, 1, 5], [4, .5, 4], [4.5, .5, 3], [5, .5, 2], [5.5, .5, 4], [6, T3, 3], [6 + T3, T3, 5], [6 + 2 * T3, T3, 6], [7, 3.2, 7]];
 const UNDER = [[1, 2, 0], [3, 2, 3], [5, 1, 0], [6, 1, 4], [7, 3.2, 0]], ROLL = [0, T3, 2 * T3, 1, 2, 2.5, 3, 4, 4.5, 5, 5.5, 6, 6 + T3, 6 + 2 * T3, 7];
-export function fanfare(ctx, style = 8) {
+export function fanfare(ctx, style = 8, beat = .43) {
   if (!ctx) return { stop() {}, on() {} };
-  const out = ctx.createGain(), big = style === 16, beat = .43, start = ctx.currentTime + .06; out.gain.value = musicOn() ? .85 : 0; out.connect(ctx.destination); playFanfare(ctx, stand(ctx, out, style)[0], big, start, beat);
+  const out = ctx.createGain(), big = style === 16, start = ctx.currentTime + .06; out.gain.value = musicOn() ? .85 : 0; out.connect(ctx.destination); playFanfare(ctx, stand(ctx, out, style)[0], big, start, beat);
   const fade = v => out.gain.setTargetAtTime(v, ctx.currentTime, .06); return { on: v => fade(v ? .85 : 0), stop: () => { fade(0); setTimeout(() => out.disconnect(), 600); } };
 }
 export function playFanfare(ctx, out, big, start, beat) {

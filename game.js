@@ -18,7 +18,7 @@ const wide16 = (id, from, look, size) => hd16() ? Math.round(size * hd16().wide(
 export const victor = (el, shirt, look, size, flip, id = 'win') => { el.classList.add('still'); el.innerHTML = sprite(id, shirt, look, size, flip); const show = flick(el); show(0); return t => show(t < .28 ? 0 : t < .4 ? 1 : 2 + Math.floor((t - .4) / .5) % 2); };
 const buzz = n => navigator.vibrate?.(n);
 // The winner's pose at the end of a warm-up. It stays the same size as the picture it takes over from.
-const bow = (me, from, look, size, x, floor) => { const id = from === 'hockey' ? 'icewin' : 'win', w = wide16(id, from, look, size), pose = victor(me, 'upperA', look, w, false, id); put(me, x + (size - w) / 2, floor - w); let s = 0; const tick = setInterval(() => { s += .1; pose(s); if (s > 2 || !me.isConnected) clearInterval(tick); }, 100); };
+const bow = (me, from, look, size, x, floor) => { const id = from === 'hockey' ? 'icewin' : 'win', w = wide16(id, from, look, size), pose = victor(me, 'upperA', look, w, false, id); put(me, x + (size - w) / 2, floor - w); let s = 0; const tick = setInterval(() => { s += .1; pose(s); if (!me.isConnected) clearInterval(tick); }, 100); };
 // The buttons under a warm-up. list: [name, picture, label]. They light up when it is time to press them.
 const buttons = (on, top, H, list, go, cls = '') => { const p = node('', `pads ${cls}`); p.style.cssText = `top:${top + 8}px;height:${H - top - 16}px`; return Object.fromEntries(list.map(([id, icon, label]) => {
   const b = document.createElement('button'); b.className = `zone z-${id}`; b.dataset.move = id; b.innerHTML = `${icon}<b>${label}</b><i></i>`; p.append(b);
@@ -53,15 +53,17 @@ export function play(o) {
   mb.addEventListener('click', () => { setMusic(!musicOn()); tune.on(musicOn()); win?.on(musicOn()); show(); });
   return new Promise(done => {
     const off = new AbortController(), on = (el, ev, f) => el.addEventListener(ev, f, { signal: off.signal, passive: false });
-    let ended = false, step = null, last = 0;
+    let ended = false, step = null, last = 0, won = null; const cheer = beat => { tune.stop(); win = fanfare(o.audio, hd16() ? 16 : 8, beat); };
     const close = v => { if (off.signal.aborted) return; off.abort(); tune.stop(); win?.stop(); ended = true; root.hidden = true; root.innerHTML = ''; document.body.classList.remove('gaming'); done(v); };
     const say = t => { const e = $('.g-say'); if (e) e.textContent = t; }, bar = v => { $('#gbar i').style.width = `${Math.max(0, Math.min(1, v)) * 100}%`; };
-    const finish = (score, text) => { if (ended) return; ended = true; say(text); tune.stop(); if (!win) o.sound([523, 659, 784, 1047], .1); setTimeout(() => close(score), 1500); };
+    const finish = (score, text) => { if (ended) return; ended = true; say(text); 
+      if (win) { setTimeout(() => close(score), 1500); return; } // the boss fight has already played its fanfare
+      cheer(.35); if (!musicOn()) o.sound([523, 659, 784, 1047], .1); won = score; setTimeout(() => close(score), 3900); setTimeout(() => on(root, 'pointerup', e => { if (!e.target.closest('#gmusic, #gskip')) close(score); }), 1600); }; // the victory music, or a tap to move on
     // Time only passes while the app is on screen, so a phone call doesn't cost anything.
     const loop = now => { if (ended) return; const dt = Math.min(50, now - (last || now)) / 1000; last = now; step(dt); requestAnimationFrame(loop); };
-    on($('#gskip'), 'click', () => close(null));
+    on($('#gskip'), 'click', () => close(won));
     on($('#gstart'), 'click', () => {
-      $('.g-intro').remove(); const st = $('.stage'), ctx = { ...o, tune, st, cheer: () => { tune.stop(); win = fanfare(o.audio, hd16() ? 16 : 8); }, W: st.clientWidth, H: st.clientHeight, on, say, bar, finish, over: () => ended };
+      $('.g-intro').remove(); const st = $('.stage'), ctx = { ...o, tune, st, cheer: () => cheer(), W: st.clientWidth, H: st.clientHeight, on, say, bar, finish, over: () => ended };
       step = PLAY[s.id](ctx); requestAnimationFrame(loop);
     });
   });
@@ -220,13 +222,13 @@ const PLAY = {
   slash({ pet, st, W, H, look, on, say, bar, finish, stage, sound, audio, tune }) {
     const hd = hd16(), size = Math.min(170, W * .44, H * .36), floor = H - 14, time = 30, homeX = (W - size) / 2, big = Math.round(Math.min(74, W * .18)), fall = H * 1.9;
     st.classList.add('dojo'); if (!hd) { const c = node('', 'paper'); c.style.height = `${floor - 22}px`; } const mat = floorMat(floor, H); mat.style.top = `${floor - 22}px`; mat.style.height = '60px';
-    const me = node(`<div class="turn">${sprite('sword', 'upperA', look, size)}</div>`, 'me still'), turn = me.firstChild, show = flick(me), poses = new Set([...me.querySelectorAll('.hf')].map(f => f.style.getPropertyValue('--i'))).size || 2, hitPose = poses - 1, tag = node('', 'kilos'); put(me, homeX, floor - size); if (pet(40)) put(node(pet(40), 'me'), 8, floor - 40);
+    const me = node(`<div class="turn">${sprite('katana', 'upperA', look, size)}</div>`, 'me still front'), turn = me.firstChild, show = flick(me), tag = node('', 'kilos'); put(me, homeX, floor - size); if (pet(40)) put(node(pet(40), 'me'), 8, floor - 40);
     const q = 3, ink = document.createElement('canvas'); ink.width = Math.ceil(W / q); ink.height = Math.ceil(H / q); const top = node('', 'blade'); top.append(ink); const c = ink.getContext('2d');
-    const JUICE = [['#e0344c', '#f4f4e8'], ['#ffcb3d', '#f4f4e8'], ['#f08a3c', '#ffcb3d'], ['#e0344c', '#5cc25a'], ['#ffcb3d', '#c98a12']], NAMES = ['Apple', 'Banana', 'Orange', 'Melon', 'Pineapple'], flying = [], halves = []; let t = 0, next = .4, out = 0, cut = 0, run = 0, best = 0, at = 9, side = 1, jolt = 0, trail = [], held = null, sweep = 0, sweepAt = 0, waves = 0, stuck = 0;
+    const JUICE = [['#e0344c', '#f4f4e8'], ['#ffcb3d', '#f4f4e8'], ['#f08a3c', '#ffcb3d'], ['#e0344c', '#5cc25a'], ['#ffcb3d', '#c98a12']], NAMES = ['Apple', 'Banana', 'Orange', 'Melon', 'Pineapple'], flying = [], halves = []; let t = 0, next = .4, out = 0, cut = 0, run = 0, best = 0, at = 9, side = 1, up = false, homeAt = homeX, jolt = 0, trail = [], held = null, sweep = 0, sweepAt = 0, waves = 0, stuck = 0;
     const cups = () => { tag.textContent = `${Math.floor(cut / 6)} smoothie${Math.floor(cut / 6) === 1 ? '' : 's'}`; }; cups();
     const toss = (i, x) => { const bad = i < 0, w = bad ? big * .84 : big * [1, 1.15, .95, 1.3, .95][i], art = () => bad ? prop('clock', CLOCK, Math.round(w)) : prop(`fruit:${i}`, FRUIT[i], Math.round(w)), el = node(art(), 'fruit'), h = el.offsetHeight || w, rise = rand(.62, .84) * H; el.style.height = `${h}px`; el.dataset.kind = bad ? 'clock' : 'fruit'; flying.push({ el, i, bad, art, w, h, x, y: H + h / 2, vx: (W / 2 - x) * rand(.15, .5), vy: -Math.sqrt(2 * fall * rise), r: 0, vr: rand(-260, 260) }); if (!bad) out++; };
     const slice = (o, ang) => {
-      o.gone = true; side = o.x < W / 2 ? -1 : 1; at = 0; o.el.remove();
+      o.gone = true; side = o.x < W / 2 ? -1 : 1; if (at > .09) up = !up; at = 0; o.el.remove();
       if (o.bad) { run = 0; sweep = 0; stuck = .35; jolt = .25; buzz(60); sound([880, 660, 880, 660], .05); say(pick(['BRRRING! Mind the alarm clocks', 'That was an alarm clock!'])); pop(o.x, o.y - 40, 'BRRRING!', 'bad'); bits(o.x, o.y, ['#9aa0bd', '#e0344c'], 8); return; }
       cut++; run++; best = Math.max(best, run); sweep = t - sweepAt < .3 ? sweep + 1 : 1; sweepAt = t; buzz(15); thump(audio, sweep > 1 ? 'big' : 'hit'); sound([523 * 2 ** (Math.min(run, 14) / 12)], .05); bits(o.x, o.y, JUICE[o.i], 10); cups();
       for (const s of [-1, 1]) { const el = node(`<div class="${s < 0 ? 'half-a' : 'half-b'}">${o.art()}</div>`, 'fruit'); halves.push({ el, x: o.x, y: o.y, w: o.w, h: o.h, vx: s * rand(80, 150), vy: Math.min(o.vy, 0) * .4 - 90, r: o.r, vr: s * 260, a: ang, t: 0 }); }
@@ -246,8 +248,9 @@ const PLAY = {
       for (let i = halves.length; i--;) { const o = halves[i]; o.vy += fall * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.r += o.vr * dt; put(o.el, o.x - o.w / 2, o.y - o.h / 2, `rotate(${Math.round(o.r / 15) * 15}deg)`); if (o.y > H + o.h) { o.el.remove(); halves.splice(i, 1); } }
       // The mark the blade leaves: thick where the finger is, thin where it has been
       trail = trail.filter(p => t - p[2] < .16); c.clearRect(0, 0, ink.width, ink.height); for (let i = 1; i < trail.length; i++) { const [x1, y1] = trail[i - 1], [x2, y2] = trail[i], n = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / q) + 1, w = 1 + Math.round(i / trail.length * 3); for (const [f, col] of [[w + 2, '#4fd6c8'], [w, '#ffffff']]) { c.fillStyle = col; for (let j = 0; j <= n; j++) c.fillRect(Math.round((x1 + (x2 - x1) * j / n) / q - f / 2), Math.round((y1 + (y2 - y1) * j / n) / q - f / 2), f, f); } }
-      show(at < .2 ? hitPose : 0); turn.classList.toggle('flip', side < 0); st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; st.classList.toggle('rush', run >= 10);
-      bar(1 - t / time); if (t >= time) { for (const o of [...flying, ...halves]) o.el.remove(); top.remove(); st.style.translate = ''; st.classList.remove('rush'); turn.classList.remove('flip'); bow(me, 'sword', look, size, homeX, floor); finish(cut / Math.max(1, out * .85), `${cut} sliced, ${Math.floor(cut / 6)} smoothies made!`); }
+      // Each cut starts where the last one ended: down, then up. A step towards the fruit goes with it.
+      show(at < .3 ? (i => up ? 4 - i : 2 + i)(at < .05 ? 0 : at < .11 ? 1 : 2) : Math.floor(t / .4) % 2); homeAt += (homeX + (at < .3 ? side * size * .14 : 0) - homeAt) * Math.min(1, dt * 16); put(me, homeAt, floor - size); turn.classList.toggle('flip', side < 0); st.style.translate = jolt > 0 ? `${Math.round(rand(-3, 3))}px ${Math.round(rand(-3, 3))}px` : ''; st.classList.toggle('rush', run >= 10);
+      bar(1 - t / time); if (t >= time) { for (const o of [...flying, ...halves]) o.el.remove(); top.remove(); st.style.translate = ''; st.classList.remove('rush'); turn.classList.remove('flip'); bow(me, 'katana', look, size, homeX, floor); finish(cut / Math.max(1, out * .85), `${cut} sliced, ${Math.floor(cut / 6)} smoothies made!`); }
     };
   },
   // One finger, held down and let go. The green part is where the hoop is, so it moves and shrinks as the shots get harder.

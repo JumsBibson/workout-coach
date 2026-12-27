@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as L from '../loot.js';
 import * as C from '../coach.js';
 import { cleanLook, sprite, LOOK } from '../sprites.js';
@@ -89,4 +90,9 @@ test('the app and the games import every piece of shared art they use', async ()
     const code = src.replace(/^import .*$/gm, '').replace(/\/\/ .*$/gm, '');
     for (const n of Object.keys(L).filter(n => /^[A-Z]{3,}$/.test(n))) if (new RegExp(`(?<![\\w.'"$-])${n}(?![\\w'":-])`).test(code) && !new RegExp(`(const|let) [^;]*\\b${n} =`).test(code)) assert.ok(names.includes(n), `${f} uses ${n} without importing it`);
   }
+});
+
+test('every game ends with the victory music', () => {
+  const end = readFileSync(new URL('../game.js', import.meta.url), 'utf8').match(/const finish = [\s\S]*?\n    \/\//)[0];
+  assert.match(end, /if \(win\)/); assert.match(end, /\n\s*cheer\(/);
 });
