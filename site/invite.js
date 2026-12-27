@@ -1,0 +1,61 @@
+// Lets someone in: adds them to Firebase, then sends the +EXP invite email through Resend.
+// It needs two secrets on the plus-exp Worker in Cloudflare: RESEND_KEY, and FIREBASE_KEY (a service account's JSON whose only permission is firebaseauth.users.create).
+import { FIREBASE } from '../config.js';
+
+const APP = 'https://app.plusexp.com', PICS = 'https://plusexp.com/site/mail', FROM = '+EXP <hello@plusexp.com>';
+export const ready = env => ({ add: !!env.FIREBASE_KEY, mail: !!env.RESEND_KEY });
+class Stop extends Error { constructor(step, why) { super(why); this.step = step; } }
+
+const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const words = o => b64(new TextEncoder().encode(JSON.stringify(o)));
+async function pass(env) { // swaps the key for a one-hour pass that only covers sign-in accounts
+  let k; try { k = JSON.parse(env.FIREBASE_KEY); if (!k.client_email || !k.private_key) throw 0; } catch { throw new Stop('add', 'FIREBASE_KEY is not the whole key file'); }
+  if (k.project_id !== FIREBASE.projectId) throw new Stop('add', 'FIREBASE_KEY is for a different project');
+  const url = env.TOKEN || 'https://oauth2.googleapis.com/token', now = Math.floor(Date.now() / 1000);
+  let key; try { key = await crypto.subtle.importKey('pkcs8', Uint8Array.from(atob(k.private_key.replace(/-----[^-]+-----|\s/g, '')), c => c.charCodeAt(0)), { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']); } catch { throw new Stop('add', 'FIREBASE_KEY is damaged'); }
+  const claim = `${words({ alg: 'RS256', typ: 'JWT' })}.${words({ iss: k.client_email, scope: 'https://www.googleapis.com/auth/identitytoolkit', aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600 })}`;
+  const sig = b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(claim)));
+  const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion: `${claim}.${sig}` }) }), t = await r.json().catch(() => ({}));
+  if (!t.access_token) throw new Stop('add', `Google refused the key (${t.error || r.status})`);
+  return t.access_token;
+}
+// The password is random and thrown away. They choose their own from the link the app sends.
+async function add(email, env) {
+  const r = await fetch(`${env.AUTH || 'https://identitytoolkit.googleapis.com'}/v1/projects/${FIREBASE.projectId}/accounts`, { method: 'POST', headers: { authorization: `Bearer ${await pass(env)}`, 'content-type': 'application/json' }, body: JSON.stringify({ email, password: `${b64(crypto.getRandomValues(new Uint8Array(30)))}aA1!` }) });
+  if (r.ok) return true;
+  const why = (await r.json().catch(() => ({}))).error; if (/^EMAIL_EXISTS/.test(why?.message)) return false;
+  throw new Stop('add', String(why?.status || why?.message || r.status).slice(0, 80));
+}
+async function send(email, env) {
+  const r = await fetch(env.MAIL || 'https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${env.RESEND_KEY.trim()}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: FROM, to: [email], ...letter() }) });
+  if (!r.ok) { const b = await r.json().catch(() => ({})); throw new Stop('mail', String(b.message || r.status).slice(0, 200)); }
+}
+// Gives { fresh } (false if they already had an account), or { error, why }
+export async function invite(email, env) {
+  if (!ready(env).add || !ready(env).mail) return { error: 'off' };
+  try { const fresh = await add(email, env); await send(email, env); return { fresh }; } catch (e) { return { error: e.step || 'add', why: e.step ? e.message : 'No answer' }; }
+}
+
+const STEPS = [
+  ['Open +EXP on your phone', 'Use Chrome on Android, or Safari on iPhone.'],
+  ['Put it on your home screen', 'Android: press the three dots, then Add to Home screen. iPhone: press Share, then Add to Home Screen. Then open it from there.'],
+  ['Press “I have an invite”', 'Enter this email address and tick the box.'],
+  ['Choose your password', 'We’ll email you a link. Check your junk folder if you can’t see it. Then go back to +EXP and sign in.'],
+];
+// Email apps ignore most modern styling, so this is tables, plain fonts and ordinary pictures
+export function letter() {
+  const F = "font-family:'Courier New',Courier,monospace;", step = ([h, t], i) => `<tr><td width="44" valign="top" style="padding:0 16px 22px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="40" height="40" align="center" bgcolor="#ffcb3d" style="${F}font-size:22px;font-weight:bold;color:#1b1b2f">${i + 1}</td></tr></table></td><td valign="top" style="${F}padding:0 0 22px;color:#f4f4e8;font-size:16px;line-height:24px"><strong style="font-size:18px;color:#ffcb3d">${h}</strong><br>${t}</td></tr>`;
+  const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>You’re in!</title></head>
+<body style="margin:0;padding:0;background:#0b0824" bgcolor="#0b0824"><div style="display:none;max-height:0;overflow:hidden">Your +EXP invite is here. Train, earn EXP and level up.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0b0824"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#0f0b2f" style="width:100%;max-width:600px;border:4px solid #4d4a8a">
+<tr><td align="center" bgcolor="#140a10" style="padding:30px 20px 22px"><img src="${PICS}/logo.png" width="280" alt="+EXP" style="display:block;width:280px;max-width:80%;height:auto;border:0;${F}font-size:48px;font-weight:bold;color:#ffcb3d"></td></tr>
+<tr><td bgcolor="#140a10"><img src="${PICS}/gym.gif" width="592" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>
+<tr><td style="padding:34px 28px 8px"><img src="${PICS}/in.png" width="300" alt="You’re in!" style="display:block;width:300px;max-width:100%;height:auto;border:0;${F}font-size:32px;font-weight:bold;color:#f4f4e8"><p style="${F}margin:20px 0 26px;color:#f4f4e8;font-size:18px;line-height:27px">Thanks for signing up. Your training plan is ready to build, and the first boss is already waiting.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${STEPS.map(step).join('')}</table></td></tr>
+<tr><td align="center" style="padding:6px 28px 36px"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#ffcb3d" style="border-bottom:6px solid #c98a12"><a href="${APP}" style="${F}display:block;padding:18px 34px;font-size:20px;font-weight:bold;color:#1b1b2f;text-decoration:none">Open +EXP</a></td></tr></table><p style="${F}margin:18px 0 0;font-size:15px;line-height:22px;color:#b9b8dc">Or type this into your phone: <a href="${APP}" style="color:#ffcb3d">app.plusexp.com</a></p></td></tr>
+<tr><td bgcolor="#1c1746" style="${F}padding:20px 28px;font-size:14px;line-height:21px;color:#b9b8dc">Stuck? Just reply to this email.<br>You got this because this address asked to join +EXP. If that wasn’t you, reply and we’ll remove it. <a href="https://plusexp.com/privacy" style="color:#b9b8dc">Privacy</a></td></tr>
+</table></td></tr></table></body></html>`;
+  const text = `You're in!\n\nThanks for signing up. Your training plan is ready to build, and the first boss is already waiting.\n\n${STEPS.map(([h, t], i) => `${i + 1}. ${h}\n   ${t}`).join('\n\n')}\n\nOpen +EXP: ${APP}\n\nStuck? Just reply to this email.\nYou got this because this address asked to join +EXP. If that wasn't you, reply and we'll remove it.\nPrivacy: https://plusexp.com/privacy\n`;
+  return { subject: 'You’re in! Your +EXP invite', html, text };
+}

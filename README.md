@@ -32,7 +32,7 @@ Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit
 
 ## The website
 
-`site/` holds the page at plusexp.com. `site/worker.js` shows it there and the app everywhere else. `node tools/site/art.mjs` remakes its pictures. The sign-up box keeps emails in a Durable Object (`List`) and the owner reads them in the app under More, Waiting list. When emailing several people, put them in Bcc.
+`site/` holds the page at plusexp.com. `site/worker.js` shows it there and the app everywhere else. `node tools/site/art.mjs` remakes its pictures. The sign-up box keeps emails in a Durable Object (`List`) and the owner reads them in the app under More, Waiting list. There, Let them in adds the person to Firebase and emails them the invite (`site/invite.js`). It needs two secrets on the plus-exp Worker: `RESEND_KEY`, and `FIREBASE_KEY`, a service account's JSON key whose role only holds `firebaseauth.users.create`. The email's pictures come from `tools/site/mail.cjs` and `mail.py`.
 
 ## Accounts
 

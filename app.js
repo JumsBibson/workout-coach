@@ -832,19 +832,24 @@ function feedLoad(force) { // looks again at most every five minutes
     .finally(() => { ui.feedBusy = false; if (!ui.setup && !ui.acct && (ui.tab === 'inbox' || (ui.tab === 'more' && JSON.stringify(ui.inbox) !== was && !document.activeElement?.matches('input, select')))) render(); });
 }
 // The website's waiting list, for the owner only. The server checks who is asking.
-const WAITSEEN = 'workout-coach:waiting-seen', waitNew = () => (ui.wait || []).filter(x => x.at > +(localStorage.getItem(WAITSEEN) || 0)).length;
+const WAITSEEN = 'workout-coach:waiting-seen', waitNew = () => (ui.wait || []).filter(x => !x.invited && x.at > +(localStorage.getItem(WAITSEEN) || 0)).length;
 function waitLoad(force) {
   if (!owner() || !Cloud.usable() || ui.waitBusy || (!force && Date.now() - (ui.waitAt || 0) < 3e5)) return;
   ui.waitBusy = true; ui.waitAt = Date.now(); const was = JSON.stringify(ui.wait);
-  Cloud.waiting().then(l => { ui.wait = l; ui.waitSay = ''; }, e => { ui.waitSay = e.status === 403 ? 'Only the owner can see this list. Sign out and in again, then try once more.' : Cloud.explain(e); })
-    .finally(() => { ui.waitBusy = false; if (!ui.setup && !ui.acct && (ui.tab === 'wait' || (ui.tab === 'more' && JSON.stringify(ui.wait) !== was && !document.activeElement?.matches('input, select')))) render(); });
+  Cloud.waiting().then(r => { waitGot(r); ui.waitSay = ''; }, e => { ui.waitSay = e.status === 403 ? 'Only the owner can see this list. Sign out and in again, then try once more.' : Cloud.explain(e); })
+    .finally(() => { ui.waitBusy = false; if (!ui.setup && !ui.acct && ((ui.tab === 'wait' && !$('#inv')?.value) || (ui.tab === 'more' && JSON.stringify(ui.wait) !== was && !document.activeElement?.matches('input, select')))) render(); });
 }
+function waitGot(r) { ui.wait = r.people; ui.waitReady = r.ready; }
+const inviteOn = () => ui.waitReady?.add && ui.waitReady?.mail;
 function viewWait() {
   if (!owner()) return viewMore();
-  const l = ui.wait, seen = ui.waitWas || 0;
-  return `<div class="stack"><button class="link" data-act="tab" data-t="more">Back</button><h1>Waiting list</h1><p class="dim">People who left their email on plusexp.com. To let someone in, copy their email, add them in Firebase, then email them the link.</p>${ui.waitSay ? `<p class="bad" role="alert">${esc(ui.waitSay)}</p>` : ''}
-    <button class="btn" data-act="waitlook" ${ui.waitBusy ? 'disabled' : ''}>${ui.waitBusy ? 'Checking...' : 'Check again'}</button>${l?.length ? `<button class="btn" data-act="waitcopy">Copy all ${l.length > 1 ? l.length : ''} emails</button>` : ''}
-    ${!l ? '' : !l.length ? '<p class="dim">Nobody yet.</p>' : l.map(x => `<div class="card feed"><p class="said">${esc(x.email)}${x.at > seen ? ' <span class="tag">New</span>' : ''}</p><p class="dim small">${feedWhen(x)}</p><button class="link" data-act="waitcopy" data-v="${esc(x.email)}">Copy</button><button class="link" data-act="waitdrop" data-v="${esc(x.email)}">Remove</button></div>`).join('')}</div>`;
+  const l = ui.wait, seen = ui.waitWas || 0, busy = ui.inviting, card = x => `<div class="card feed"><p class="said">${esc(x.email)}${!x.invited && x.at > seen ? ' <span class="tag">New</span>' : ''}</p><p class="dim small">${x.invited ? `Invited ${feedWhen({ at: x.invited })}` : `Joined the list ${feedWhen(x)}`}</p>${inviteOn() && !x.invited ? `<button class="btn main" data-act="letin" data-v="${esc(x.email)}" ${busy ? 'disabled' : ''}>${busy === x.email ? 'Sending...' : 'Let them in'}</button>` : ''}${inviteOn() && x.invited ? `<button class="link" data-act="letin" data-v="${esc(x.email)}" data-again="1" ${busy ? 'disabled' : ''}>${busy === x.email ? 'Sending...' : 'Send it again'}</button>` : ''}<button class="link" data-act="waitcopy" data-v="${esc(x.email)}">Copy</button><button class="link" data-act="waitdrop" data-v="${esc(x.email)}">Remove</button></div>`;
+  const todo = l?.filter(x => !x.invited) || [], done = l?.filter(x => x.invited) || [];
+  return `<div class="stack"><button class="link" data-act="tab" data-t="more">Back</button><h1>Waiting list</h1><p class="dim">People who left their email on plusexp.com.${!ui.waitReady ? '' : inviteOn() ? ' Letting someone in makes their account and emails them how to get started.' : ' To let someone in, add them in Firebase, then email them the link.'}</p>${ui.waitReady && !inviteOn() ? `<div class="card"><h2>Invites aren’t switched on yet</h2><p class="dim">Still missing in Cloudflare: ${[!ui.waitReady.mail && 'RESEND_KEY', !ui.waitReady.add && 'FIREBASE_KEY'].filter(Boolean).join(' and ')}.</p></div>` : ''}${ui.waitSay ? `<p class="bad" role="alert">${esc(ui.waitSay)}</p>` : ''}
+    ${todo.map(card).join('')}${l && !todo.length ? '<p class="dim">Nobody is waiting.</p>' : ''}
+    ${inviteOn() ? `<div class="card"><h2>Invite someone else</h2><label>Their email<input id="inv" type="email" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="254"></label><button class="btn" data-act="letin" ${busy ? 'disabled' : ''}>Send an invite</button></div>` : ''}
+    <button class="btn" data-act="waitlook" ${ui.waitBusy ? 'disabled' : ''}>${ui.waitBusy ? 'Checking...' : 'Check again'}</button>${todo.length > 1 ? `<button class="btn" data-act="waitcopy">Copy all ${todo.length} emails</button>` : ''}
+    ${done.length ? `<h2>Invited</h2>${done.map(card).join('')}` : ''}</div>`;
 }
 const feedCard = () => { feedLoad(); const n = feedNew(); return `<div class="card"><h2>Feedback</h2><p class="dim">Got an idea, or found something broken? Tell us.</p><button class="btn" data-act="tab" data-t="feed">Send feedback</button>${owner() ? `<button class="btn" data-act="inbox">Read feedback${n ? ` (${n} new)` : ''}</button>` : ''}</div>`; };
 function viewFeed() {
@@ -1265,10 +1270,19 @@ const ACT = {
   inbox: () => { ui.feedWas = localStorage.getItem(FEEDSEEN) || ''; ui.tab = 'inbox'; if (ui.inbox?.[0]) localStorage.setItem(FEEDSEEN, ui.inbox[0].at); feedLoad(true); render(true); },
   waitlist: () => { ui.waitWas = +(localStorage.getItem(WAITSEEN) || 0); ui.tab = 'wait'; if (ui.wait?.[0]) localStorage.setItem(WAITSEEN, ui.wait[0].at); waitLoad(true); render(true); },
   waitlook: () => { waitLoad(true); render(); },
-  waitcopy: d => navigator.clipboard.writeText(d.v || ui.wait.map(x => x.email).join('\n')).then(() => toast('Copied'), () => toast('Could not copy')),
+  waitcopy: d => navigator.clipboard.writeText(d.v || ui.wait.filter(x => !x.invited).map(x => x.email).join('\n')).then(() => toast('Copied'), () => toast('Could not copy')),
+  letin: async d => {
+    const email = (d.v || $('#inv').value).trim().toLowerCase(); if (ui.inviting) return;
+    if (!/^\S+@\S+\.\S{2,}$/.test(email)) return toast('Check the email address.');
+    if (!await ask(d.again ? 'Send the invite again?' : 'Let them in?', d.again ? `${email} gets the same email again.` : `${email} gets an account and an email with how to get started.`, 'Send')) return;
+    ui.inviting = email; ui.waitSay = ''; render(); let r;
+    try { r = await Cloud.waiting({ invite: email }); waitGot(r); } catch (e) { ui.waitSay = e.status === 400 ? 'Check the email address.' : Cloud.explain(e); }
+    ui.inviting = null; const no = r?.done; if (no?.error) ui.waitSay = no.error === 'add' ? `They weren’t added and no email was sent. Firebase said: ${no.why}` : no.error === 'mail' ? `They have an account now, but the email didn’t send. Try again. Resend said: ${no.why}` : 'Invites aren’t switched on yet.';
+    render(); if (no && !no.error) toast(no.fresh || d.again ? 'Invite sent!' : 'They already had an account. Invite sent.');
+  },
   waitdrop: async d => {
-    if (!await ask('Remove this email?', `${d.v} comes off the waiting list for good.`, 'Remove')) return;
-    try { ui.wait = await Cloud.waiting(d.v); render(); } catch (e) { toast(Cloud.explain(e)); }
+    if (!await ask('Remove this email?', `${d.v} comes off this list for good. If they have an account, it stays.`, 'Remove')) return;
+    try { waitGot(await Cloud.waiting({ drop: d.v })); render(); } catch (e) { toast(Cloud.explain(e)); }
   },
   feedlook: () => { feedLoad(true); render(); },
   feedcopy: () => navigator.clipboard.writeText(ui.inbox.map(x => `${FEED[x.k] || 'Something else'} (${x.n || 'No name'}, ${feedWhen(x)}, ${x.v})\n${x.m}`).join('\n\n')).then(() => toast('Copied'), () => toast('Could not copy')),

@@ -13,3 +13,4 @@
 !/site
 !/site/**
 /site/worker.js
+/site/invite.js
