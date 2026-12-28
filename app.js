@@ -777,7 +777,7 @@ let agreeing = null; // set while someone new is being asked to agree, before an
 function accountCard() {
   const a = Cloud.account();
   if (!a) return `<div class="card"><h2>Account</h2><p class="dim">${INVITE ? 'Sign in' : 'Sign up with your email'} and your log saves online by itself. Sign in on a new phone and it's all there.</p><button class="btn main" data-act="acct" data-m="up">${JOIN}</button>${orIn}</div>`;
-  return `<div class="card"><h2>Account</h2><p style="overflow-wrap:anywhere">${esc(a.email)}</p><p class="dim" id="cloud" aria-live="polite">${cloudLine(a)}</p>${a.out ? '<button class="btn main" data-act="acct" data-m="in">Sign in again</button>' : '<button class="btn" data-act="syncnow">Save online now</button>'}<button class="btn" data-act="signout">Sign out</button><div class="row"><button class="link grow" data-act="acct" data-m="privacy">Privacy</button><button class="link grow" data-act="acct" data-m="delete">Delete my account</button></div></div>`;
+  return `<div class="card"><h2>Account</h2><p style="overflow-wrap:anywhere">${esc(a.email)}</p><p class="dim" id="cloud" aria-live="polite">${cloudLine(a)}</p>${a.out ? '<button class="btn main" data-act="acct" data-m="in">Sign in again</button>' : '<button class="btn" data-act="syncnow">Save online now</button>'}${INVITE && !a.out ? '<button class="btn" data-act="acct" data-m="setpass">Set or change password</button>' : ''}<button class="btn" data-act="signout">Sign out</button><div class="row"><button class="link grow" data-act="acct" data-m="privacy">Privacy</button><button class="link grow" data-act="acct" data-m="delete">Delete my account</button></div></div>`;
 }
 const cloudLine = a => a.out ? 'Signed out online. Your log is still on this phone.' : a.problem ? `Not saved online yet. ${esc(a.problem)}` : a.waiting ? 'Saving online...' : a.at ? `Saved online ${C.longDate(C.iso(new Date(a.at))).slice(0, -5)} at ${new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.` : 'Saves online by itself.';
 function viewAccount() {
@@ -787,7 +787,7 @@ function viewAccount() {
   const hello = `${moving() && !left ? `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>${iphone && !installed() ? `On an iPhone, put it on your home screen first. ${howInstall()} Then open it from there and sign in.` : `${m === 'mail' ? 'Sign in with the same email as before' : 'Type your usual password'}, and everything will be here.`}</p></div>` : ''}`;
   const body = {
     mail: () => `<h1>What's your email?</h1>${hello}<p>We'll send you a 6-digit code to sign in. No password needed.</p><form class="stack">${email}${say}${main('Email me a code')}</form>${go('pass', 'Use my password instead')}<p class="dim">+EXP is invite only for now. Not invited yet? Email ${esc(Cloud.project.contact)}.</p>`,
-    digits: () => `<h1>Check your email</h1><p>${q.why ? 'We’ve sent a 6-digit code to' : 'If you’ve been invited, a 6-digit code is on its way to'} <b style="overflow-wrap:anywhere">${esc(q.email)}</b>.</p><form class="stack"><label>Your code<input id="cd" class="digits" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" value="${esc(q.digits || '')}"></label>${say}${main(q.why ? 'Delete my account' : 'Sign in')}</form><p class="dim">It can take a minute. If you can't see it, check your junk folder.</p><button class="btn" data-act="codeagain" ${off}>Send another email</button>${q.why ? '' : go('mail', 'Use a different email')}`,
+    digits: () => `<h1>Check your email</h1><p>${q.why ? 'We’ve sent a 6-digit code to' : 'If you’ve been invited, a 6-digit code is on its way to'} <b style="overflow-wrap:anywhere">${esc(q.email)}</b>.</p><form class="stack"><label>Your code<input id="cd" class="digits" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" value="${esc(q.digits || '')}"></label>${say}${main({ delete: 'Delete my account', setpass: 'Continue' }[q.why] || 'Sign in')}</form><p class="dim">It can take a minute. If you can't see it, check your junk folder.</p><button class="btn" data-act="codeagain" ${off}>Send another email</button>${q.why ? '' : go('mail', 'Use a different email')}`,
     agree: () => `<h1>You're in!</h1><p>One quick thing before you start. Your training is saved to your account, so you can't lose it.</p><form class="stack"><label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Continue')}</form>`,
     up: () => `<h1>Sign up</h1><p class="dim">You need a free account to use the app. Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
       <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Sign up')}</form>${go('in', 'I already have an account')}`,
@@ -796,6 +796,7 @@ function viewAccount() {
     newpass: () => `<h1>New password</h1>${q.dead ? `${say}${go('forgot', 'Email me a new link')}` : `<form class="stack"><p class="dim">${q.email ? `For <span style="overflow-wrap:anywhere">${esc(q.email)}</span>` : 'Choose a new password.'}</p>${pass('New password, 8 or more characters', 'new-password')}${say}${main('Save password')}</form>`}`,
     confirm: () => `<h1>${q.mode === 'recoverEmail' ? 'Undo email change' : 'Confirm your email'}</h1>${q.dead ? say : `<form class="stack"><p>${q.mode === 'recoverEmail' ? 'Go back to using this email to sign in to +EXP.' : 'Press the button to confirm this email is yours.'}</p>${say}${main(q.mode === 'recoverEmail' ? 'Undo the change' : 'Confirm my email')}</form>`}`,
     delete: () => `<h1>Delete my account</h1><p>This deletes your sign-in and the copy of your log saved online. It can't be undone. The log on this phone stays.</p><form class="stack">${INVITE ? "<p>We'll email you a code first, to make sure it's you.</p>" : pass('Your password', 'current-password')}${say}${main(INVITE ? 'Email me a code' : 'Delete my account')}</form>${INVITE ? go('delpass', 'Use my password instead') : ''}`,
+    setpass: () => q.proof ? `<h1>Choose a password</h1><form class="stack">${pass('Password, 8 or more characters', 'new-password')}${say}${main('Save password')}</form>` : `<h1>Set a password</h1><p>It's optional. You can always sign in with a code from your email. A password also works when you can't get to your email.</p><form class="stack"><p>We'll email you a code first, to make sure it's you.</p>${say}${main('Email me a code')}</form><p class="dim">Your other phones will need to sign in again after you change it.</p>`,
     delpass: () => `<h1>Delete my account</h1><p>This can't be undone. The log on this phone stays.</p><form class="stack">${pass('Your password', 'current-password')}${say}${main('Delete my account')}</form>`,
     privacy: () => `<h1>Privacy</h1><div class="card stack">${PRIVACY().map(([h, t]) => `<h2>${h}</h2><p>${t}</p>`).join('')}</div>`,
   }[m]();
@@ -831,16 +832,24 @@ async function codeForm(q) {
     q.busy = true; q.say = ''; render();
     try {
       const s = await Cloud.useCode(q.email, q.ticket, q.digits); codeKeep(null); if (ui.acct !== q) return;
+      if (q.why === 'setpass') { ui.acct = { m: 'setpass', email: q.email, proof: s, say: '' }; render(true); $('#ap')?.focus({ preventScroll: true }); return; }
       if (q.why) { await Cloud.remove(s, state.pair); return accountGone(); }
       agreedNow = false; if (await Cloud.enter(s, chooseCopy, hasData, askAgree)) return signedInNow();
       if (ui.acct) { ui.acct = { m: 'mail', email: q.email, say: '' }; render(true); }
     } catch (e) {
       if (e.code === 'CODE_WRONG' || e.code === 'CODE_OLD' || e.code === 'OFFLINE') { if (e.code === 'CODE_OLD') q.ticket = null; if (e.code !== 'OFFLINE') q.digits = ''; if (ui.acct === q) { show(Cloud.explain(e)); $('#cd')?.focus(); return; } }
-      if (ui.acct) { ui.acct = { m: q.why ? 'delete' : 'mail', email: q.email, say: Cloud.explain(e) }; render(true); }
+      if (ui.acct) { ui.acct = { m: q.why || 'mail', email: q.email, say: Cloud.explain(e) }; render(true); }
     }
     return;
   }
-  const why = q.m === 'delete' ? 'delete' : null, email = why ? Cloud.account()?.email : $('#am').value.trim(); q.email = email;
+  if (q.proof) {
+    const word = $('#ap').value, no = t => { show(t); if ($('#ap')) $('#ap').value = word; }; if (word.length < 8) return no('Use 8 or more characters for your password.');
+    q.busy = true; q.say = ''; render();
+    try { await Cloud.setPassword(q.proof, word); if (ui.acct !== q) return; ui.acct = null; render(true); toast('Password saved. A code from your email still works too'); }
+    catch (e) { if (ui.acct !== q) return; if (/CREDENTIAL_TOO_OLD|TOKEN_EXPIRED|INVALID_ID_TOKEN/.test(e.code)) { ui.acct = { m: 'setpass', email: q.email, say: 'That took a while. Ask for a new code.' }; return render(true); } no(Cloud.explain(e)); }
+    return;
+  }
+  const why = ['delete', 'setpass'].includes(q.m) ? q.m : null, email = why ? Cloud.account()?.email : $('#am').value.trim(); q.email = email;
   if (!/^\S+@\S+\.\S+$/.test(email || '')) return show('Enter your email.');
   await sendMeCode(q, email, why);
 }
@@ -852,13 +861,13 @@ async function sendMeCode(q, email, why, ticket) {
     ui.acct = { m: 'digits', email, ticket: t, why, say: '' }; render(!ticket); if (ticket || q.m === 'digits') toast('Sent. Give it a minute, and check your junk folder too'); else $('#cd')?.focus({ preventScroll: true });
   } catch (e) {
     if (ui.acct !== q) return;
-    if (e.code === 'USE_PASSWORD') { ui.acct = { m: why ? 'delpass' : 'in', email, say: Cloud.explain(e) }; return render(true); }
+    if (e.code === 'USE_PASSWORD') { ui.acct = why === 'setpass' ? { m: 'forgot', email, say: 'We can’t send codes right now. We can email you a link instead.' } : { m: why ? 'delpass' : 'in', email, say: Cloud.explain(e) }; return render(true); }
     q.busy = false; q.say = Cloud.explain(e); render();
   }
 }
 async function accountForm() {
   const q = ui.acct; if (!q || q.busy) return;
-  if (['mail', 'digits', 'agree'].includes(q.m) || (INVITE && q.m === 'delete')) return codeForm(q);
+  if (['mail', 'digits', 'agree'].includes(q.m) || (INVITE && ['delete', 'setpass'].includes(q.m))) return codeForm(q);
   if (q.code) {
     const word = $('#ap')?.value ?? '', no = t => { q.busy = false; q.say = t; if (ui.acct !== q) return; render(); if ($('#ap')) $('#ap').value = word; };
     if (q.m === 'newpass' && word.length < 8) return no('Use 8 or more characters for your password.');
@@ -1715,7 +1724,7 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
-document.addEventListener('input', e => { if (e.target.id === 'cd') { if (e.target.value.replace(/\D/g, '').length === 6 && !ui.acct?.why) accountForm(); return; } if (e.target.dataset.cy && ui.cy) { ui.cy[e.target.dataset.cy] = e.target.value; return; } if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('input', e => { if (e.target.id === 'cd') { if (e.target.value.replace(/\D/g, '').length === 6 && ui.acct?.why !== 'delete') accountForm(); return; } if (e.target.dataset.cy && ui.cy) { ui.cy[e.target.dataset.cy] = e.target.value; return; } if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {

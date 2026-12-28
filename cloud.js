@@ -166,6 +166,11 @@ export const forgot = async email => {
 export const linkFor = async code => (await post('resetPassword', { oobCode: code })).email;
 export const newPassword = (code, password) => post('resetPassword', { oobCode: code, newPassword: password });
 export const confirmEmail = code => post('update', { oobCode: code });
+// A password is optional. proof is a fresh sign-in from a code. Google signs their other phones out, so this phone keeps the new sign-in.
+export async function setPassword(proof, password) {
+  if (proof.uid !== me?.uid) throw new Fail('GONE', 0); const who = me, r = await post('update', { idToken: proof.id, password, returnSecureToken: true }); if (me !== who) throw new Fail('GONE', 0);
+  if (r.refreshToken) { me.refresh = r.refreshToken; delete me.out; token = r.idToken ? signedIn({ ...r, localId: me.uid, email: me.email }) : null; keep(); }
+}
 // proof: their password, or a fresh sign-in from a code
 export async function remove(proof, pair) {
   const s = typeof proof === 'string' ? signedIn(await post('signInWithPassword', { email: me.email, password: proof, returnSecureToken: true })) : proof; if (s.uid !== me.uid) throw new Fail('GONE', 0);
