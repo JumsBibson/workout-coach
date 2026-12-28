@@ -345,3 +345,5 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 #game.g-boss .g-say { font-size: min(24px, 5.6vw); height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* one line only, so the buttons never move */
 .g-intro .panel > .tip { margin-top: 12px; } @media (max-height: 660px) { .g-boss .g-intro .pix, .g-boss .g-intro .panel > svg { width: 64px; height: auto; } .g-boss .g-intro .panel { padding: 10px 12px; } .g-boss .g-intro .panel > * + * { margin-top: 7px; } .g-boss .g-intro .tip { padding: 6px 8px; } .g-boss .g-intro p { line-height: 1.1; } }
 .mvs { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; } .mv { display: flex; gap: 14px; align-items: flex-start; } .mv > div { flex: 1; min-width: 0; } .mv b { display: block; font: 12px/1.6 var(--disp); } .mv .btn { margin-top: 10px; } .mv[data-later] { opacity: .55; } .mv[data-done] .box { background: #a63aa6; border-color: #a63aa6; --on: #fff; } .mv .box svg { width: 24px; }
+/* the 6-digit sign-in code */
+.digits { font-size: 40px; letter-spacing: .3em; text-align: center; }

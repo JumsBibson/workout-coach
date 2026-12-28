@@ -6,7 +6,7 @@
   "routes": [{ "pattern": "app.plusexp.com", "custom_domain": true }, { "pattern": "plusexp.com", "custom_domain": true }, { "pattern": "www.plusexp.com", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
-  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": ["/", "/index.html", "/sw.js", "/privacy", "/privacy.html", "/join", "/waiting", "/password"] },
+  "assets": { "directory": "./", "binding": "ASSETS", "run_worker_first": ["/", "/index.html", "/sw.js", "/privacy", "/privacy.html", "/join", "/waiting", "/password", "/code"] },
   // The website's waiting list
   "durable_objects": { "bindings": [{ "name": "LIST", "class_name": "List" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["List"] }],

@@ -31,6 +31,7 @@ const post = (what, data) => call(`${AUTH}${what}?key=${FIREBASE.apiKey}`, { met
 const SAY = {
   OFFLINE: 'No connection. Try again when you have a signal.', EMAIL_EXISTS: 'There is already an account with that email. Sign in instead.', INVALID_EMAIL: 'Check the email address.', MISSING_EMAIL: 'Enter your email.',
   INVALID_LOGIN_CREDENTIALS: "That email and password don't match.", INVALID_PASSWORD: "That email and password don't match.", EMAIL_NOT_FOUND: "That email and password don't match.", USER_DISABLED: 'This account has been switched off.', ADMIN_ONLY_OPERATION: '+EXP is invite only at the moment.',
+  CODE_WRONG: 'That code isn’t right. Check it and try again.', CODE_OLD: 'That code has run out. Press “Send another email” for a new one.', USE_PASSWORD: 'We can’t send codes right now. Use your password instead, or try again later.',
   EXPIRED_OOB_CODE: 'This link is too old. Ask for a new one.', INVALID_OOB_CODE: 'This link has been used or replaced by a newer one. Use the latest email, or ask for a new one.',
   TOO_MANY_ATTEMPTS_TRY_LATER: 'Too many tries. Wait a few minutes, then try again.', WEAK_PASSWORD: 'Use a longer password.', PASSWORD_DOES_NOT_MEET_REQUIREMENTS: 'Use a longer password with a mix of letters and numbers.', TOO_BIG: 'Your log is too big to save online. Save a backup instead.', OLD_BROWSER: 'Update your browser to save online.',
 };
@@ -130,12 +131,23 @@ async function run(look) {
 
 /* ---------- signing in ---------- */
 // choose(theirs) decides what happens when both this phone and the account have a log: 'online', 'phone' or null to stop.
-export async function signIn(make, email, password, choose, hasData) {
+// agree() is asked before anything is saved for someone whose account is still empty.
+export async function signIn(make, email, password, choose, hasData, agree) {
   const s = signedIn(await post(make ? 'signUp' : 'signInWithPassword', { email, password, returnSecureToken: true }));
   if (make) post('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: s.id }).catch(() => {}); // a mistyped address shows up as a missing email
-  old = null; const next = { project: FIREBASE.projectId, uid: s.uid, email: s.email, refresh: s.refresh, rev: null, dirty: false };
-  if (me?.uid === s.uid) { me = { ...me, refresh: s.refresh, email: s.email }; delete me.out; token = s; keep(); await sync(); return true; }
-  const there = await pull(s.uid, s.id);
+  return enter(s, choose, hasData, agree);
+}
+// Signing in with a code from an email. ask gives a ticket, which goes back with the code.
+const mine = o => call('/code', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(o) });
+export const askCode = async (email, ticket) => { try { return (await mine({ email, ticket })).ticket; } catch (e) { if (['INVALID_EMAIL', 'TOO_MANY_ATTEMPTS_TRY_LATER', 'OFFLINE'].includes(e.code)) throw e; throw new Fail('USE_PASSWORD', e.status); } };
+export async function useCode(email, ticket, code) {
+  const r = await post('signInWithCustomToken', { token: (await mine({ email, ticket, code })).token, returnSecureToken: true });
+  return signedIn({ ...r, email, localId: JSON.parse(atob(r.idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).user_id });
+}
+export async function enter(s, choose, hasData, agree) {
+  const next = { project: FIREBASE.projectId, uid: s.uid, email: s.email, refresh: s.refresh, rev: null, dirty: false };
+  if (me?.uid === s.uid) { old = null; me = { ...me, refresh: s.refresh, email: s.email }; delete me.out; token = s; keep(); await sync(); return true; }
+  const there = await pull(s.uid, s.id); if (!there && agree && !await agree()) return false; old = null;
   if (there) {
     const theirs = host.read(there.text), pick = hasData() ? await choose(theirs) : 'online';
     if (!pick) return false;
@@ -154,8 +166,9 @@ export const forgot = async email => {
 export const linkFor = async code => (await post('resetPassword', { oobCode: code })).email;
 export const newPassword = (code, password) => post('resetPassword', { oobCode: code, newPassword: password });
 export const confirmEmail = code => post('update', { oobCode: code });
-export async function remove(password, pair) {
-  const s = signedIn(await post('signInWithPassword', { email: me.email, password, returnSecureToken: true }));
+// proof: their password, or a fresh sign-in from a code
+export async function remove(proof, pair) {
+  const s = typeof proof === 'string' ? signedIn(await post('signInWithPassword', { email: me.email, password: proof, returnSecureToken: true })) : proof; if (s.uid !== me.uid) throw new Fail('GONE', 0);
   clearTimeout(timer); await busy;
   if (pair) await call(spot(pair), { method: 'DELETE', headers: { authorization: `Bearer ${s.id}` } }).catch(e => { if (e.status !== 403 && e.status !== 404) throw e; });
   try { for (const d of await feedbackFind(s.id, { where: { fieldFilter: { field: { fieldPath: 'o' }, op: 'EQUAL', value: str(s.uid) } } })) await feedbackGone(s.id, d.name.split('/').pop()); }

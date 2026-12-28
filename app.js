@@ -513,6 +513,9 @@ function takeMail() {
   const a = ui.acct = { m: reset ? 'newpass' : 'confirm', code, mode, email: '', say: '', busy: reset };
   if (reset) Cloud.linkFor(code).then(email => { a.email = email; }, e => { a.say = Cloud.explain(e); a.dead = e.code !== 'OFFLINE' && e.status < 500; }).finally(() => { a.busy = false; if (ui.acct === a) render(); });
 }
+
+// Back from reading the email: pick up at the code screen
+function takeCode() { const c = codeLeft(), a = Cloud.account(); if (c && !ui.acct && Cloud.ready() && (!a || a.out)) ui.acct = { m: 'digits', email: c.email, ticket: c.ticket, say: '' }; }
 function takeLink() {
   if (!location.hash.startsWith('#mate=')) return;
   const m = F.readMate(location.hash); history.replaceState(null, '', location.pathname + location.search);
@@ -763,10 +766,17 @@ const weekFull = () => { const d = state.active?.date || ui.day; return C.weekPr
 const RULES = ['Compounds: stop with 1-2 reps left. Last set of isolation work: 0-1.', 'Rest 2-3 min on the first two lifts, 60-90 sec on the rest.', 'Add a rep somewhere each week. Add load when every set reaches the top of its range.', 'Stick to the listed number of sets.', 'Take a lighter week every 5-6 weeks: half the sets, about the same weights.', 'If two main lifts drop for two weeks running, eat 150-200 more calories a day or take a lighter week.'];
 /* ---------- account ---------- */
 const hasData = () => state.onboarded || !!(state.sessions.length || state.active || state.body.length || Object.keys(state.known).length || Object.values(state.act).some(d => Object.keys(d).length));
-const JOIN = INVITE ? 'I have an invite' : 'Sign up';
+// By invite there is one way in for everybody, new or returning: type your email, then the 6-digit code we send. A password still works as a backup.
+const JOIN = INVITE ? 'Sign in with my email' : 'Sign up';
+const orIn = INVITE ? '' : '<button class="btn" data-act="acct" data-m="in">Sign in</button>';
+// The code screen comes back if the phone closes the app while they are reading the email
+const CODE = 'workout-coach:code';
+const codeKeep = o => { try { o ? localStorage.setItem(CODE, JSON.stringify(o)) : localStorage.removeItem(CODE); } catch { /* they can ask for another */ } };
+const codeLeft = () => { try { const o = JSON.parse(localStorage.getItem(CODE)); return o?.till > Date.now() && o.email && o.ticket ? o : null; } catch { return null; } };
+let agreeing = null; // set while someone new is being asked to agree, before anything of theirs is saved
 function accountCard() {
   const a = Cloud.account();
-  if (!a) return `<div class="card"><h2>Account</h2><p class="dim">${INVITE ? 'Sign in' : 'Sign up with your email'} and your log saves online by itself. Sign in on a new phone and it's all there.</p><button class="btn main" data-act="acct" data-m="up">${JOIN}</button><button class="btn" data-act="acct" data-m="in">Sign in</button></div>`;
+  if (!a) return `<div class="card"><h2>Account</h2><p class="dim">${INVITE ? 'Sign in' : 'Sign up with your email'} and your log saves online by itself. Sign in on a new phone and it's all there.</p><button class="btn main" data-act="acct" data-m="up">${JOIN}</button>${orIn}</div>`;
   return `<div class="card"><h2>Account</h2><p style="overflow-wrap:anywhere">${esc(a.email)}</p><p class="dim" id="cloud" aria-live="polite">${cloudLine(a)}</p>${a.out ? '<button class="btn main" data-act="acct" data-m="in">Sign in again</button>' : '<button class="btn" data-act="syncnow">Save online now</button>'}<button class="btn" data-act="signout">Sign out</button><div class="row"><button class="link grow" data-act="acct" data-m="privacy">Privacy</button><button class="link grow" data-act="acct" data-m="delete">Delete my account</button></div></div>`;
 }
 const cloudLine = a => a.out ? 'Signed out online. Your log is still on this phone.' : a.problem ? `Not saved online yet. ${esc(a.problem)}` : a.waiting ? 'Saving online...' : a.at ? `Saved online ${C.longDate(C.iso(new Date(a.at))).slice(0, -5)} at ${new Date(a.at).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}.` : 'Saves online by itself.';
@@ -774,24 +784,28 @@ function viewAccount() {
   const q = ui.acct, m = q.m, go = (to, l) => `<button type="button" class="link center" data-act="acct" data-m="${to}">${l}</button>`, off = q.busy ? 'disabled' : '';
   const email = `<label>Email<input id="am" type="email" autocomplete="username" autocapitalize="off" spellcheck="false" value="${esc(q.email)}"></label>`, pass = (l, kind) => `<label>${l}<input id="ap" type="password" autocomplete="${kind}" maxlength="200"></label>`;
   const say = q.say ? `<p role="alert"><b>${esc(q.say)}</b></p>` : '', main = l => `<button class="btn main" ${off}>${q.busy ? 'One moment...' : l}</button>`;
+  const hello = `${moving() && !left ? `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>${iphone && !installed() ? `On an iPhone, put it on your home screen first. ${howInstall()} Then open it from there and sign in.` : `${m === 'mail' ? 'Sign in with the same email as before' : 'Type your usual password'}, and everything will be here.`}</p></div>` : ''}`;
   const body = {
-    up: () => INVITE ? `<h1>Invite only</h1><p>+EXP isn't open to everyone yet. If you've been invited, type your email and we'll send you a link to choose a password.</p><form class="stack">${email}
-      <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Email me a link')}</form>${go('in', 'I already have a password')}<p class="dim">No invite yet? Email ${esc(Cloud.project.contact)}.</p>` : `<h1>Sign up</h1><p class="dim">You need a free account to use the app. Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
+    mail: () => `<h1>What's your email?</h1>${hello}<p>We'll send you a 6-digit code to sign in. No password needed.</p><form class="stack">${email}${say}${main('Email me a code')}</form>${go('pass', 'Use my password instead')}<p class="dim">+EXP is invite only for now. Not invited yet? Email ${esc(Cloud.project.contact)}.</p>`,
+    digits: () => `<h1>Check your email</h1><p>${q.why ? 'We’ve sent a 6-digit code to' : 'If you’ve been invited, a 6-digit code is on its way to'} <b style="overflow-wrap:anywhere">${esc(q.email)}</b>.</p><form class="stack"><label>Your code<input id="cd" class="digits" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="000000" value="${esc(q.digits || '')}"></label>${say}${main(q.why ? 'Delete my account' : 'Sign in')}</form><p class="dim">It can take a minute. If you can't see it, check your junk folder.</p><button class="btn" data-act="codeagain" ${off}>Send another email</button>${q.why ? '' : go('mail', 'Use a different email')}`,
+    agree: () => `<h1>You're in!</h1><p>One quick thing before you start. Your training is saved to your account, so you can't lose it.</p><form class="stack"><label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Continue')}</form>`,
+    up: () => `<h1>Sign up</h1><p class="dim">You need a free account to use the app. Your log saves online by itself, and comes back when you sign in on another phone.</p><form class="stack">${email}${pass('Password, 8 or more characters', 'new-password')}
       <label class="agree"><input id="ag" type="checkbox"><span>I'm 18 or over, and I agree to my training, weight, food and injury details being saved online.</span></label>${go('privacy', 'What is saved and who can see it')}${say}${main('Sign up')}</form>${go('in', 'I already have an account')}`,
-    in: () => `<h1>Sign in</h1>${moving() && !left ? `<div class="card stack"><h2>Welcome to the new +EXP</h2><p>${iphone && !installed() ? `On an iPhone, put it on your home screen first. ${howInstall()} Then open it from there and sign in.` : `${q.email ? 'Just type your usual password' : 'Sign in with the same email and password as before'}, and everything will be here.`}</p></div>` : ''}<form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', 'I forgot my password')}${go('up', INVITE ? 'I have an invite' : 'Sign up instead')}`,
+    in: () => `<h1>${INVITE ? 'Sign in with a password' : 'Sign in'}</h1>${hello}<form class="stack">${email}${pass('Password', 'current-password')}${say}${main('Sign in')}</form>${go('forgot', INVITE ? 'I don’t know my password' : 'I forgot my password')}${go('up', INVITE ? 'Email me a code instead' : 'Sign up instead')}`,
     forgot: () => `<h1>Reset password</h1><form class="stack"><p class="dim">We'll email you a link to choose a new one.</p>${email}${say}${main('Email me a link')}</form>${go('in', 'Back to sign in')}`,
     newpass: () => `<h1>New password</h1>${q.dead ? `${say}${go('forgot', 'Email me a new link')}` : `<form class="stack"><p class="dim">${q.email ? `For <span style="overflow-wrap:anywhere">${esc(q.email)}</span>` : 'Choose a new password.'}</p>${pass('New password, 8 or more characters', 'new-password')}${say}${main('Save password')}</form>`}`,
     confirm: () => `<h1>${q.mode === 'recoverEmail' ? 'Undo email change' : 'Confirm your email'}</h1>${q.dead ? say : `<form class="stack"><p>${q.mode === 'recoverEmail' ? 'Go back to using this email to sign in to +EXP.' : 'Press the button to confirm this email is yours.'}</p>${say}${main(q.mode === 'recoverEmail' ? 'Undo the change' : 'Confirm my email')}</form>`}`,
-    delete: () => `<h1>Delete my account</h1><p>This deletes your sign-in and the copy of your log saved online. It can't be undone. The log on this phone stays.</p><form class="stack">${pass('Your password', 'current-password')}${say}${main('Delete my account')}</form>`,
+    delete: () => `<h1>Delete my account</h1><p>This deletes your sign-in and the copy of your log saved online. It can't be undone. The log on this phone stays.</p><form class="stack">${INVITE ? "<p>We'll email you a code first, to make sure it's you.</p>" : pass('Your password', 'current-password')}${say}${main(INVITE ? 'Email me a code' : 'Delete my account')}</form>${INVITE ? go('delpass', 'Use my password instead') : ''}`,
+    delpass: () => `<h1>Delete my account</h1><p>This can't be undone. The log on this phone stays.</p><form class="stack">${pass('Your password', 'current-password')}${say}${main('Delete my account')}</form>`,
     privacy: () => `<h1>Privacy</h1><div class="card stack">${PRIVACY().map(([h, t]) => `<h2>${h}</h2><p>${t}</p>`).join('')}</div>`,
   }[m]();
   return `<div class="stack"><button class="link" data-act="acct" data-m="${m === 'privacy' && q.from ? q.from : ''}">Back</button>${body}</div>`;
 }
 const PRIVACY = () => [
   ['Why you need one', 'The app keeps your log in your account so you can’t lose it. It also works offline once you have signed in.'],
-  ['What an account saves', 'Your email, and a copy of what is in the app: name, date of birth, gender, height, weight, goals, injuries, workouts, activities, food choices, notes, and your partner’s details if you add one. Your password is handled by Google and can’t be read by anyone.'],
+  ['What an account saves', 'Your email, and a copy of what is in the app: name, date of birth, gender, height, weight, goals, injuries, workouts, activities, food choices, notes, and your partner’s details if you add one. If you choose a password, it is handled by Google and can’t be read by anyone.'],
   ['Why', 'Only to keep your log safe and move it between your phones. It is not sold, used for adverts or shared. It is saved because you agreed to it, and you can stop at any time.'],
-  ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure. The app’s pages come from Cloudflare, who may do the same. Emails about your password are sent by Resend, an email company in the United States, who see your email address and the message.`],
+  ['Where it is kept', `In Google Firebase${Cloud.project.place ? `, in a database in ${esc(Cloud.project.place)}` : ''}. Sign-in is run by Google and may be handled in the United States. Google also records things like your internet address to keep the service secure. The app’s pages come from Cloudflare, who may do the same. Sign-in codes and password emails are sent by Resend, an email company in the United States, who see your email address and the message.`],
   ['Who can see it', 'You, when you are signed in. Other people using the app can’t. The person who runs the app could open it in Firebase, and would only do that to fix a problem or if you ask.'],
   ['Cycle workouts', 'If you turn on cycle workouts, your answers (when your last period started, your usual cycle length, and whether it is regular, irregular, affected by birth control or absent) stay on your phone. They are only saved to your account if you tick a separate box, and then the person who runs the app could open them in Firebase like the rest of your log. How you say you feel each day never leaves your phone. Your workout log does show which sessions you made easier, but not why. Cycle details are never part of a partner link, reminder or feedback. You can take them offline or delete them at any time under More.'],
   ['Cooking for two', 'If you send your partner link while signed in, a small extra copy of what is in the link, and how much of each week’s training you have finished, is kept up to date online for matched meals and the team boss. Only someone signed in with that link can read it. It is deleted when you stop cooking for two or delete your account.'],
@@ -800,8 +814,51 @@ const PRIVACY = () => [
   ['How long', 'Until you delete your account under More. That removes the online copy straight away. Google may take longer to clear its own backups.'],
   ['Your choices', `You can save a full copy under More, correct anything in the app, or delete it all. For questions, or to ask for any of this, email ${esc(Cloud.project.contact)}. You can also complain to your data protection authority.`],
 ];
+const accountGone = () => { state.pair = null; state.cycle = null; if (cyc) { cyc.online = false; delete cyc.uid; cycKeep(); } cycScrub(); localStorage.removeItem(PAIR); save(); ui.acct = null; render(true); toast('Account deleted. Your log is still on this phone.'); };
+// Someone new agrees before anything is saved. Leaving the page means no.
+let agreedNow = false;
+const askAgree = () => new Promise(res => { agreeing = yes => { agreeing = null; agreedNow = yes; res(yes); }; ui.acct = { m: 'agree', email: ui.acct?.email || '', say: '' }; $('#toast').classList.remove('on'); render(true); });
+function signedInNow() { ui.acct = null; if (ui.setup?.step === 0 && agreedNow) ui.setup.step = 1; render(true); toast(agreedNow ? 'You’re signed in. Let’s build your plan' : 'Signed in'); agreedNow = false; offerMate(); }
+async function codeForm(q) {
+  const show = t => { q.busy = false; q.say = t; if (ui.acct === q) render(); };
+  if (q.m === 'agree') {
+    if (state.me && state.me.age < 18) return show('The app is for people aged 18 or over. You can still save a backup of your log.');
+    if (!$('#ag').checked) return show('Tick the box to agree.');
+    q.busy = true; q.say = ''; render(); return agreeing ? agreeing(true) : ACT.acct({ m: 'mail' });
+  }
+  if (q.m === 'digits') {
+    q.digits = $('#cd').value.replace(/\D/g, ''); if (q.digits.length !== 6) return show('Type all 6 numbers from the email.');
+    q.busy = true; q.say = ''; render();
+    try {
+      const s = await Cloud.useCode(q.email, q.ticket, q.digits); codeKeep(null); if (ui.acct !== q) return;
+      if (q.why) { await Cloud.remove(s, state.pair); return accountGone(); }
+      agreedNow = false; if (await Cloud.enter(s, chooseCopy, hasData, askAgree)) return signedInNow();
+      if (ui.acct) { ui.acct = { m: 'mail', email: q.email, say: '' }; render(true); }
+    } catch (e) {
+      if (e.code === 'CODE_WRONG' || e.code === 'CODE_OLD' || e.code === 'OFFLINE') { if (e.code === 'CODE_OLD') q.ticket = null; if (e.code !== 'OFFLINE') q.digits = ''; if (ui.acct === q) { show(Cloud.explain(e)); $('#cd')?.focus(); return; } }
+      if (ui.acct) { ui.acct = { m: q.why ? 'delete' : 'mail', email: q.email, say: Cloud.explain(e) }; render(true); }
+    }
+    return;
+  }
+  const why = q.m === 'delete' ? 'delete' : null, email = why ? Cloud.account()?.email : $('#am').value.trim(); q.email = email;
+  if (!/^\S+@\S+\.\S+$/.test(email || '')) return show('Enter your email.');
+  await sendMeCode(q, email, why);
+}
+async function sendMeCode(q, email, why, ticket) {
+  q.busy = true; q.say = ''; render();
+  try {
+    const t = await Cloud.askCode(email, ticket); if (ui.acct !== q) return;
+    if (!why) codeKeep({ email, ticket: t, till: Date.now() + 600000 });
+    ui.acct = { m: 'digits', email, ticket: t, why, say: '' }; render(!ticket); if (ticket || q.m === 'digits') toast('Sent. Give it a minute, and check your junk folder too'); else $('#cd')?.focus({ preventScroll: true });
+  } catch (e) {
+    if (ui.acct !== q) return;
+    if (e.code === 'USE_PASSWORD') { ui.acct = { m: why ? 'delpass' : 'in', email, say: Cloud.explain(e) }; return render(true); }
+    q.busy = false; q.say = Cloud.explain(e); render();
+  }
+}
 async function accountForm() {
   const q = ui.acct; if (!q || q.busy) return;
+  if (['mail', 'digits', 'agree'].includes(q.m) || (INVITE && q.m === 'delete')) return codeForm(q);
   if (q.code) {
     const word = $('#ap')?.value ?? '', no = t => { q.busy = false; q.say = t; if (ui.acct !== q) return; render(); if ($('#ap')) $('#ap').value = word; };
     if (q.m === 'newpass' && word.length < 8) return no('Use 8 or more characters for your password.');
@@ -817,21 +874,21 @@ async function accountForm() {
   if ($('#am') && !/^\S+@\S+\.\S+$/.test(email)) return bad('Enter your email.');
   if ($('#ap') && !pass) return bad('Enter your password.');
   if (q.m === 'up') {
-    if (!INVITE && pass.length < 8) return bad('Use 8 or more characters for your password.');
+    if (pass.length < 8) return bad('Use 8 or more characters for your password.');
     if (state.me && state.me.age < 18) return bad('The app is for people aged 18 or over. You can still save a backup of your log.');
     if (!$('#ag').checked) return bad('Tick the box to agree.');
   }
   const agreed = q.m === 'up'; q.busy = true; bad(''); if ($('#ag')) $('#ag').checked = agreed;
   try {
-    if (INVITE && q.m === 'up') { await Cloud.forgot(email); q.busy = false; ui.acct = { m: 'in', email, say: '' }; render(true); return toast('If that email has an invite, a link is on its way. Choose a password there, then sign in here. Check your junk folder too.'); }
     if (q.m === 'forgot') { await Cloud.forgot(email); q.busy = false; ui.acct = { m: 'in', email, say: '' }; render(true); return toast('If that email has an account, a link is on its way. Check your junk folder too.'); }
-    if (q.m === 'delete') { await Cloud.remove(pass, state.pair); state.pair = null; state.cycle = null; if (cyc) { cyc.online = false; delete cyc.uid; cycKeep(); } cycScrub(); localStorage.removeItem(PAIR); save(); ui.acct = null; render(true); return toast('Account deleted. Your log is still on this phone.'); }
-    const ok = await Cloud.signIn(agreed, email, pass, chooseCopy, hasData);
-    if (!ok) { q.busy = false; return bad(''); }
+    if (q.m === 'delete' || q.m === 'delpass') { await Cloud.remove(pass, state.pair); return accountGone(); }
+    agreedNow = false; const ok = await Cloud.signIn(agreed, email, pass, chooseCopy, hasData, agreed ? null : askAgree);
+    if (!ok) { q.busy = false; if (ui.acct === q) bad(''); else if (ui.acct) { ui.acct = { m: 'mail', email, say: '' }; render(true); } return; }
+    if (!agreed) return signedInNow();
     ui.acct = null; if (ui.setup?.step === 0 && agreed) ui.setup.step = 1; render(true); toast(agreed ? `Signed up. We've sent an email to ${email}. If you can't see it, check your junk folder.` : 'Signed in'); offerMate();
   } catch (e) {
-    const unknown = e.code === 'EMAIL_NOT_FOUND' && { up: `That email hasn't been invited yet. Check the spelling, or email ${Cloud.project.contact} to ask for an invite.`, forgot: "There's no account with that email. Check the spelling." }[q.m];
-    q.busy = false; if (ui.acct === q) bad(unknown || Cloud.explain(e));
+    const unknown = e.code === 'EMAIL_NOT_FOUND' && q.m === 'forgot' && "There's no account with that email. Check the spelling.";
+    q.busy = false; if (ui.acct === q) bad(unknown || Cloud.explain(e)); else if (ui.acct?.m === 'agree') { ui.acct = { m: 'mail', email, say: Cloud.explain(e) }; render(true); }
   }
 }
 const choice = (title, text, buttons) => { // like ask(), with more than one way forward
@@ -957,8 +1014,8 @@ function viewMore() {
 // Someone who was already using it finishes the session they are in first. Their log is never touched.
 const needsAccount = () => Cloud.ready() && !Cloud.account();
 const locked = () => needsAccount() && !ui.setup && !state.active && !broken;
-const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once more' : 'Account needed'}</h1><p>${Cloud.moved() ? 'Accounts have moved to a new home.' : INVITE ? 'You need an account to use +EXP. Sign in, or use your invite.' : 'You now need a free account to use +EXP.'} ${hasData() ? 'Your log is safe on this phone, and is saved to your account when you sign in.' : ''}</p>
-  <button class="btn main" data-act="acct" data-m="up">${JOIN}</button><button class="btn" data-act="acct" data-m="in">Sign in</button><button class="link center" data-act="acct" data-m="privacy">What is saved and who can see it</button>
+const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once more' : 'Account needed'}</h1><p>${Cloud.moved() ? 'Accounts have moved to a new home.' : INVITE ? 'Sign in to use +EXP. New or returning, it starts the same way.' : 'You now need a free account to use +EXP.'} ${hasData() ? 'Your log is safe on this phone, and is saved to your account when you sign in.' : ''}</p>
+  <button class="btn main" data-act="acct" data-m="up">${JOIN}</button>${orIn}<button class="link center" data-act="acct" data-m="privacy">What is saved and who can see it</button>
   ${ui.update ? '<button class="btn" data-act="update">Update now</button>' : ''}${hasData() ? '<button class="link center" data-act="backup">Save a backup first</button>' : ''}</div>`;
 
 /* ---------- render ---------- */
@@ -1028,7 +1085,7 @@ function moveSteps() {
   const a = Cloud.account(), no = Notification.permission === 'denied';
   // [done, title, what to do, button]. Only the next one is opened up, so there is one thing to do at a time.
   const list = [
-    [!!a && !a.out, 'Sign in', 'Use the same email and password as before.', '<button class="btn main" data-act="acct" data-m="in">Sign in</button>'],
+    [!!a && !a.out, 'Sign in', INVITE ? 'Use the same email as before. We’ll send you a code.' : 'Use the same email and password as before.', '<button class="btn main" data-act="acct" data-m="in">Sign in</button>'],
     [!!m.in || installed(), 'Put +EXP on your home screen', installer ? 'It then opens like any other app.' : howInstall(), installer ? '<button class="btn main" data-act="moveinstall">Install</button>' : '<button class="btn main" data-act="movein">I’ve done this</button>'],
     ...(m.bell && Remind.can ? [[Remind.on() || !!m.quiet, 'Turn your reminders back on', no ? 'Notifications are blocked. Turn them on in your phone settings, under Apps > +EXP > Notifications.' : `You had them at ${esc(m.bell)}.`, `${no ? '' : '<button class="btn main" data-act="movebell">Turn on reminders</button>'}<button class="link" data-act="movequiet">Skip this</button>`]] : []),
     [false, 'Delete the old app', `First open the new +EXP from your home screen and check your workouts are there. Then delete the old one, which says “You’ve moved” when you open it. ${HOLD}`, '<button class="btn main" data-act="movedone">I’ve deleted it</button>'],
@@ -1043,7 +1100,7 @@ function takeMove() {
   const mail = new URLSearchParams(location.hash.slice(1)).get('email') || ''; // after the #, so it is never sent to a server
   history.replaceState(null, '', location.pathname); const bell = q.get('bell');
   keepMoving({ bell: /^([01]\d|2[0-3]):[0-5]\d$/.test(bell || '') ? bell : null });
-  const a = Cloud.account(); if (Cloud.ready() && (!a || a.out)) ui.acct = { m: 'in', email: a?.email || (/^\S+@\S+\.\S+$/.test(mail) && mail.length < 255 ? mail : ''), say: '' };
+  const a = Cloud.account(); if (Cloud.ready() && (!a || a.out)) ui.acct = { m: INVITE ? 'mail' : 'in', email: a?.email || (/^\S+@\S+\.\S+$/.test(mail) && mail.length < 255 ? mail : ''), say: '' };
 }
 function render(top) {
   if (state.onboarded && !ui.setup && C.keepQuest(state, today())) save(); // activity EXP counts towards games from here on
@@ -1192,6 +1249,7 @@ const ACT = {
   cyq: d => { ui.cy[d.k] = d.v; render(); },
   cysave: () => { const o = Q.cycleOf(ui.cy), bad = Y.problem(o, today()); if (bad) return toast(bad); cycSet({ ...o, len: +o.len }, !!ui.cy.online); ui.tab = 'more'; render(true); toast(cyc.online ? 'Saved on this phone and to your account' : 'Saved on this phone'); },
   cydrop: async () => { if (!await ask('Delete your cycle details?', `They are removed from this phone${cycle()?.online ? ', your account and any other phone you use' : ''}. Your workouts go back to normal and your log stays.`, 'Delete')) return; cycDrop(); ui.tab = 'more'; render(true); toast('Cycle details deleted'); },
+  codeagain: () => { const q = ui.acct; if (q?.m === 'digits' && !q.busy) sendMeCode(q, q.email, q.why, q.ticket); },
   missdo: () => { const x = missedNow(), t = today(); if (!x) return render(); const b = C.moveTo(state, x, t, t); if (b === false) return render(); save(); render(true); toast(b ? `${sName(x.w)} is on today. ${sName(C.planFor(state, b))} is now on ${weekday(b)}` : `${sName(x.w)} is on today`); },
   missmove: async () => { const x = missedNow(), t = today(); if (!x) return render(); const to = await choice(`Move ${sName(x.w)}`, 'These days are free this week.', C.freeDays(state, t).filter(d => d > t).map(d => [d, weekday(d)])); if (!to || C.moveTo(state, x, to, t) === false) return; save(); render(); toast(`${sName(x.w)} is now on ${weekday(to)}`); },
   // Knowing ahead: the workout moves before its day comes, so it never counts as missed.
@@ -1318,8 +1376,10 @@ const ACT = {
     save(); render(); toast(d.v ? `${LIB[d.v].name} from now on` : `Back to ${base.name.toLowerCase()} from next time`);
   },
   acct: d => {
-    const was = ui.acct, m = d.m;
-    ui.acct = m ? { m, email: $('#am')?.value.trim() || was?.email || Cloud.account()?.email || Cloud.moved() || '', say: '', from: m === 'privacy' ? was?.m : null } : null;
+    const was = ui.acct, m = (INVITE && { up: 'mail', in: 'mail', pass: 'in' }[d.m]) || d.m;
+    if (m !== 'privacy' && m !== 'agree') { codeKeep(null); if (agreeing) agreeing(false); }
+    if (was?.m === 'privacy' && was.back) { ui.acct = was.back; return render(true); }
+    ui.acct = m ? { m, email: $('#am')?.value.trim() || was?.email || Cloud.account()?.email || Cloud.moved() || '', say: '', from: m === 'privacy' ? was?.m : null, back: m === 'privacy' ? was : null } : null;
     render(true);
   },
   earlier: async () => {
@@ -1655,7 +1715,7 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
-document.addEventListener('input', e => { if (e.target.dataset.cy && ui.cy) { ui.cy[e.target.dataset.cy] = e.target.value; return; } if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('input', e => { if (e.target.id === 'cd') { if (e.target.value.replace(/\D/g, '').length === 6 && !ui.acct?.why) accountForm(); return; } if (e.target.dataset.cy && ui.cy) { ui.cy[e.target.dataset.cy] = e.target.value; return; } if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
@@ -1672,7 +1732,7 @@ window.addEventListener('online', () => { Cloud.sync(); pair(); artFailed = fals
 window.addEventListener('hashchange', () => { takeLink(); offerMate(); });
 if (left && !state.onboarded && !Cloud.account() && navigator.onLine) location.replace(HOME + location.search + location.hash); // new here: start at the new address
 localStorage.removeItem('workout-coach:art'); // the old setting for the look
-takeMove(); takeMail(); takeLink();
+takeMove(); takeMail(); takeCode(); takeLink();
 if (location.hash === '#waiting') { history.replaceState(null, '', location.pathname); openWait(); }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'waiting') openWait(); });
 await Promise.race([pickArt(), new Promise(done => setTimeout(done, 1500))]); // so the app opens in its own look, but never waits long
