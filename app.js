@@ -7,6 +7,7 @@ import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Y from './cycle.js';
+import * as K from './week.js';
 import { FRESH, freshDue, freshSwaps, freshKept, freshWeeks, gains, useFresh } from './fresh.js';
 import * as Cloud from './cloud.js';
 import * as Remind from './remind.js';
@@ -134,11 +135,13 @@ const nextTraining = d => { let n = d, k = 0; do n = C.addDays(n, 1); while ((C.
 const note = (tone, title, text, extra = '') => `<div class="card note ${tone}"><p><b>${esc(title)}</b>${esc(text)}</p>${extra}</div>`;
 
 /* ---------- today ---------- */
+// Activities to show on a day with no workout. Someone with workouts sees planned ones from when their week was set, so past weeks don't change.
+const moveDay = d => C.beforeStart(state, d) ? [] : C.activitiesOn(state, d).filter(a => C.noLifts() || C.didActivity(state, a, d) || d >= (state.planFrom || today()));
 function weekStrip() {
   const m = C.monday(ui.day);
   return `<div class="week">${[...Array(7)].map((_, i) => {
     const d = C.addDays(m, i), done = doneOn(d), w = done?.workout || C.planFor(state, d);
-    return `<button class="day ${d === today() ? 'today' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === ui.day}" aria-label="${dayName(d)}, ${sName(w, done)}${done ? ', done' : ''}${state.sports.filter(a => C.didActivity(state, a, d)).map(a => `, ${SPORTS[a].name} done`).join('')}"><span>${'MTWTFSS'[i]} ${C.parse(d).getDate()}</span>${w === 'rest' && C.noLifts() && C.activitiesOn(state, d).length && !C.beforeStart(state, d) ? plateIcon('act', state.sports.some(a => C.didActivity(state, a, d)) ? 'done' : '') : w === 'rest' ? '<i class="rest"></i>' : plateIcon(w, done ? 'done' : '')}<i class="pil ${state.sports.some(a => C.didActivity(state, a, d)) ? 'on' : ''}"></i></button>`;
+    return `<button class="day ${d === today() ? 'today' : ''}" data-act="day" data-d="${d}" aria-pressed="${d === ui.day}" aria-label="${dayName(d)}, ${sName(w, done)}${done ? ', done' : ''}${state.sports.filter(a => C.didActivity(state, a, d)).map(a => `, ${SPORTS[a].name} done`).join('')}"><span>${'MTWTFSS'[i]} ${C.parse(d).getDate()}</span>${w === 'rest' && moveDay(d).length ? plateIcon('act', state.sports.some(a => C.didActivity(state, a, d)) ? 'done' : '') : w === 'rest' ? '<i class="rest"></i>' : plateIcon(w, done ? 'done' : '')}<i class="pil ${state.sports.some(a => C.didActivity(state, a, d)) ? 'on' : ''}"></i></button>`;
   }).join('')}</div>`;
 }
 function alerts() {
@@ -205,6 +208,25 @@ function viewFresh() {
     ${q.list.some(s => s.on && LIB[s.to].unit !== 'reps') ? '<p class="dim">The first time you do a new one, start light. Pick a weight that leaves 2 or 3 reps in the tank, and the app works out the rest.</p>' : ''}
     <button class="btn main" data-act="freshgo" ${n ? '' : 'disabled'}>${n ? `Use ${n === 1 ? 'this 1 change' : `these ${n} changes`}` : 'Nothing ticked'}</button><button class="btn" data-act="freshno">Keep my plan as it is</button>` : '<p>There’s nothing to swap right now with your equipment and sore spots. You can still change any exercise during a workout.</p>'}</div>`;
 }
+// Change what each weekday holds, for good. Everything happens on a copy (ui.wk) until they save.
+const weekActs = i => [...state.sports.filter(id => state.sportDays[id]?.includes(i) && !ui.wk.off[i]?.includes(id)), ...(ui.wk.acts[i] ? [ui.wk.acts[i]] : [])].filter((x, j, l) => l.indexOf(x) === j);
+const weekRow = i => { const q = ui.wk, w = q.week[i], acts = weekActs(i).map(id => SPORTS[id].name), was = q.was[i] !== w || q.acts[i];
+  return `<li><button class="item" data-act="wkday" data-i="${i}">${w === 'rest' && !acts.length ? '<i class="rest"></i>' : plateIcon(w === 'rest' ? 'act' : w)}<span class="grow"><span class="dim small">${DAYS[i]}</span><b>${esc([...(w === 'rest' ? [] : [q.names[w]]), ...acts].join(' and ') || 'Rest')}</b>${q.made[w] ? `<span class="dim small">${q.ex[w].map(e => esc(LIB[e.id].name)).join(', ')}</span>` : ''}</span><span class="dim small">${was ? 'New' : 'Change'}</span></button></li>`; };
+function viewWeek() {
+  const q = ui.wk, i = q.at;
+  if (i === null) { const on = K.changed(q), bad = K.weekProblem(q), tips = K.hints(q);
+    return `<div class="stack"><button class="link" data-act="tab" data-t="${q.back}">Back</button><h1>My week</h1><p>Tap a day to change it. This is for every week from now on.</p><ul class="list">${[1, 2, 3, 4, 5, 6, 0].map(weekRow).join('')}</ul>
+      ${bad ? note('warn', 'Not quite. ', bad) : on && tips.length ? note('', 'Good to know. ', tips.join(' ')) : ''}<p class="dim">Your log, EXP and bests all stay.</p>
+      <button class="btn main" data-act="wksave" ${on && !bad ? '' : 'disabled'}>Save my week</button></div>`; }
+  const now = q.week[i], me = state.me, mine = Object.keys(q.ex).filter(k => k !== now), own = Object.keys(SPORTS).filter(id => SPORTS[id].own && state.sports.includes(id)), has = state.sports.filter(id => state.sportDays[id]?.includes(i));
+  const opt = (act, v, icon, name, text) => `<li><button class="item" data-act="${act}" data-v="${v}">${icon}<span class="grow"><b>${esc(name)}</b><span class="dim small">${esc(text)}</span></span></button></li>`;
+  return `<div class="stack"><button class="link" data-act="wkback">Back</button><h1>${DAYS[i]}s</h1><p>Now: <b>${esc(now === 'rest' ? 'no workout' : q.names[now])}</b>. What would you like instead?</p>
+    ${has.map(id => `<button class="btn" data-act="wkoff" data-v="${id}">${q.off[i]?.includes(id) ? `Put ${esc(SPORTS[id].name.toLowerCase())} back` : `Take ${esc(SPORTS[id].name.toLowerCase())} off this day`}</button>`).join('')}
+    <h2>Something new</h2><ul class="list">${Object.keys(K.KINDS).filter(k => K.works(k, me)).map(k => opt('wknew', k, '', K.KINDS[k][0] + (k === 'upper' || k === 'lower' ? ' Body' : ''), K.KINDS[k][1])).join('')}</ul>
+    <h2>Cardio and classes</h2><p class="dim">You get a tick box on the day, and EXP for doing it. The boss only needs your workouts.</p><div class="chips two-up">${[...K.CARDIO, ...own].map(id => `<button class="chip" data-act="wkact" data-v="${id}" aria-pressed="${q.acts[i] === id}"><span>${esc(SPORTS[id].name)}</span></button>`).join('')}</div>
+    ${mine.length ? `<h2>Workouts you already have</h2><ul class="list">${mine.map(k => opt('wkuse', k, plateIcon(k), q.names[k], q.ex[k].slice(0, 3).map(e => LIB[e.id].name).join(', '))).join('')}</ul>` : ''}
+    ${now === 'rest' ? '' : '<button class="btn" data-act="wkrest">Make it a rest day</button>'}</div>`;
+}
 function planList(w, light, d, how) {
   const easy = how === 'easy', n = (e, i) => C.setCount(e, light, easy) + (i === 0 && how === 'plus' ? 1 : 0), plan = C.usual(state, w);
   return `<details data-keep="warm" ${ui.open?.warm ? 'open' : ''}><summary>Warm-up, about 5 minutes</summary><ul class="list">${warmList(w).map(m => warmRow(m, w)).join('')}</ul></details><ul class="list">${cycList(w, how).map((e, i) => {
@@ -219,7 +241,7 @@ function upNext(d) {
 }
 function viewToday() {
   if (state.active) return viewSession();
-  const d = ui.day, t = today(), done = doneOn(d), w = done?.workout || C.planFor(state, d), p = PROGRAM[w], moves = C.noLifts() && !done && !C.beforeStart(state, d) && C.activitiesOn(state, d).map(a => SPORTS[a].name).join(' and ');
+  const d = ui.day, t = today(), done = doneOn(d), w = done?.workout || C.planFor(state, d), p = PROGRAM[w], moves = !p && !done && moveDay(d).map(a => SPORTS[a].name).join(' and ');
   const light = done ? done.light : C.isLight(state, d), y = !done && p && cycToday(d);
   let body;
   if (done) {
@@ -239,7 +261,7 @@ function viewToday() {
     ${weekStrip()}
     <div class="hero" data-s="${moves ? 'act' : w}">${plateIcon(moves ? 'act' : w, 'big')}<div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${moves ? moves : done || p ? sName(w, done) : C.beforeStart(state, d) ? 'Not started' : C.anyDay(state) ? 'Any activity' : 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
     ${alerts()}${d === t ? (done ? '' : missedCard()) || freshCard() : ''}${y ? cycCard(y) : ''}${activities(d)}${body}
-    ${done || C.noLifts() ? '' : `<label>Change this day<select data-act="plan" data-d="${d}">${[...Object.keys(PROGRAM), 'rest'].map(k => `<option value="${k}" ${k === w ? 'selected' : ''}>${sName(k)}</option>`).join('')}</select></label>`}
+    ${done || C.noLifts() ? '' : `<label>Change just this day<select data-act="plan" data-d="${d}">${[...Object.keys(PROGRAM), 'rest'].map(k => `<option value="${k}" ${k === w ? 'selected' : ''}>${sName(k)}</option>`).join('')}</select></label><button class="link center" data-act="week" data-day="${C.parse(d).getDay()}">Change every ${weekday(d)}</button>`}
   </div>`;
 }
 
@@ -1028,7 +1050,7 @@ function viewMore() {
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p>${INVITE ? `<p class="dim">+EXP is invite only. Add their email in Firebase before you send the link.</p><a class="btn" href="https://console.firebase.google.com/project/${Cloud.project.projectId}/authentication/users" target="_blank" rel="noopener">Add someone</a>` : ''}${waitLoad() || `<button class="btn" data-act="waitlist">Waiting list${waitNew() ? ` (${waitNew()} new)` : ''}</button>`}<button class="btn" data-act="share">Share the app</button></div>` : ''}
     ${cycBox()}${remindCard()}${alertCard()}${Cloud.ready() ? feedCard() : ''}
-    <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button>${C.noLifts() ? '' : '<button class="btn" data-act="fresh">Swap in some new exercises</button><button class="btn" data-act="focusedit">Change my muscle focus</button>'}<button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
+    <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button>${C.noLifts() ? '' : '<button class="btn" data-act="week">Change my workout days</button><button class="btn" data-act="fresh">Swap in some new exercises</button><button class="btn" data-act="focusedit">Change my muscle focus</button>'}<button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
@@ -1045,7 +1067,7 @@ const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once
   ${ui.update ? '<button class="btn" data-act="update">Update now</button>' : ''}${hasData() ? '<button class="link center" data-act="backup">Save a backup first</button>' : ''}</div>`;
 
 /* ---------- render ---------- */
-const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap, feed: viewFeed, inbox: viewInbox, wait: viewWait, cycle: viewCycle, fresh: viewFresh };
+const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap, feed: viewFeed, inbox: viewInbox, wait: viewWait, cycle: viewCycle, fresh: viewFresh, week: viewWeek };
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
 let sceneLook = '', goT;
 const sceneKey = () => JSON.stringify(state.look) + season.hat + hd16()?.kind;
@@ -1145,7 +1167,7 @@ function render(top) {
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   $('#app').innerHTML = (!state.active && ['today', 'more'].includes(ui.tab) ? left ? movedCard() : moveSteps() : '') + VIEWS[ui.tab]();
-  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ cycle: 'more', fresh: ui.fresh?.back, lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more', wait: 'more' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
+  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ cycle: 'more', fresh: ui.fresh?.back, week: ui.wk?.back, lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more', wait: 'more' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake(); if (ui.walk && ui.tab === 'map') walkOn();
   if (top) scrollTo(0, 0);
 }
@@ -1272,6 +1294,15 @@ const ACT = {
   open: d => { if (state.active) return toast('Finish the current session first.'); ui.tab = 'today'; ui.day = d.d; render(true); },
   light: () => { const k = C.monday(today()); state.lightWeeks[k] ? delete state.lightWeeks[k] : state.lightWeeks[k] = true; save(); render(); toast(state.lightWeeks[k] ? 'This week is now a lighter week' : 'Back to a normal week'); },
   fresh: () => { if (state.active) return toast('Finish the current session first.'); ui.fresh = { back: ui.tab === 'more' ? 'more' : 'today', list: freshSwaps(state).map(s => ({ ...s, on: true })) }; ui.tab = 'fresh'; render(true); },
+  week: d => { if (state.active) return toast('Finish the current session first.'); ui.wk = { ...K.draftWeek(state), back: ui.tab === 'more' ? 'more' : 'today', at: d.day === undefined ? null : +d.day }; ui.tab = 'week'; render(true); },
+  wkday: d => { ui.wk.at = +d.i; render(true); },
+  wkback: () => { ui.wk.at = null; render(true); },
+  wknew: d => { const q = ui.wk; if (!K.setNew(q, q.at, d.v, state.me)) return toast('Save this week first, then add another.'); q.at = null; render(true); },
+  wkuse: d => { const q = ui.wk; K.setWorkout(q, q.at, d.v); q.at = null; render(true); },
+  wkact: d => { const q = ui.wk; K.setActivity(q, q.at, d.v); q.at = null; render(true); },
+  wkrest: () => { const q = ui.wk; K.setRest(q, q.at); q.at = null; render(true); },
+  wkoff: d => { K.toggleOff(ui.wk, ui.wk.at, d.v); render(); },
+  wksave: () => { const q = ui.wk; if (state.active || !K.changed(q) || K.weekProblem(q)) return; K.saveWeek(state, q, today()); useProgram(state.program); ui.wk = null; ui.tab = 'today'; ui.day = today(); ui.lift = Object.values(PROGRAM)[0].ex[0].id; save(); render(true); toast('Your new week is ready'); },
   freshpick: d => { const s = ui.fresh.list[+d.i]; s.on = !s.on; render(); },
   freshgo: () => { const l = ui.fresh?.list.filter(s => s.on) || []; if (!l.length || state.active) return; useFresh(state, l, today()); ui.fresh = null; ui.tab = 'today'; ui.day = today(); save(); render(true); toast('Your fresh plan is ready'); },
   freshno: () => { if (!freshDue(state, today())) return ACT.tab({ t: 'more' }); useFresh(state, [], today()); ui.fresh = null; ui.tab = 'today'; ui.day = today(); save(); render(true); toast(`No problem. We’ll ask again after another ${FRESH} weeks of training`); },
@@ -1573,7 +1604,7 @@ const ACT = {
   },
   focussave: () => {
     const a = cleanAnswers(ui.setup), t = today();
-    state.banked = C.fullWeeks(state); state.me = a; state.program = buildPlan(a); state.always = {}; state.planFrom = t; delete state.mdHead;
+    state.banked = C.fullWeeks(state); state.me = a; state.program = buildPlan(a); state.always = {}; state.fresh = state.planFrom = t; delete state.mdHead;
     state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
     useProgram(state.program); ui.setup = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0].ex[0].id; save(); render(true); toast('Your new week is ready');
   },
@@ -1592,7 +1623,7 @@ const ACT = {
   },
   ownsave: () => {
     const q = ui.setup, bad = ownProblem(q.build), t = today(); if (bad) return toast(bad);
-    state.banked = C.fullWeeks(state); state.program = ownPlan(q.build); state.always = {}; state.planFrom = t; delete state.mdHead;
+    state.banked = C.fullWeeks(state); state.program = ownPlan(q.build); state.always = {}; state.fresh = state.planFrom = t; delete state.mdHead;
     if (state.me) Object.assign(state.me, { mode: 'own', days: Q.ownDays(q) });
     state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
     useProgram(state.program); ui.setup = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0].ex[0].id; save(); render(true); toast('Your workouts are saved');
@@ -1601,7 +1632,7 @@ const ACT = {
     if (Q.asksCycle(ui.setup)) { if (ui.setup.cyUse === 'y') cycSet({ ...Q.cycleOf(ui.setup), len: +ui.setup.cyLen }); else if (ui.setup.cyUse === 'n' && cycle()) cycDrop(); }
     const q = ui.setup, a = Q.answers(q), food = Q.calories(a), t = today();
     state.banked = C.fullWeeks(state);
-    Object.assign(state, { me: a, program: Q.planOf(q, a), always: {}, planFrom: t, dob: Q.dobOf(q), birthday: `${q.bm}-${q.bd}`, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
+    Object.assign(state, { me: a, program: Q.planOf(q, a), always: {}, fresh: t, planFrom: t, dob: Q.dobOf(q), birthday: `${q.bm}-${q.bd}`, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
     state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
     state.food = { ...state.food, kcal: food.kcal, protein: food.protein, diet: q.diet, avoid: q.avoid, swaps: {} }; delete state.food.tuned;
     state.plan = { heightCm: a.cm, ...(food.cut && a.target && { goalLow: a.target, goalHigh: a.target }) }; delete state.mdHead;

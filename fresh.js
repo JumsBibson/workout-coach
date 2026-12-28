@@ -14,7 +14,7 @@ const GROUPS = [
 ].map(l => l.split(' '));
 const HARDER = { 'inc-pushup': 'pushup', pushup: 'feet-pushup', 'bw-squat': 'bw-lunge', 'glute-bridge': 'sl-bridge', 'floor-crunch': 'leg-raise', 'dead-bug': 'leg-raise', 'slide-curl': 'nordic' };
 
-const since = state => [state.fresh, state.planFrom].filter(Boolean).sort().pop() || '';
+const since = state => state.fresh || state.planFrom || '';
 // Weeks with a workout in them, so time off doesn't count. The week that is still going doesn't either.
 export function freshWeeks(state, today) {
   const from = since(state), now = monday(today);

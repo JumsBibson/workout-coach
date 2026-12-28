@@ -2,7 +2,7 @@
 const VERSION = '99';
 const PREFIX = 'workout-coach-';
 const CACHE = PREFIX + VERSION;
-const FILES = ['./', 'style.css', 'app.js', 'cloud.js', 'remind.js', 'config.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'tips.js', 'warm.js', 'cycle.js', 'fresh.js', 'loot.js', 'game.js', 'tricks.js', 'cutin.js', 'music.js', 'manifest.webmanifest', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
+const FILES = ['./', 'style.css', 'app.js', 'cloud.js', 'remind.js', 'config.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'tips.js', 'warm.js', 'cycle.js', 'fresh.js', 'week.js', 'loot.js', 'game.js', 'tricks.js', 'cutin.js', 'music.js', 'manifest.webmanifest', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
 // The art. Mostly the same from one version to the next, so the phone only asks whether it changed. The app still installs without it and fetches it later.
 const ART = ['hd.js', 'hd/blend.json', 'hd/mix-alley.png', 'hd/mix-beach.png', 'hd/mix-castle.png', 'hd/mix-city.png', 'hd/mix-desert.png', 'hd/mix-gym.png', 'hd/mix-ice.png', 'hd/mix-kitchen.png', 'hd/mix-map0.png', 'hd/mix-map1.png', 'hd/mix-map2.png', 'hd/mix-map3.png', 'hd/mix-map4.png', 'hd/mix-map5.png', 'hd/mix-map6.png', 'hd/mix-map7.png', 'hd/mix-moon.png', 'hd/mix-run-far.png', 'hd/mix-run-near.png', 'hd/mix-run-road.png', 'hd/mix-temple.png', 'hd/mix-wall.png', 'hd/mix-woods.png'];

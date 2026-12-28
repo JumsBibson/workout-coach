@@ -84,9 +84,10 @@ export const kitOf = a => new Set(a.place === 'gym' ? [...Object.keys(KIT), 'gym
 const safe = a => { const kit = kitOf(a), sore = sparing(a); return id => LIB[id].needs.every(k => kit.has(k)) && ![...LIB[id].avoid].some(t => sore.includes(t)); };
 const same = s => s.replace(/^(chest|row|squat|hinge)2$/, '$1');
 // slots: what the workout trains, most important first. first: the slots a focus puts ahead of the rest.
-function exercises(slots, a, first = [], sort = first.length > 0) {
+// seen: lifts the week already has, so a new workout reaches for different ones when it can.
+function exercises(slots, a, first = [], sort = first.length > 0, seen = new Set()) {
   const can = safe(a), fresh = a.level === 'fresh' || a.age < 18, used = new Set(), size = { 30: 4, 45: 5, 60: 6 }[a.mins]; let out = [];
-  const rank = id => LIB[id].unit === 'reps' ? 2 : fresh && LIB[id].adv ? 1 : 0;
+  const rank = id => (LIB[id].unit === 'reps' ? 2 : fresh && LIB[id].adv ? 1 : 0) + (seen.has(id) ? .5 : 0);
   const main = fresh ? [8, 12] : { strong: [4, 6], build: [6, 10], lose: [6, 10], fit: [8, 12] }[a.goal];
   const lots = { fresh: [3, 2, 2], some: [3, 3, 2], exp: [4, 3, 3] }[a.level];
   const legSport = Object.entries(a.sportDays).filter(([s]) => a.sports.includes(s) && SPORTS[s]?.legs).reduce((n, [, d]) => n + d.length, 0);
@@ -114,6 +115,10 @@ function exercises(slots, a, first = [], sort = first.length > 0) {
   const chosen = lifts.slice(0, size), ids = new Set(chosen.map(e => e.id));
   return chosen.map(e => ({ ...e, swaps: e.swaps.filter(s => !ids.has(s)) }));
 }
+
+// One more workout for a week that already exists. Someone who built their own week has fewer answers, so the rest are filled in.
+const PLAIN = { level: 'some', goal: 'fit', place: 'gym', kit: [], mins: 60, age: 30, sore: [], hurt: [], sports: [], sportDays: {}, focus: [] };
+export const oneWorkout = (slots, me, seen) => exercises(slots.split(' '), { ...PLAIN, ...Object.fromEntries(Object.entries(me || {}).filter(([, v]) => v !== null && v !== undefined)) }, [], false, seen);
 
 // A muscle group a day needs three days or more, and enough different lifts for each one to fill a session.
 export function partsFit(a) {
