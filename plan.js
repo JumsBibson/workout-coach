@@ -218,6 +218,7 @@ export function reasons(a, plan) {
   if (a.mode === 'moves') return ['No workouts to follow. Just tick off what you do.', Object.values(a.sportDays).some(d => d.length) ? 'Do everything you planned for the week to level up.' : `Do any ${ANY_WEEK} activities in a week, on any days, to level up.`, Object.values(a.sportDays).some(d => d.length) ? 'Meals follow your week, with more food on harder days.' : 'Tick something off and that day gets more food to match.', `Every activity is ${EXP_EACH} EXP. Each ${MINI_EXP} opens a mini game, and each ${BOSS_EXP} opens a boss fight and a chest.`, food];
   if (a.mode === 'own') {
     const areas = sparing(a), hit = [...new Set(Object.values(plan.ex).flat().map(e => e.id))].filter(id => [...LIB[id].avoid].some(t => areas.includes(t))), doc = (a.hurt || []).filter(h => matchInjury(h).doctor);
+    if (n < 2) r.push('The boss only turns up for weeks with 2 or more days planned.');
     r.push(`${n} training day${n > 1 ? 's' : ''} a week, set up your way.`, 'Hit the top of your reps on every set and the weight goes up next time.', 'Every workout starts with a warm-up to match.');
     if (hit.length) r.push(`These load your ${listOf(areas)}: ${hit.map(id => LIB[id].name.toLowerCase()).join(', ')}. Go light, or go back and swap them.`);
     if (doc.length) r.push(`You mentioned ${doc.join(', ')}. Check with a doctor or physio before you start.`);

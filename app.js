@@ -154,6 +154,7 @@ function alerts() {
   if (special && ui.day === t) out.push(note('good', ...special));
   if (ui.update && ui.later) out.push(note('', 'An update is ready. ', 'Your log is not affected.', '<button class="btn" data-act="update">Update now</button>'));
   if (!broken && !state.sessions.length && !state.active && !Object.keys(state.known).length && state.program && Object.values(PROGRAM).some(w => w.ex.some(e => e.unit !== 'reps'))) out.push(note('', 'Know your weights?', 'Add recent lifts and every session starts with a target. Otherwise just pick a weight as you go.', '<button class="btn" data-act="lifts">Enter my lifts</button>'));
+  if (state.next) { const p = state.next.program, acts = p.moves || {}; out.push(note('good', `Your new week starts ${C.longDate(state.next.from).slice(0, -5)}. `, `${[1, 2, 3, 4, 5, 6, 0].filter(i => p.week[i] !== 'rest' || acts[i]).map(i => `${DAYS[i].slice(0, 3)}: ${p.week[i] === 'rest' ? SPORTS[acts[i]].name : esc(p.names?.[p.week[i]] || NAMES[p.week[i]])}`).join(', ') || 'Just your activities'}. Until then, nothing changes.`, '<button class="link" data-act="nextno">Cancel the change</button>')); }
   const fall = C.fallingLifts(state, t), weeks = C.trainedWeeksSinceLight(state, t), light = C.isLight(state, t);
   if (light) out.push(note('good', 'Lighter week. ', 'Half the sets at about the same weights. Targets stay where they are.', '<button class="link" data-act="light">Go back to a normal week</button>'));
   else {
@@ -223,7 +224,7 @@ function viewWeek() {
   return `<div class="stack"><button class="link" data-act="wkback">Back</button><h1>${DAYS[i]}s</h1><p>Now: <b>${esc(now === 'rest' ? 'no workout' : q.names[now])}</b>. What would you like instead?</p>
     ${has.map(id => `<button class="btn" data-act="wkoff" data-v="${id}">${q.off[i]?.includes(id) ? `Put ${esc(SPORTS[id].name.toLowerCase())} back` : `Take ${esc(SPORTS[id].name.toLowerCase())} off this day`}</button>`).join('')}
     <h2>Something new</h2><ul class="list">${Object.keys(K.KINDS).filter(k => K.works(k, me)).map(k => opt('wknew', k, '', K.KINDS[k][0] + (k === 'upper' || k === 'lower' ? ' Body' : ''), K.KINDS[k][1])).join('')}</ul>
-    <h2>Cardio and classes</h2><p class="dim">You get a tick box on the day, and EXP for doing it. The boss only needs your workouts.</p><div class="chips two-up">${[...K.CARDIO, ...own].map(id => `<button class="chip" data-act="wkact" data-v="${id}" aria-pressed="${q.acts[i] === id}"><span>${esc(SPORTS[id].name)}</span></button>`).join('')}</div>
+    <h2>Cardio and classes</h2><p class="dim">You get a tick box on the day and EXP for doing it. It counts towards your week, so the boss needs it too.</p><div class="chips two-up">${[...K.CARDIO, ...own].map(id => `<button class="chip" data-act="wkact" data-v="${id}" aria-pressed="${q.acts[i] === id}"><span>${esc(SPORTS[id].name)}</span></button>`).join('')}</div>
     ${mine.length ? `<h2>Workouts you already have</h2><ul class="list">${mine.map(k => opt('wkuse', k, plateIcon(k), q.names[k], q.ex[k].slice(0, 3).map(e => LIB[e.id].name).join(', '))).join('')}</ul>` : ''}
     ${now === 'rest' ? '' : '<button class="btn" data-act="wkrest">Make it a rest day</button>'}</div>`;
 }
@@ -1151,6 +1152,7 @@ function takeMove() {
   const a = Cloud.account(); if (Cloud.ready() && (!a || a.out)) ui.acct = { m: INVITE ? 'mail' : 'in', email: a?.email || (/^\S+@\S+\.\S+$/.test(mail) && mail.length < 255 ? mail : ''), say: '' };
 }
 function render(top) {
+  if (state.next && !broken && !state.active && !ui.setup && !ui.wk && K.startNext(state, today())) { useProgram(state.program); ui.fresh = null; if (ui.tab === 'fresh') ui.tab = 'today'; ui.lift = Object.values(PROGRAM)[0]?.ex[0].id; save(); setTimeout(() => toast('Your new week starts today'), 400); }
   if (state.onboarded && !ui.setup && C.keepQuest(state, today())) save(); // activity EXP counts towards games from here on
   upBar();
   pickArt();
@@ -1288,6 +1290,10 @@ function unfill(en) { if (en.mark !== undefined) en.sets.length = Math.min(en.se
 const readNum = sel => { const v = $(sel).value.trim().replace(',', '.').replace('\u2212', '-'); return v === '' ? NaN : Number(v); };
 // The current workouts in the shape the builder edits, with any lasting swaps already made.
 const myBuild = () => { const l = Object.keys(PROGRAM).map(k => ({ name: PROGRAM[k].name, days: WEEK.flatMap((w, i) => w === k ? [i] : []), ex: C.usual(state, k).map(e => ({ id: e.id, sets: e.sets, lo: e.lo, hi: e.hi })).filter(e => LIB[e.id]) })).filter(w => w.ex.length).slice(0, OWN_MAX); return l.length ? l : undefined; };
+// A new plan starts straight away, unless that would cut this week short. Then it waits for Monday, or starts today without a boss.
+const whenStart = async n => { const by = K.shortBy(state, n, today()); return !by ? 'now' : choice('Start on Monday?', `This takes ${by === 1 ? 'a day' : `${by} days`} off this week. Start on Monday to keep your shot at the boss, or start today and the boss sits this week out.`, [['monday', 'Start on Monday'], ['today', 'Start today, no boss']]); };
+const usePlan = (n, how) => { if (how === 'monday') K.waitPlan(state, n, today()); else (how === 'today' ? K.startToday : K.startPlan)(state, n, today()); useProgram(state.program); };
+function showPlan(how, done) { ui.tab = 'today'; ui.day = today(); ui.lift = Object.values(PROGRAM)[0]?.ex[0].id; save(); render(true); toast(how === 'monday' ? 'Saved. Your new week starts on Monday' : done); }
 const ACT = {
   tab: d => { ui.tab = d.t; if (d.t === 'meals' || d.t === 'mate') pair(); if (d.t === 'today' || d.t === 'meals') ui.day = today(); ui.edit = null; render(true); },
   day: d => { ui.day = d.d; render(); },
@@ -1302,7 +1308,8 @@ const ACT = {
   wkact: d => { const q = ui.wk; K.setActivity(q, q.at, d.v); q.at = null; render(true); },
   wkrest: () => { const q = ui.wk; K.setRest(q, q.at); q.at = null; render(true); },
   wkoff: d => { K.toggleOff(ui.wk, ui.wk.at, d.v); render(); },
-  wksave: () => { const q = ui.wk; if (state.active || !K.changed(q) || K.weekProblem(q)) return; K.saveWeek(state, q, today()); useProgram(state.program); ui.wk = null; ui.tab = 'today'; ui.day = today(); ui.lift = Object.values(PROGRAM)[0].ex[0].id; save(); render(true); toast('Your new week is ready'); },
+  wksave: async () => { const q = ui.wk; if (state.active || !K.changed(q) || K.weekProblem(q)) return; const n = K.planOf(q), how = await whenStart(n); if (!how || ui.wk !== q) return; usePlan(n, how); ui.wk = null; showPlan(how, 'Your new week is ready'); },
+  nextno: () => { state.next = null; save(); render(); toast('Cancelled. Your week stays as it is'); },
   freshpick: d => { const s = ui.fresh.list[+d.i]; s.on = !s.on; render(); },
   freshgo: () => { const l = ui.fresh?.list.filter(s => s.on) || []; if (!l.length || state.active) return; useFresh(state, l, today()); ui.fresh = null; ui.tab = 'today'; ui.day = today(); save(); render(true); toast('Your fresh plan is ready'); },
   freshno: () => { if (!freshDue(state, today())) return ACT.tab({ t: 'more' }); useFresh(state, [], today()); ui.fresh = null; ui.tab = 'today'; ui.day = today(); save(); render(true); toast(`No problem. We’ll ask again after another ${FRESH} weeks of training`); },
@@ -1559,14 +1566,15 @@ const ACT = {
     const was = weekFull(), had = C.quest(state), days = state.act[d.id] ||= {}, on = !days[d.d];
     if (on) days[d.d] = true; else delete days[d.d];
     const got = C.quest(state); ui.prize = on && (got.minis > had.minis || got.bosses > had.bosses);
-    save(); render(); if (on && C.noLifts() && !was && weekFull()) weekWon(); else if (on) { fireworks(); activityDone(d.id, C.activityInWeek(state, d.id, d.d)); } else { fxRun++; $('#fx').hidden = true; closeParty(); }
+    save(); render(); if (on && !was && weekFull()) weekWon(); else if (on) { fireworks(); activityDone(d.id, C.activityInWeek(state, d.id, d.d)); } else { fxRun++; $('#fx').hidden = true; closeParty(); }
     if (on) checkBadges();
   },
   sportday: d => {
     if (C.noLifts()) state.banked = C.fullWeeks(state).filter(w => w !== C.monday(today())); // earned levels stay earned
+    if (state.program?.moves?.[d.v] === d.k) return toast('That’s part of your week. Change it under More, Change my workout days.');
     const v = +d.v, l = state.sportDays[d.k] || []; state.sportDays[d.k] = l.includes(v) ? l.filter(x => x !== v) : [...l, v]; if (state.me) state.me.sportDays = state.sportDays; save(); render();
   },
-  sport: d => { if (C.noLifts()) state.banked = C.fullWeeks(state).filter(w => w !== C.monday(today())); state.sports = state.sports.includes(d.v) ? state.sports.filter(x => x !== d.v) : [...state.sports, d.v]; if (state.me) state.me.sports = state.sports; save(); render(); },
+  sport: d => { if (Object.values(state.program?.moves || {}).includes(d.v)) return toast('That’s part of your week. Change it under More, Change my workout days.'); if (C.noLifts()) state.banked = C.fullWeeks(state).filter(w => w !== C.monday(today())); state.sports = state.sports.includes(d.v) ? state.sports.filter(x => x !== d.v) : [...state.sports, d.v]; if (state.me) state.me.sports = state.sports; save(); render(); },
   fem: d => { ui.look = true; state.look.fem = d.v === '1'; if (!ui.setup) save(); render(); },
   /* setup */
   q: d => {
@@ -1602,11 +1610,9 @@ const ACT = {
     if (!state.me?.level || !state.me.place || state.me.days.length < 2) return ACT.redo();
     ui.setup = Q.newSetup({ ...structuredClone(state.me), redo: true, only: 'focus', mode: 'full', step: 1 }); render(true);
   },
-  focussave: () => {
-    const a = cleanAnswers(ui.setup), t = today();
-    state.banked = C.fullWeeks(state); state.me = a; state.program = buildPlan(a); state.always = {}; state.fresh = state.planFrom = t; delete state.mdHead;
-    state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
-    useProgram(state.program); ui.setup = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0].ex[0].id; save(); render(true); toast('Your new week is ready');
+  focussave: async () => {
+    const a = cleanAnswers(ui.setup), n = { program: buildPlan(a), clear: true }, how = await whenStart(n); if (!how) return;
+    state.me = a; usePlan(n, how); ui.setup = null; showPlan(how, 'Your new week is ready');
   },
   own: async d => {
     const q = ui.setup, w = q.build[+d.i], v = +d.v;
@@ -1621,24 +1627,23 @@ const ACT = {
     if (d.do === 'ex') { const at = w.ex.findIndex(x => x.id === d.v); if (at >= 0) w.ex.splice(at, 1); else if (w.ex.length >= OWN_EX) return toast(`${OWN_EX} exercises is the most for one workout.`); else w.ex.push(Q.ownEx(d.v, q.goal)); }
     render(['pick', 'done'].includes(d.do)); if (d.do === 'done') $(`#own-${d.i}`)?.scrollIntoView({ block: 'start' });
   },
-  ownsave: () => {
-    const q = ui.setup, bad = ownProblem(q.build), t = today(); if (bad) return toast(bad);
-    state.banked = C.fullWeeks(state); state.program = ownPlan(q.build); state.always = {}; state.fresh = state.planFrom = t; delete state.mdHead;
+  ownsave: async () => {
+    const q = ui.setup, bad = ownProblem(q.build); if (bad) return toast(bad);
+    const n = { program: ownPlan(q.build), clear: true }, how = await whenStart(n); if (!how) return; usePlan(n, how);
     if (state.me) Object.assign(state.me, { mode: 'own', days: Q.ownDays(q) });
-    state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
-    useProgram(state.program); ui.setup = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0].ex[0].id; save(); render(true); toast('Your workouts are saved');
+    ui.setup = null; showPlan(how, 'Your workouts are saved');
   },
-  qdone: () => {
+  qdone: async () => {
+    const next = { program: Q.planOf(ui.setup, Q.answers(ui.setup)), clear: true }, how = state.onboarded ? await whenStart(next) : 'now'; if (!how) return;
     if (Q.asksCycle(ui.setup)) { if (ui.setup.cyUse === 'y') cycSet({ ...Q.cycleOf(ui.setup), len: +ui.setup.cyLen }); else if (ui.setup.cyUse === 'n' && cycle()) cycDrop(); }
     const q = ui.setup, a = Q.answers(q), food = Q.calories(a), t = today();
-    state.banked = C.fullWeeks(state);
-    Object.assign(state, { me: a, program: Q.planOf(q, a), always: {}, fresh: t, planFrom: t, dob: Q.dobOf(q), birthday: `${q.bm}-${q.bd}`, name: q.name.trim().slice(0, 12), sports: a.sports, sportDays: a.sportDays, onboarded: true });
-    state.overrides = Object.fromEntries(Object.entries(state.overrides).filter(([d]) => d < t));
+    usePlan({ ...next, sports: a.sports, sportDays: a.sportDays }, how);
+    Object.assign(state, { me: a, dob: Q.dobOf(q), birthday: `${q.bm}-${q.bd}`, name: q.name.trim().slice(0, 12), onboarded: true });
     state.food = { ...state.food, kcal: food.kcal, protein: food.protein, diet: q.diet, avoid: q.avoid, swaps: {} }; delete state.food.tuned;
     state.plan = { heightCm: a.cm, ...(food.cut && a.target && { goalLow: a.target, goalHigh: a.target }) }; delete state.mdHead;
     state.body = [...state.body.filter(b => b.date !== t), { waist: null, ...state.body.find(b => b.date === t), date: t, kg: a.kg }];
     useProgram(state.program); ui.setup = null; ui.oldLook = null; ui.tab = 'today'; ui.day = t; ui.lift = Object.values(PROGRAM)[0]?.ex[0].id;
-    sessionStorage.removeItem(DRAFT); save(); navigator.storage?.persist?.(); runToGym(() => { toast(`Welcome, ${myName()}. Your plan is ready.`); setTimeout(askNotify, 1500); }); render(true); offerMate();
+    sessionStorage.removeItem(DRAFT); save(); navigator.storage?.persist?.(); runToGym(() => { toast(how === 'monday' ? 'Saved. Your new plan starts on Monday' : `Welcome, ${myName()}. Your plan is ready.`); setTimeout(askNotify, 1500); }); render(true); offerMate();
   },
   matesend: async () => {
     if (!state.name) return toast('Name your character on the You page first, so they know who it is.');

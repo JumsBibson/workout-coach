@@ -1,5 +1,5 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
-import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram } from './program.js';
+import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram, useProgram } from './program.js';
 import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME, ANY_WEEK, EXP_EACH, MINI_EXP, BOSS_EXP } from './plan.js';
 import { LOOT, PRICE, TEAM, EGGS, EGG, eggChance, stageFor, kitchen, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
@@ -38,6 +38,12 @@ export function nudge(state, date, today) {
 }
 // Training days still to do, with what the reminder says. at is in seconds, in this phone's own time zone.
 export function remindersFor(state, now, time, days = 42) {
+  const n = state.next; if (!n) return remindList(state, now, time, days);
+  // A new week is waiting to start, so reminders after that day come from it.
+  const after = { ...state, next: null, program: n.program, planFrom: n.from, overrides: {}, ...(n.sports && { sports: n.sports, sportDays: n.sportDays }) }, first = remindList(state, now, time, days).filter(x => x.date < n.from);
+  try { useProgram(n.program); return [...first, ...remindList(after, now, time, days).filter(x => x.date >= n.from)]; } finally { useProgram(state.program); }
+}
+function remindList(state, now, time, days) {
   const out = [], [h, m] = time.split(':').map(Number), full = {}, left = {}, first = iso(now);
   // Counted by workout, like the week itself: Saturday's session done on Friday needs no reminder on Saturday.
   const still = (date, w) => { const m = monday(date), k = m + w; left[k] ??= [...Array(7)].filter((_, i) => planFor(state, addDays(m, i)) === w).length - state.sessions.filter(s => s.done && s.workout === w && monday(s.date) === m).length; return left[k]-- > 0; };
@@ -196,7 +202,7 @@ export function slots(state, date) {
 }
 // This week's workouts whose day has gone by, with no other day set for them. The date is the last day each was planned for.
 export function missed(state, today) {
-  if (noLifts()) return []; const m = monday(today), week = [...Array(7)].map((_, i) => addDays(m, i)), idle = d => !everySession(state).some(s => s.date === d);
+  if (noLifts() || bossless(state, today)) return []; const m = monday(today), week = [...Array(7)].map((_, i) => addDays(m, i)), idle = d => !everySession(state).some(s => s.date === d);
   const ahead = week.filter(d => d >= today && idle(d)).map(d => planFor(state, d)).filter(w => PROGRAM[w]), open = slots(state, today).filter(x => !x.by && (m >= WHOLE_WEEKS || planFor(state, x.date) !== 'rest'));
   for (const x of [...open].reverse()) { const j = ahead.indexOf(x.w); if (j >= 0) { ahead.splice(j, 1); open.splice(open.indexOf(x), 1); } }
   return open.map(x => ({ w: x.w, date: week.filter(d => d < today && idle(d) && planFor(state, d) === x.w).at(-1) || x.date })).filter(x => x.date < today);
@@ -217,7 +223,22 @@ export function tooMany(state, today) {
   const m = monday(today), two = [addDays(m, -14), addDays(m, -7)]; if (noLifts() || (startDate(state) || today) > two[0] || (state.planFrom || '') > two[0]) return null;
   const p = two.map(w => slots(state, w)), days = p[0].length; return days > 2 && p.every((l, i) => l.some(x => x.by) && !weekProgress(state, two[i]).full) ? days : null;
 }
+// Cardio chosen in place of a workout (state.program.moves is { weekday: activity }) is part of the week, on whichever day it gets done.
+export function moveWeek(state, date) {
+  const m = monday(date), ds = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => !beforeStart(state, d) && !(state.planFrom && d < state.planFrom)), want = {}; let done = 0, total = 0;
+  for (const d of ds) { const id = state.program?.moves?.[parse(d).getDay()]; if (id) want[id] = (want[id] || 0) + 1; }
+  for (const [id, n] of Object.entries(want)) { total += n; done += Math.min(n, ds.filter(d => didActivity(state, id, d)).length); }
+  return { done, total };
+}
+// A boss needs a week with at least this many days planned. state.skip is the Monday of a week someone cut short on purpose.
+export const LEAST = 2;
+export const planDays = (week, moves) => week.filter((w, i) => w !== 'rest' || moves?.[i]).length;
+export const bossless = (state, date) => !noLifts() && (state.skip === monday(date) || (monday(date) >= WHOLE_WEEKS && planDays(WEEK, state.program?.moves) < LEAST));
 export function weekProgress(state, date) {
+  const p = liftWeek(state, date); if (noLifts()) return p;
+  const v = moveWeek(state, date), done = p.done + v.done, total = p.total + v.total; return { done, total, full: total > 0 && done >= total && !bossless(state, date) };
+}
+function liftWeek(state, date) {
   if (noLifts()) { // no workouts: the week is done when each activity has been done as often as planned
     const m = monday(date), days = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => !state.planFrom || d >= state.planFrom); let done = 0, total = 0;
     for (const id of state.sports) { const plan = days.filter(d => state.sportDays?.[id]?.includes(parse(d).getDay())).length; total += plan; done += Math.min(plan, days.filter(d => didActivity(state, id, d)).length); }
@@ -532,7 +553,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, fresh: null, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, fresh: null, next: null, skip: null, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
@@ -553,6 +574,7 @@ export function merge(mine, theirs) {
   for (const [from, to] of runs(theirs)) out.quests[from] ||= to;
   if ((theirs.prizes?.length || 0) > (out.prizes?.length || 0)) { out.prizes = theirs.prizes; if (theirs.team?.link === out.team?.link) out.team = theirs.team; } out.egg ??= theirs.egg; out.team ??= theirs.team;
   if ((theirs.fresh || '') > (out.fresh || '')) { out.fresh = theirs.fresh; out.always = { ...theirs.always }; }
+  if ((theirs.skip || '') > (out.skip || '')) out.skip = theirs.skip; if (theirs.next && (out.planFrom || '') < theirs.next.from) out.next ??= theirs.next;
   out.cycle = newer(mine.cycle, theirs.cycle);
   if (theirs.badges) out.badges = [...new Set([...(out.badges || []), ...theirs.badges])];
   out.pair ??= theirs.pair; if (!out.dob && theirs.dob) { out.dob = theirs.dob; out.birthday = theirs.birthday; } out.birthday ??= theirs.birthday;
@@ -567,6 +589,11 @@ function moveGym(raw) {
   const keys = (o, join) => { if (!o || typeof o !== 'object' || !Object.hasOwn(o, own)) return o; const { [own]: was, ...rest } = o; return { ...rest, gym: rest.gym ? join(was, rest.gym) : was }; };
   const both = (a, b) => ({ ...obj(a), ...obj(b) }), days = (a, b) => [...new Set([a, b].flat())], fix = o => ({ ...o, sports: name(o.sports), sportDays: keys(o.sportDays, days) });
   return { ...fix(raw), act: keys(raw.act, both), actNotes: keys(raw.actNotes, both), ...(raw.me && typeof raw.me === 'object' && { me: fix(raw.me) }) };
+}
+function cleanPlan(p) {
+  if (!goodProgram(p)) return null; const { names, moves, ...rest } = p;
+  return { ...rest, ...(names !== undefined && { names: Object.fromEntries(Object.entries(obj(names)).filter(([k]) => Object.hasOwn(NAMES, k)).map(([k, v]) => [k, cleanText(v, OWN_NAME)]).filter(([, v]) => v)) }),
+    ...(moves !== undefined && { moves: Object.fromEntries(Object.entries(obj(moves)).filter(([d, id]) => /^[0-6]$/.test(d) && typeof id === 'string' && Object.hasOwn(SPORTS, id))) }) };
 }
 export function validate(raw) {
   if (!raw || raw.app !== 'workout-coach') throw new Error('That is not a +EXP backup file.');
@@ -587,8 +614,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   delete s.pilates;
   s.sports = Array.isArray(raw.sports) ? [...new Set(raw.sports)].filter(k => Object.hasOwn(SPORTS, k)) : ['pilates'];
   s.sportDays = Object.fromEntries(Object.entries(obj(raw.sportDays)).filter(([k, v]) => Object.hasOwn(SPORTS, k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(d => n(d, 0, 6))]));
-  s.program = goodProgram(raw.program) ? raw.program : null;
-  if (s.program?.names !== undefined) s.program = { ...s.program, names: Object.fromEntries(Object.entries(obj(s.program.names)).filter(([k]) => Object.hasOwn(NAMES, k)).map(([k, v]) => [k, cleanText(v, OWN_NAME)]).filter(([, v]) => v)) };
+  s.program = cleanPlan(raw.program); const nx = raw.next && isDate(raw.next.from) && cleanPlan(raw.next.program); s.next = nx ? { ...raw.next, program: nx } : null; s.skip = isDate(raw.skip) ? raw.skip : null;
   s.planFrom = isDate(raw.planFrom) ? raw.planFrom : null; s.fresh = isDate(raw.fresh) ? raw.fresh : null;
   s.banked = Array.isArray(raw.banked) ? raw.banked.filter(isDate) : [];
   const me = raw.me ? cleanAnswers(raw.me) : null;
