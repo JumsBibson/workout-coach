@@ -38,6 +38,11 @@ test('moving never loses or doubles a workout, whatever the plan', () => {
     for (let t = 1; t < 7; t++) { const s = log([]); for (let k = 0; k < 7; k++) { const x = C.missed(s, day(t))[0]; if (!x || C.moveTo(s, x, day(t), day(t)) === false) break; assert.deepEqual([0, 1, 2, 3, 4, 5, 6].map(n => C.planFor(s, day(n))).filter(w => w !== 'rest').sort(), want); } } }
   useProgram(null);
 });
+test('a workout can be moved before its day comes', () => {
+  setup(); const [a, b, c] = [0, 2, 4].map(n => C.planFor(log([]), day(n))), s = log([does(day(0), a)]);
+  assert.equal(C.moveTo(s, { w: c, date: day(4) }, day(5), day(1)), null); assert.equal(C.planFor(s, day(4)), 'rest'); assert.equal(C.planFor(s, day(5)), c); assert.deepEqual(C.missed(s, day(5)).map(x => x.w), [b]);
+  s.sessions.push(does(day(2), b), does(day(5), c)); assert(full(s)); assert.deepEqual(C.missed(s, day(6)), []); useProgram(null);
+});
 test('fewer days are suggested only after two weeks trained but unfinished', () => {
   setup(); const [a, b, c] = [0, 2, 4].map(n => C.planFor(log([]), day(n))), w = (n, ...l) => l.map(([d, x]) => does(day(n + d), x));
   assert.equal(C.tooMany(log([...w(0, [0, a]), ...w(7, [0, a], [2, b])]), day(14)), 3); assert.equal(C.tooMany(log([...w(0, [0, a], [2, b], [4, c]), ...w(7, [0, a])]), day(14)), null);

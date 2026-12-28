@@ -212,6 +212,7 @@ function viewToday() {
     const label = d === t ? 'Start session' : d > t ? 'Do it today instead' : `Log it for ${C.longDate(d).slice(0, -5)}`;
     body = `<button class="btn main" data-s="${w}" data-act="start" data-w="${w}" data-d="${d > t ? t : d}">${label}</button>
       <button class="btn" data-act="markall" data-w="${w}" data-d="${d > t ? t : d}">Mark workout complete</button>
+      ${d >= t ? `<button class="link center" data-act="cant" data-w="${w}" data-d="${d}">Can’t make it ${d === t ? 'today' : `on ${weekday(d)}`}?</button>` : ''}
       ${planList(w, light, d > t ? '' : d, y?.how)}`;
   } else {
     body = upNext(d);
@@ -1193,6 +1194,13 @@ const ACT = {
   cydrop: async () => { if (!await ask('Delete your cycle details?', `They are removed from this phone${cycle()?.online ? ', your account and any other phone you use' : ''}. Your workouts go back to normal and your log stays.`, 'Delete')) return; cycDrop(); ui.tab = 'more'; render(true); toast('Cycle details deleted'); },
   missdo: () => { const x = missedNow(), t = today(); if (!x) return render(); const b = C.moveTo(state, x, t, t); if (b === false) return render(); save(); render(true); toast(b ? `${sName(x.w)} is on today. ${sName(C.planFor(state, b))} is now on ${weekday(b)}` : `${sName(x.w)} is on today`); },
   missmove: async () => { const x = missedNow(), t = today(); if (!x) return render(); const to = await choice(`Move ${sName(x.w)}`, 'These days are free this week.', C.freeDays(state, t).filter(d => d > t).map(d => [d, weekday(d)])); if (!to || C.moveTo(state, x, to, t) === false) return; save(); render(); toast(`${sName(x.w)} is now on ${weekday(to)}`); },
+  // Knowing ahead: the workout moves before its day comes, so it never counts as missed.
+  cant: async d => {
+    const t = today(), x = { w: d.w, date: d.d }, days = C.freeDays(state, t).filter(f => C.monday(d.d) === C.monday(t)), free = days.length || C.monday(d.d) === C.monday(t) ? days : C.freeDays(state, C.monday(d.d));
+    const to = await choice(`Move ${sName(x.w)}`, free.length ? 'These days are free that week. Do it on any of them and it still counts for the boss.' : 'There’s no other free day that week.', [...free.map(f => [f, f === t ? 'Today' : weekday(f)]), ['no', 'I can’t fit it in']]); if (!to) return;
+    if (to === 'no') { const base = C.slots(state, x.date).filter(s => s.w === x.w && !s.by).map(s => s.date); C.setDay(state, x.date, 'rest'); for (const k of new Set([x.date, ...base])) askedNow(`${k} ${x.w}`); save(); render(); return toast(`That’s okay. The rest of the week still earns EXP${C.monday(x.date) >= C.WHOLE_WEEKS ? ', but the boss needs every workout' : ''}`); }
+    if (C.moveTo(state, x, to, t) === false) return; save(); render(); toast(`${sName(x.w)} is now on ${to === t ? 'today' : weekday(to)}`);
+  },
   missno: () => { const x = missedNow(), left = C.expLeft(state, today()); if (x) askedNow(`${x.date} ${x.w}`); render(); toast(left ? `That’s okay. There’s still ${left} EXP to get this week` : 'That’s okay. A fresh week starts Monday'); },
   daysok: () => { askedNow(`days ${today()}`); render(); },
   fewer: () => { askedNow(`days ${today()}`); ACT.redo(); },
