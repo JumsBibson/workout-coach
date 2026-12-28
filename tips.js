@@ -8,6 +8,7 @@ dips|Lean forward a little and keep your shoulders down|Go down until your upper
 incline-db|Set the bench to a low incline, about 30 degrees|Lower to the sides of your upper chest|Keep your wrists stacked over your elbows
 pushup|Make a straight line from head to heels|Hands a bit wider than your shoulders|Lower until your chest is just off the floor
 inc-pushup|Use a bench or worktop that can't slide|Keep your body straight, no sagging hips|Use a lower surface as you get stronger
+feet-pushup|Put your feet on a low step or bench that can't slide|Keep your body straight, no sagging hips|Use a lower step if you lose your shape
 close-pushup|Hands under your shoulders, not touching|Keep your elbows close to your sides|Drop to your knees if your hips start to sag
 cs-row|Keep your chest on the pad the whole time|Pull your elbows back towards your hips|Pause at the top, then lower slowly
 cable-row|Sit tall with a slight bend in your knees|Pull to your belly button and squeeze your shoulder blades|Don't rock back to move the weight
@@ -92,6 +93,7 @@ pec-fly|Palms facing each other or forward, depending on the handles. Hold them 
 dips|Palms facing in, hands just outside your hips, wrists straight
 pushup|Hands flat, a bit wider than your shoulders, fingers pointing forward
 inc-pushup|Hands flat, a bit wider than your shoulders, fingers pointing forward
+feet-pushup|Hands flat, a bit wider than your shoulders, fingers pointing forward
 close-pushup|Hands flat under your shoulders, fingers pointing forward
 pike|Hands flat, about shoulder width, fingers pointing forward
 cs-row|Palms facing each other, dumbbells hanging straight down from your shoulders

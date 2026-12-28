@@ -300,7 +300,7 @@ export function rollChest(state, score, rnd, sure) {
   return openChest(score, ownedLoot(state), empties, rnd, sure ? 0 : eggChance(Object.keys(state.games).length));
 }
 // A boss is fought with what you actually trained that week. Each exercise is an attack in one of four lanes: push, pull, legs, or core and activities. New bests are critical hits.
-const LANE = [new Set('bench db-bench chest-press decline dips incline-db pushup inc-pushup close-pushup ohp db-press pike lateral band-lateral pushdown db-tri incline-bar pec-fly db-fly machine-press cable-lateral cable-tri skull'.split(' ')), new Set('cs-row cable-row db-row band-row superman pullup pulldown band-pulldown curl band-curl face-pull rear-fly pull-apart bar-row machine-row chinup close-pulldown rev-fly hammer bar-curl cable-curl'.split(' ')), null, new Set('crunch knee-raise dead-bug floor-crunch leg-raise'.split(' '))];
+const LANE = [new Set('bench db-bench chest-press decline dips incline-db pushup feet-pushup inc-pushup close-pushup ohp db-press pike lateral band-lateral pushdown db-tri incline-bar pec-fly db-fly machine-press cable-lateral cable-tri skull'.split(' ')), new Set('cs-row cable-row db-row band-row superman pullup pulldown band-pulldown curl band-curl face-pull rear-fly pull-apart bar-row machine-row chinup close-pulldown rev-fly hammer bar-curl cable-curl'.split(' ')), null, new Set('crunch knee-raise dead-bug floor-crunch leg-raise'.split(' '))];
 export const laneOf = id => { const i = LANE.findIndex(l => l?.has(id)); return i < 0 ? 2 : i; };
 export function bossPower(state, week, forQuest) {
   const lately = forQuest && questActs(state).slice(-BOSS_EXP / XP.activity), on = d => !lately && monday(d) === week, real = [...finished(state), ...(state.active ? [state.active] : [])], mine = real.filter(s => on(s.date)), acts = (lately ? lately.map(x => x[1]) : Object.entries(state.act).flatMap(([id, d]) => Object.keys(d).filter(on).map(() => id))).filter(id => SPORTS[id]);
@@ -532,7 +532,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, fresh: null, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
@@ -552,6 +552,7 @@ export function merge(mine, theirs) {
   for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'minis', 'quests', 'bought']) out[k] = { ...theirs[k], ...out[k] };
   for (const [from, to] of runs(theirs)) out.quests[from] ||= to;
   if ((theirs.prizes?.length || 0) > (out.prizes?.length || 0)) { out.prizes = theirs.prizes; if (theirs.team?.link === out.team?.link) out.team = theirs.team; } out.egg ??= theirs.egg; out.team ??= theirs.team;
+  if ((theirs.fresh || '') > (out.fresh || '')) { out.fresh = theirs.fresh; out.always = { ...theirs.always }; }
   out.cycle = newer(mine.cycle, theirs.cycle);
   if (theirs.badges) out.badges = [...new Set([...(out.badges || []), ...theirs.badges])];
   out.pair ??= theirs.pair; if (!out.dob && theirs.dob) { out.dob = theirs.dob; out.birthday = theirs.birthday; } out.birthday ??= theirs.birthday;
@@ -588,7 +589,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.sportDays = Object.fromEntries(Object.entries(obj(raw.sportDays)).filter(([k, v]) => Object.hasOwn(SPORTS, k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(d => n(d, 0, 6))]));
   s.program = goodProgram(raw.program) ? raw.program : null;
   if (s.program?.names !== undefined) s.program = { ...s.program, names: Object.fromEntries(Object.entries(obj(s.program.names)).filter(([k]) => Object.hasOwn(NAMES, k)).map(([k, v]) => [k, cleanText(v, OWN_NAME)]).filter(([, v]) => v)) };
-  s.planFrom = isDate(raw.planFrom) ? raw.planFrom : null;
+  s.planFrom = isDate(raw.planFrom) ? raw.planFrom : null; s.fresh = isDate(raw.fresh) ? raw.fresh : null;
   s.banked = Array.isArray(raw.banked) ? raw.banked.filter(isDate) : [];
   const me = raw.me ? cleanAnswers(raw.me) : null;
   s.me = me && me.sex && me.age && me.cm && me.kg && me.goal && (me.mode === 'moves' || (me.mode === 'own' && me.place && me.days.length) || (me.level && me.place && me.days.length > 1)) ? me : null;

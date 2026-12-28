@@ -127,6 +127,7 @@ add('skull', 'Lying triceps extension', 'hand', 1, 'dumbbells bench', '', { like
 add('hammer', 'Hammer curl', 'hand', 1, 'dumbbells', '', { like: 'curl' });
 add('bar-curl', 'Barbell curl', 'kg', 2.5, 'barbell', '');
 add('cable-curl', 'Cable curl', 'kg', 2.5, 'machines', '', { like: 'curl' });
+add('feet-pushup', 'Feet-raised push-up', 'reps', 1, '', 's', { like: 'pushup' });
 add('leg-raise', 'Lying leg raise', 'reps', 1, '', 'b', { like: 'dead-bug' });
 // More areas to protect: e elbows, w wrists and hands, n neck, h hips and hamstrings, a ankles and feet, c stomach and ribs.
 for (const [area, ids] of Object.entries({
@@ -135,7 +136,7 @@ for (const [area, ids] of Object.entries({
   a: 'squat trap-bar split-squat lunge bw-lunge step-up calf db-calf bw-calf', c: 'squat leg-press hip-thrust rdl trap-bar ohp dips pullup superman crunch knee-raise floor-crunch',
 })) for (const id of ids.split(' ')) lib[id].avoid += area;
 for (const [area, ids] of Object.entries({
-  e: 'incline-bar chinup cable-tri skull hammer bar-curl cable-curl', w: 'front-squat deadlift sl-rdl incline-bar bar-row chinup machine-press skull hammer bar-curl', n: 'front-squat smith-squat deadlift machine-press chinup cable-lateral',
+  e: 'incline-bar chinup cable-tri skull hammer bar-curl cable-curl', w: 'feet-pushup front-squat deadlift sl-rdl incline-bar bar-row chinup machine-press skull hammer bar-curl', n: 'front-squat smith-squat deadlift machine-press chinup cable-lateral',
   h: 'seated-curl db-leg-curl slide-curl nordic front-squat smith-squat hack-squat deadlift sl-rdl leg-raise', a: 'front-squat smith-squat hack-squat deadlift sl-rdl seated-calf', c: 'front-squat smith-squat hack-squat deadlift chinup machine-press leg-raise nordic',
 })) for (const id of ids.split(' ')) lib[id].avoid += area;
 export const LIB = lib;
@@ -144,7 +145,7 @@ export const pictureOf = id => lib[id]?.like || id;
 const MOVES = [
   'squat front-squat smith-squat hack-squat leg-press goblet bw-squat', 'split-squat lunge bw-lunge step-up goblet leg-press', 'leg-ext hack-squat leg-press goblet step-up bw-squat',
   'rdl db-rdl sl-rdl deadlift trap-bar hip-thrust glute-bridge sl-bridge', 'leg-curl seated-curl db-leg-curl slide-curl nordic rdl db-rdl sl-bridge', 'calf seated-calf db-calf bw-calf',
-  'bench db-bench chest-press incline-bar incline-db decline dips pec-fly db-fly pushup inc-pushup close-pushup', 'cs-row cable-row machine-row db-row bar-row band-row superman',
+  'bench db-bench chest-press incline-bar incline-db decline dips pec-fly db-fly feet-pushup pushup inc-pushup close-pushup', 'cs-row cable-row machine-row db-row bar-row band-row superman',
   'pullup chinup pulldown close-pulldown band-pulldown', 'ohp db-press machine-press pike', 'lateral cable-lateral band-lateral', 'face-pull rev-fly rear-fly pull-apart',
   'pushdown cable-tri db-tri skull close-pushup dips', 'curl hammer bar-curl cable-curl band-curl', 'crunch floor-crunch knee-raise leg-raise dead-bug',
 ].map(l => l.split(' '));
