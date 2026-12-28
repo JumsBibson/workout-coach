@@ -172,6 +172,22 @@ const activities = d => {
     return `<button class="check" role="checkbox" aria-checked="${on}" data-act="activity" data-id="${id}" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>${SPORTS[id].name}</b><span class="dim">${on ? 'Done' : due ? 'On your plan' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${id === 'pilates' ? sprite('teaser', 'upperA', state.look, 48) + sprite('teaser', side, pal, 48, true) : sprite(poseOf(id), 'upperA', state.look, 56)}</span></button>${on ? `<label class="jot">What did you do?<textarea rows="2" maxlength="${C.NOTE}" data-actnote="${id}" data-d="${d}" placeholder="How long, how far, how it felt">${esc(C.activityNote(state, id, d))}</textarea></label>` : ''}`;
   }).join('');
 };
+// A workout whose day went by. It asks once for each, on this phone.
+const ASKED = 'workout-coach:missed';
+const asked = () => { try { return JSON.parse(localStorage.getItem(ASKED)) || []; } catch { return []; } };
+const askedNow = k => { try { localStorage.setItem(ASKED, JSON.stringify([...asked(), k].slice(-20))); } catch { /* it asks again */ } };
+const weekday = d => C.parse(d).toLocaleDateString('en-AU', { weekday: 'long' });
+const missedNow = () => C.missed(state, today()).find(x => !asked().includes(`${x.date} ${x.w}`));
+function missedCard() {
+  const t = today(), x = missedNow();
+  if (x) {
+    const bump = C.moveTo(state, x, t, t, false), later = C.freeDays(state, t).filter(d => d > t), here = sName(C.planFor(state, t)), left = C.expLeft(state, t), room = bump !== false || later.length;
+    return `<section class="card stack" id="missed"><h2>Missed ${sName(x.w)}?</h2><p>${room ? `No problem. Finish all your workouts by Sunday and ${esc(C.nextStage(state, t).foe)} still turns up.` : 'There’s no free day left for it this week, so the boss sits this one out.'}</p>${room ? '' : `<p>You keep everything you’ve earned${left ? `, and there’s still ${left} EXP to get this week` : ''}.</p>`}
+      ${bump !== false ? `<button class="btn main" data-act="missdo">Do it today</button>${bump ? `<p class="dim small">Today’s ${here} moves to ${weekday(bump)}.</p>` : ''}` : ''}${later.length ? '<button class="btn" data-act="missmove">Move it</button>' : ''}<button class="${room ? 'link center' : 'btn'}" data-act="missno">${room ? 'I can’t fit it in' : 'Got it'}</button></section>`;
+  }
+  const n = C.tooMany(state, t); if (!n || asked().some(k => k.startsWith('days ') && C.daysBetween(k.slice(5), t) < 28)) return '';
+  return `<section class="card stack" id="missed"><h2>Too many days?</h2><p>You didn’t quite finish the last two weeks. ${n - 1} workouts a week instead of ${n} might fit your life better, and finishing them brings the boss out.</p><button class="btn main" data-act="fewer">Change my plan</button><button class="link center" data-act="daysok">Keep ${n} days</button></section>`;
+}
 function planList(w, light, d, how) {
   const easy = how === 'easy', n = (e, i) => C.setCount(e, light, easy) + (i === 0 && how === 'plus' ? 1 : 0), plan = C.usual(state, w);
   return `<details data-keep="warm" ${ui.open?.warm ? 'open' : ''}><summary>Warm-up, about 5 minutes</summary><ul class="list">${warmList(w).map(m => warmRow(m, w)).join('')}</ul></details><ul class="list">${cycList(w, how).map((e, i) => {
@@ -196,6 +212,7 @@ function viewToday() {
     const label = d === t ? 'Start session' : d > t ? 'Do it today instead' : `Log it for ${C.longDate(d).slice(0, -5)}`;
     body = `<button class="btn main" data-s="${w}" data-act="start" data-w="${w}" data-d="${d > t ? t : d}">${label}</button>
       <button class="btn" data-act="markall" data-w="${w}" data-d="${d > t ? t : d}">Mark workout complete</button>
+      ${d >= t ? `<button class="link center" data-act="cant" data-w="${w}" data-d="${d}">Can’t make it ${d === t ? 'today' : `on ${weekday(d)}`}?</button>` : ''}
       ${planList(w, light, d > t ? '' : d, y?.how)}`;
   } else {
     body = upNext(d);
@@ -204,7 +221,7 @@ function viewToday() {
     <div class="row between"><button class="link" data-act="day" data-d="${C.addDays(d, -7)}">Previous week</button>${d !== t ? `<button class="link" data-act="day" data-d="${t}">Today</button>` : ''}<button class="link" data-act="day" data-d="${C.addDays(d, 7)}">Next week</button></div>
     ${weekStrip()}
     <div class="hero" data-s="${moves ? 'act' : w}">${plateIcon(moves ? 'act' : w, 'big')}<div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${moves ? moves : done || p ? sName(w, done) : C.beforeStart(state, d) ? 'Not started' : C.anyDay(state) ? 'Any activity' : 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
-    ${alerts()}${y ? cycCard(y) : ''}${activities(d)}${body}
+    ${alerts()}${d === t && !done ? missedCard() : ''}${y ? cycCard(y) : ''}${activities(d)}${body}
     ${done || C.noLifts() ? '' : `<label>Change this day<select data-act="plan" data-d="${d}">${[...Object.keys(PROGRAM), 'rest'].map(k => `<option value="${k}" ${k === w ? 'selected' : ''}>${sName(k)}</option>`).join('')}</select></label>`}
   </div>`;
 }
@@ -1175,6 +1192,18 @@ const ACT = {
   cyq: d => { ui.cy[d.k] = d.v; render(); },
   cysave: () => { const o = Q.cycleOf(ui.cy), bad = Y.problem(o, today()); if (bad) return toast(bad); cycSet({ ...o, len: +o.len }, !!ui.cy.online); ui.tab = 'more'; render(true); toast(cyc.online ? 'Saved on this phone and to your account' : 'Saved on this phone'); },
   cydrop: async () => { if (!await ask('Delete your cycle details?', `They are removed from this phone${cycle()?.online ? ', your account and any other phone you use' : ''}. Your workouts go back to normal and your log stays.`, 'Delete')) return; cycDrop(); ui.tab = 'more'; render(true); toast('Cycle details deleted'); },
+  missdo: () => { const x = missedNow(), t = today(); if (!x) return render(); const b = C.moveTo(state, x, t, t); if (b === false) return render(); save(); render(true); toast(b ? `${sName(x.w)} is on today. ${sName(C.planFor(state, b))} is now on ${weekday(b)}` : `${sName(x.w)} is on today`); },
+  missmove: async () => { const x = missedNow(), t = today(); if (!x) return render(); const to = await choice(`Move ${sName(x.w)}`, 'These days are free this week.', C.freeDays(state, t).filter(d => d > t).map(d => [d, weekday(d)])); if (!to || C.moveTo(state, x, to, t) === false) return; save(); render(); toast(`${sName(x.w)} is now on ${weekday(to)}`); },
+  // Knowing ahead: the workout moves before its day comes, so it never counts as missed.
+  cant: async d => {
+    const t = today(), x = { w: d.w, date: d.d }, days = C.freeDays(state, t).filter(f => C.monday(d.d) === C.monday(t)), free = days.length || C.monday(d.d) === C.monday(t) ? days : C.freeDays(state, C.monday(d.d));
+    const to = await choice(`Move ${sName(x.w)}`, free.length ? 'These days are free that week. Do it on any of them and it still counts for the boss.' : 'There’s no other free day that week.', [...free.map(f => [f, f === t ? 'Today' : weekday(f)]), ['no', 'I can’t fit it in']]); if (!to) return;
+    if (to === 'no') { const base = C.slots(state, x.date).filter(s => s.w === x.w && !s.by).map(s => s.date); C.setDay(state, x.date, 'rest'); for (const k of new Set([x.date, ...base])) askedNow(`${k} ${x.w}`); save(); render(); return toast(`That’s okay. The rest of the week still earns EXP${C.monday(x.date) >= C.WHOLE_WEEKS ? ', but the boss needs every workout' : ''}`); }
+    if (C.moveTo(state, x, to, t) === false) return; save(); render(); toast(`${sName(x.w)} is now on ${to === t ? 'today' : weekday(to)}`);
+  },
+  missno: () => { const x = missedNow(), left = C.expLeft(state, today()); if (x) askedNow(`${x.date} ${x.w}`); render(); toast(left ? `That’s okay. There’s still ${left} EXP to get this week` : 'That’s okay. A fresh week starts Monday'); },
+  daysok: () => { askedNow(`days ${today()}`); render(); },
+  fewer: () => { askedNow(`days ${today()}`); ACT.redo(); },
   cyfeel: d => { const t = today(), was = cyc.day?.date === t ? cyc.day.feel : null; cyc.day = { date: t, feel: was === d.v ? null : d.v, plain: false }; cycKeep(); render(); },
   cyplain: () => { const t = today(), was = cyc.day?.date === t ? cyc.day : { date: t, feel: null }; cyc.day = { ...was, plain: !was.plain }; cycKeep(); render(); },
   cystart: async () => { const t = today(), n = await choice('When did it start?', 'The day you first noticed it.', [['0', 'Today'], ['1', 'Yesterday'], ['2', 'Two days ago'], ['x', 'Another day']]); if (n === null || !cycle()) return; if (n === 'x') return ACT.cycle(); cycSet({ ...cyc, start: C.addDays(t, -n) }); render(); toast('Got it'); },
@@ -1592,7 +1621,10 @@ const CHANGE = {
   ownset: (d, v) => { const e = ui.setup.build[+d.i].ex[+d.j]; if (d.k === 'sets') e.sets = +v; else [e.lo, e.hi] = v.split('-').map(Number); keepDraft(); },
   feedreply: (d, v, el) => { ui.feed.reply = el.checked; },
   remindtime: (d, v) => { if (v && Remind.on()) Remind.start(state, v).then(() => toast(`Reminders at ${v}`), () => toast('Saved. It will update when you have a signal.')); },
-  plan: (d, v) => { v === WEEK[C.parse(d.d).getDay()] ? delete state.overrides[d.d] : state.overrides[d.d] = v; save(); render(); },
+  plan: (d, v) => {
+    const was = C.planFor(state, d.d); C.setDay(state, d.d, v); save(); render();
+    if (v === 'rest' && PROGRAM[was] && C.monday(d.d) >= C.WHOLE_WEEKS && d.d >= today() && C.slots(state, d.d).some(x => !x.by && x.w === was)) toast(`Set to rest. The boss still needs ${sName(was)} this week, so pick another day for it.`);
+  },
   diet: (d, v) => { state.food.diet = v; state.food.swaps = {}; save(); render(); },
   foodnum: (d, v) => {
     const n = Number(v), [a, b] = d.k === 'kcal' ? [1200, 6000] : [40, 400];

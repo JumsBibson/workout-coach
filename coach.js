@@ -182,6 +182,41 @@ export const exercisesDone = (state, s) => sessionEx(s).filter(b => setsDone(sta
 export const noLifts = () => !Object.keys(PROGRAM).length;
 // Activities only, with no usual days picked: any few in the week will do.
 export const anyDay = state => noLifts() && !state.sports.some(id => state.sportDays?.[id]?.length);
+// From this Monday a week is full only when everything the plan asks for is done. Moving a workout is fine, resting instead of it is not.
+// Weeks before it keep the old rule, so nobody loses a level.
+export const WHOLE_WEEKS = '2027-01-04';
+const exs = w => PROGRAM[w].ex.length;
+// The workouts the plan asks for in a week, each with how much of it is done. A session on any day counts for its own workout.
+// One that was put on that day by hand can stand in for a workout that wasn't done.
+export function slots(state, date) {
+  const m = monday(date), from = state.planFrom || '', out = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => PROGRAM[WEEK[parse(d).getDay()]] && d >= from && !beforeStart(state, d)).map(d => { const w = WEEK[parse(d).getDay()]; return { date: d, w, of: exs(w), n: 0 }; });
+  const left = everySession(state).filter(s => monday(s.date) === m && s.date >= from).map(s => ({ s, w: s.workout, n: exercisesDone(state, s), own: state.overrides?.[s.date] === s.workout })).sort((a, b) => b.n - a.n || a.own - b.own);
+  const fill = ok => { for (const x of out) if (!x.by) { const j = left.findIndex(l => ok(l, x)); if (j < 0) continue; const [l] = left.splice(j, 1); x.by = l.s; x.n = l.w === x.w ? Math.min(l.n, x.of) : Math.floor(x.of * Math.min(1, l.n / (sessionEx(l.s).length || 1))); } };
+  fill((l, x) => l.w === x.w); fill(l => l.own); return out;
+}
+// This week's workouts whose day has gone by, with no other day set for them. The date is the last day each was planned for.
+export function missed(state, today) {
+  if (noLifts()) return []; const m = monday(today), week = [...Array(7)].map((_, i) => addDays(m, i)), idle = d => !everySession(state).some(s => s.date === d);
+  const ahead = week.filter(d => d >= today && idle(d)).map(d => planFor(state, d)).filter(w => PROGRAM[w]), open = slots(state, today).filter(x => !x.by && (m >= WHOLE_WEEKS || planFor(state, x.date) !== 'rest'));
+  for (const x of [...open].reverse()) { const j = ahead.indexOf(x.w); if (j >= 0) { ahead.splice(j, 1); open.splice(open.indexOf(x), 1); } }
+  return open.map(x => ({ w: x.w, date: week.filter(d => d < today && idle(d) && planFor(state, d) === x.w).at(-1) || x.date })).filter(x => x.date < today);
+}
+// Days left this week with nothing on them
+export const freeDays = (state, today) => [...Array(7)].map((_, i) => addDays(monday(today), i)).filter(d => d >= today && !PROGRAM[planFor(state, d)] && !everySession(state).some(s => s.date === d));
+export function setDay(state, d, w) { if (w === WEEK[parse(d).getDay()]) delete state.overrides[d]; else state.overrides[d] = w; }
+// Puts a missed workout on another day. A workout already on that day moves to the next free one: its new day is returned, or false if there is no room.
+export function moveTo(state, x, to, today, really = true) {
+  const there = planFor(state, to), next = PROGRAM[there] ? freeDays(state, today).find(d => d > to) : null; if (next === undefined) return false;
+  if (really) { if (next) setDay(state, next, there); if (planFor(state, x.date) === x.w) setDay(state, x.date, 'rest'); setDay(state, to, x.w); }
+  return next;
+}
+// EXP still on offer this week from workouts that have a day to come
+export const expLeft = (state, today) => [...Array(7)].map((_, i) => addDays(monday(today), i)).filter(d => d >= today && !everySession(state).some(s => s.date === d) && PROGRAM[planFor(state, d)]).reduce((n, d) => n + PROGRAM[planFor(state, d)].ex.reduce((k, e) => k + setCount(e, isLight(state, d)), 0), 0) * XP.set;
+// Trained in each of the last two weeks but finished neither: the plan may have too many days.
+export function tooMany(state, today) {
+  const m = monday(today), two = [addDays(m, -14), addDays(m, -7)]; if (noLifts() || (startDate(state) || today) > two[0] || (state.planFrom || '') > two[0]) return null;
+  const p = two.map(w => slots(state, w)), days = p[0].length; return days > 2 && p.every((l, i) => l.some(x => x.by) && !weekProgress(state, two[i]).full) ? days : null;
+}
 export function weekProgress(state, date) {
   if (noLifts()) { // no workouts: the week is done when each activity has been done as often as planned
     const m = monday(date), days = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => !state.planFrom || d >= state.planFrom); let done = 0, total = 0;
@@ -189,6 +224,7 @@ export function weekProgress(state, date) {
     if (anyDay(state)) { total = Math.min(ANY_WEEK, days.length); done = Math.min(total, days.reduce((n, d) => n + Object.keys(state.act || {}).filter(id => didActivity(state, id, d)).length, 0)); }
     return { done, total, full: total > 0 && done >= total };
   }
+  if (monday(date) >= WHOLE_WEEKS) { const l = slots(state, date), total = l.reduce((n, x) => n + x.of, 0), done = l.reduce((n, x) => n + x.n, 0); return { done, total, full: total > 0 && done >= total }; }
   const m = monday(date), left = everySession(state).filter(s => monday(s.date) === m && !(state.planFrom && s.date < state.planFrom)).map(s => ({ w: s.workout, n: exercisesDone(state, s) })).sort((a, b) => b.n - a.n);
   let done = 0, total = 0;
   for (let i = 0; i < 7; i++) {
