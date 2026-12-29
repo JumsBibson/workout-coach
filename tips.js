@@ -70,6 +70,14 @@ bar-row|Lean forward with a flat back|Pull the bar to your lower ribs|Lower the 
 machine-row|Set the chest pad so you can just reach the handles|Pull your elbows back and squeeze|Keep your chest on the pad
 chinup|Palms facing you, hands shoulder width|Pull your chest towards the bar|Lower all the way under control
 close-pulldown|Lock your thighs under the pad|Pull the handle to your upper chest|Let your arms straighten fully at the top
+iso-press|Set the seat so the handles line up with mid-chest|Keep your back on the pad|Press both sides evenly, so your stronger arm doesn't race ahead
+iso-incline|Set the seat so the handles start level with your upper chest|Keep your back and hips on the pad|Press both sides evenly
+iso-decline|Set the seat so you press slightly down from your lower chest|Keep your shoulders down and back|Press both sides evenly
+iso-row|Set the chest pad so you can just reach the handles|Pull your elbows back and squeeze|Keep your chest on the pad and both sides level
+iso-high-row|Set the seat so your arms are fully stretched at the top|Pull your elbows down and back|Don't lean back to move the weight
+iso-pulldown|Set the thigh pad so you stay in the seat|Pull your elbows down to your sides|Let your arms stretch all the way back up
+iso-shoulder|Set the seat so the handles start at shoulder height|Keep your back on the pad|Stop just short of locking out hard
+iso-leg-press|Keep your lower back and hips flat on the pad|Lower to a depth you can hold|Don't lock your knees hard at the top
 machine-press|Set the seat so the handles start at shoulder height|Keep your back on the pad|Stop just short of locking out hard
 cable-lateral|Lead with your elbow|Stop at shoulder height|Lower slowly against the weight
 rev-fly|Set the handles at shoulder height|Open your arms wide with soft elbows|Keep your chest on the pad
@@ -108,6 +116,13 @@ pulldown|Palms facing away from you, hands a bit wider than your shoulders. Ther
 close-pulldown|Palms facing each other on the V handle. On a straight bar, palms facing you and hands shoulder width
 band-pulldown|Palms facing each other or forward, hands about shoulder width
 ohp|Palms facing forward, hands just outside your shoulders, with your forearms upright. Rest the bar on the heel of your hand
+iso-press|Hands level with mid-chest, wrists straight. Palms facing each other is often easier on your shoulders
+iso-incline|Hands level with your upper chest, wrists straight and stacked over your elbows
+iso-decline|Hands level with your lower chest, wrists straight
+iso-row|Palms facing each other is easiest on the shoulders. Palms down works your upper back more
+iso-high-row|Palms facing in or down, whichever the handles allow. Keep your wrists straight
+iso-pulldown|Palms facing forward or in, whichever the handles allow. Keep your wrists straight
+iso-shoulder|Palms facing forward, or facing each other if that's kinder on your shoulders
 machine-press|Palms facing forward, or facing each other if that's kinder on your shoulders
 db-press|Palms facing forward, or turned slightly in if that's kinder on your shoulders
 lateral|Palms facing your body at the bottom and the floor at the top

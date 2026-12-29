@@ -301,7 +301,7 @@ function dropBox(e, s, j) {
   const l = s.drops || [], v = C.nextDrop(e, s);
   return `<h2>Drop set after set ${j + 1}</h2><p class="dim small">Lighter, straight away, no rest. It’s saved in your log and won’t change your next target.</p>
       ${l.length ? `<ul class="list">${l.map((d, k) => `<li class="item"><span class="grow">${C.weightText(e, d.w)} x ${d.r}</span><button class="link" data-act="dropcut" data-k="${k}" aria-label="Remove drop ${k + 1}">Remove</button></li>`).join('')}</ul>` : ''}
-      ${l.length < C.DROPS ? `${stepper('w', e.step, v.w, e.unit === 'hand' ? 'Weight per hand (kg)' : e.unit === 'stack' ? 'Stack number' : e.unit === 'body' ? 'Added weight (kg). Go below zero for assistance' : 'Weight (kg)', 'Less weight', 'More weight')}
+      ${l.length < C.DROPS ? `${stepper('w', e.step, v.w, e.side ? 'Plates on each side (kg)' : e.unit === 'hand' ? 'Weight per hand (kg)' : e.unit === 'stack' ? 'Stack number' : e.unit === 'body' ? 'Added weight (kg). Go below zero for assistance' : 'Weight (kg)', 'Less weight', 'More weight')}
       ${stepper('r', 1, v.r, `Reps${e.each ? ' each side' : ''}`, 'Fewer reps', 'More reps')}
       <button class="btn ${l.length ? '' : 'main'}" data-act="droplog">${l.length ? 'Log another drop' : 'Log drop'}</button>` : ''}
       <button class="btn ${l.length ? 'main' : ''}" data-act="dropend">${l.length ? 'Done' : 'Cancel'}</button>`;
@@ -323,7 +323,7 @@ function viewSession() {
       ${wantsWarm(e, i) ? `<div id="warm">${warmHtml(e, v?.w)}</div>` : ''}
       <div class="sets">${[...Array(n)].map((_, j) => { const s = en.sets[j], tg = t?.sets[j]; return `<button class="set ${j === k ? 'now' : s ? 'done' : ''}" ${s ? '' : 'disabled'} data-act="edit" data-j="${j}" aria-label="Set ${j + 1}${s ? ', edit' : ''}${s?.drops ? `, ${s.drops.length} drop${s.drops.length > 1 ? 's' : ''}` : ''}">${e.unit === 'reps' && (s || tg) ? `${(s || tg).r}<small>reps</small>` : s ? `${C.num(s.w)}<small>x ${s.r}</small>` : tg ? `${C.num(tg.w)}<small>x ${tg.r}${t.hi > tg.r ? '-' + t.hi : ''}</small>` : j + 1}${s?.drops ? `<em>+${s.drops.length} drop</em>` : ''}</button>`; }).join('')}</div>
       ${dj >= 0 ? dropBox(e, en.sets[dj], dj) : `${full ? `<p>${en.sets.length ? 'All sets done. Tap a set to correct it.' : 'Marked complete with no weight logged.'}</p>` : `
-      ${e.unit === 'reps' ? '<input id="w" type="hidden" value="0">' : `<label>${e.unit === 'hand' ? 'Weight per hand (kg)' : e.unit === 'stack' ? 'Stack number' : e.unit === 'body' ? 'Added weight (kg). Go below zero for assistance' : 'Weight (kg)'}
+      ${e.unit === 'reps' ? '<input id="w" type="hidden" value="0">' : `<label>${e.side ? 'Plates on each side (kg)' : e.unit === 'hand' ? 'Weight per hand (kg)' : e.unit === 'stack' ? 'Stack number' : e.unit === 'body' ? 'Added weight (kg). Go below zero for assistance' : 'Weight (kg)'}
         <span class="steps"><button class="step" data-act="bump" data-f="w" data-n="${-e.step}" aria-label="Less weight">-</button><input id="w" inputmode="decimal" autocomplete="off" value="${v.w}"><button class="step" data-act="bump" data-f="w" data-n="${e.step}" aria-label="More weight">+</button></span></label>`}
       ${e.bar ? `<p class="small" id="plates">${plateHtml(v.w, e.bar)}</p>` : ''}
       <label>Reps${e.each ? ' each side' : ''}

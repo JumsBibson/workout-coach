@@ -36,3 +36,10 @@ test('a suggested plan never asks for more than 4 sets, and an older one is brou
   const s = C.emptyState(), old = structuredClone(p); old.ex.upperA[0].sets = 5; Object.assign(s, { me, program: old, sports: [] }); assert.equal(C.validate(structuredClone(s)).program.ex.upperA[0].sets, 4);
   assert.equal(C.validate(structuredClone({ ...s, me: { ...me, mode: 'own' } })).program.ex.upperA[0].sets, 5, 'their own choice stays');
 });
+test('iso-lateral machines can be swapped to in a full gym, and only there', async () => {
+  const { similar, pictureOf, PARTS } = await import('../program.js'), { kitOf, buildPlan: plan } = await import('../plan.js'), iso = Object.keys(LIB).filter(k => k.startsWith('iso-')); assert.equal(iso.length, 8);
+  assert(['iso-press', 'iso-incline', 'iso-decline'].every(k => similar('incline-db').includes(k))); assert(similar('cs-row').includes('iso-row')); const listed = Object.values(PARTS).flat();
+  for (const k of iso) { assert(listed.includes(k) && LIB[pictureOf(k)] && !pictureOf(k).startsWith('iso'), k); assert(LIB[k].needs.includes('gym')); assert.equal(C.weightText(LIB[k], 40), '40 kg per side'); }
+  assert.deepEqual(iso.map(C.laneOf), [0, 0, 0, 1, 1, 1, 0, 2]); assert.equal(C.weightText(LIB['db-bench'], 20), '20 kg per hand');
+  assert(!kitOf({ place: 'home', kit: ['dumbbells', 'bench'] }).has('gym'));
+});

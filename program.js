@@ -129,6 +129,15 @@ add('bar-curl', 'Barbell curl', 'kg', 2.5, 'barbell', '');
 add('cable-curl', 'Cable curl', 'kg', 2.5, 'machines', '', { like: 'curl' });
 add('feet-pushup', 'Feet-raised push-up', 'reps', 1, '', 's', { like: 'pushup' });
 add('leg-raise', 'Lying leg raise', 'reps', 1, '', 'b', { like: 'dead-bug' });
+// Plate-loaded machines where each arm or leg moves its own side. side: the weight is the plates on one side.
+add('iso-press', 'Iso-lateral chest press', 'hand', 2.5, 'gym', '', { side: true, like: 'chest-press' });
+add('iso-incline', 'Iso-lateral incline press', 'hand', 2.5, 'gym', 's', { side: true, like: 'chest-press' });
+add('iso-decline', 'Iso-lateral decline press', 'hand', 2.5, 'gym', '', { side: true, like: 'chest-press' });
+add('iso-row', 'Iso-lateral row', 'hand', 2.5, 'gym', '', { side: true, like: 'cable-row' });
+add('iso-high-row', 'Iso-lateral high row', 'hand', 2.5, 'gym', '', { side: true, like: 'pulldown' });
+add('iso-pulldown', 'Iso-lateral pulldown', 'hand', 2.5, 'gym', '', { side: true, like: 'pulldown' });
+add('iso-shoulder', 'Iso-lateral shoulder press', 'hand', 2.5, 'gym', 's', { side: true, like: 'ohp' });
+add('iso-leg-press', 'Iso-lateral leg press', 'hand', 5, 'gym', 'k', { side: true, like: 'leg-press' });
 // More areas to protect: e elbows, w wrists and hands, n neck, h hips and hamstrings, a ankles and feet, c stomach and ribs.
 for (const [area, ids] of Object.entries({
   e: 'bench decline dips close-pushup pike pullup pushdown db-tri curl band-curl', w: 'bench decline dips pushup inc-pushup close-pushup pike ohp db-press pullup knee-raise rdl db-rdl trap-bar curl db-tri',
@@ -136,17 +145,17 @@ for (const [area, ids] of Object.entries({
   a: 'squat trap-bar split-squat lunge bw-lunge step-up calf db-calf bw-calf', c: 'squat leg-press hip-thrust rdl trap-bar ohp dips pullup superman crunch knee-raise floor-crunch',
 })) for (const id of ids.split(' ')) lib[id].avoid += area;
 for (const [area, ids] of Object.entries({
-  e: 'incline-bar chinup cable-tri skull hammer bar-curl cable-curl', w: 'feet-pushup front-squat deadlift sl-rdl incline-bar bar-row chinup machine-press skull hammer bar-curl', n: 'front-squat smith-squat deadlift machine-press chinup cable-lateral',
-  h: 'seated-curl db-leg-curl slide-curl nordic front-squat smith-squat hack-squat deadlift sl-rdl leg-raise', a: 'front-squat smith-squat hack-squat deadlift sl-rdl seated-calf', c: 'front-squat smith-squat hack-squat deadlift chinup machine-press leg-raise nordic',
+  e: 'incline-bar chinup cable-tri skull hammer bar-curl cable-curl', w: 'feet-pushup front-squat deadlift sl-rdl incline-bar bar-row chinup machine-press skull hammer bar-curl iso-shoulder', n: 'front-squat smith-squat deadlift machine-press chinup cable-lateral iso-shoulder',
+  h: 'seated-curl db-leg-curl slide-curl nordic front-squat smith-squat hack-squat deadlift sl-rdl leg-raise iso-leg-press', a: 'front-squat smith-squat hack-squat deadlift sl-rdl seated-calf', c: 'front-squat smith-squat hack-squat deadlift chinup machine-press leg-raise nordic iso-shoulder iso-leg-press',
 })) for (const id of ids.split(' ')) lib[id].avoid += area;
 export const LIB = lib;
 export const pictureOf = id => lib[id]?.like || id;
 // Exercises that train the same thing, closest first.
 const MOVES = [
-  'squat front-squat smith-squat hack-squat leg-press goblet bw-squat', 'split-squat lunge bw-lunge step-up goblet leg-press', 'leg-ext hack-squat leg-press goblet step-up bw-squat',
+  'squat front-squat smith-squat hack-squat leg-press iso-leg-press goblet bw-squat', 'split-squat lunge bw-lunge step-up goblet leg-press', 'leg-ext hack-squat leg-press goblet step-up bw-squat',
   'rdl db-rdl sl-rdl deadlift trap-bar hip-thrust glute-bridge sl-bridge', 'leg-curl seated-curl db-leg-curl slide-curl nordic rdl db-rdl sl-bridge', 'calf seated-calf db-calf bw-calf',
-  'bench db-bench chest-press incline-bar incline-db decline dips pec-fly db-fly feet-pushup pushup inc-pushup close-pushup', 'cs-row cable-row machine-row db-row bar-row band-row superman',
-  'pullup chinup pulldown close-pulldown band-pulldown', 'ohp db-press machine-press pike', 'lateral cable-lateral band-lateral', 'face-pull rev-fly rear-fly pull-apart',
+  'bench db-bench chest-press iso-press incline-bar incline-db iso-incline decline iso-decline dips pec-fly db-fly feet-pushup pushup inc-pushup close-pushup', 'cs-row cable-row machine-row iso-row iso-high-row db-row bar-row band-row superman',
+  'pullup chinup pulldown close-pulldown iso-pulldown iso-high-row band-pulldown', 'ohp db-press machine-press iso-shoulder pike', 'lateral cable-lateral band-lateral', 'face-pull rev-fly rear-fly pull-apart',
   'pushdown cable-tri db-tri skull close-pushup dips', 'curl hammer bar-curl cable-curl band-curl', 'crunch floor-crunch knee-raise leg-raise dead-bug',
 ].map(l => l.split(' '));
 // The same lists by body part, for people picking their own exercises. An exercise shows once, under the first part it belongs to.

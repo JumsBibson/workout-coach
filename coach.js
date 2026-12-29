@@ -334,7 +334,7 @@ export function rollChest(state, score, rnd, sure) {
   return openChest(score, ownedLoot(state), empties, rnd, sure ? 0 : eggChance(Object.keys(state.games).length));
 }
 // A boss is fought with what you actually trained that week. Each exercise is an attack in one of four lanes: push, pull, legs, or core and activities. New bests are critical hits.
-const LANE = [new Set('bench db-bench chest-press decline dips incline-db pushup feet-pushup inc-pushup close-pushup ohp db-press pike lateral band-lateral pushdown db-tri incline-bar pec-fly db-fly machine-press cable-lateral cable-tri skull'.split(' ')), new Set('cs-row cable-row db-row band-row superman pullup pulldown band-pulldown curl band-curl face-pull rear-fly pull-apart bar-row machine-row chinup close-pulldown rev-fly hammer bar-curl cable-curl'.split(' ')), null, new Set('crunch knee-raise dead-bug floor-crunch leg-raise'.split(' '))];
+const LANE = [new Set('bench db-bench chest-press decline dips incline-db pushup feet-pushup inc-pushup close-pushup ohp db-press pike lateral band-lateral pushdown db-tri incline-bar pec-fly db-fly machine-press cable-lateral cable-tri skull iso-press iso-incline iso-decline iso-shoulder'.split(' ')), new Set('cs-row cable-row db-row band-row superman pullup pulldown band-pulldown curl band-curl face-pull rear-fly pull-apart bar-row machine-row chinup close-pulldown rev-fly hammer bar-curl cable-curl iso-row iso-high-row iso-pulldown'.split(' ')), null, new Set('crunch knee-raise dead-bug floor-crunch leg-raise'.split(' '))];
 export const laneOf = id => { const i = LANE.findIndex(l => l?.has(id)); return i < 0 ? 2 : i; };
 export function bossPower(state, week, forQuest) {
   const lately = forQuest && questActs(state).slice(-BOSS_EXP / XP.activity), on = d => !lately && monday(d) === week, real = [...finished(state), ...(state.active ? [state.active] : [])], mine = real.filter(s => on(s.date)), acts = (lately ? lately.map(x => x[1]) : Object.entries(state.act).flatMap(([id, d]) => Object.keys(d).filter(on).map(() => id))).filter(id => SPORTS[id]);
@@ -490,7 +490,7 @@ function advice(state, today) {
 /* ---------- formatting ---------- */
 export const num = n => String(round(n));
 export function weightText(e, w) {
-  if (e.unit === 'hand') return `${num(w)} kg per hand`;
+  if (e.unit === 'hand') return `${num(w)} kg per ${e.side ? 'side' : 'hand'}`;
   if (e.unit === 'stack') return `${num(w)} (stack number)`;
   if (e.unit === 'body') return w === 0 ? 'Bodyweight' : w > 0 ? `Bodyweight +${num(w)} kg` : `${num(-w)} kg assistance`;
   return `${num(w)} kg`;
