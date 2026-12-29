@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as C from '../coach.js';
-import { buildPlan, ownPlan, ownProblem } from '../plan.js';
+import { buildPlan, ownPlan, ownProblem, FOCUS } from '../plan.js';
 import { PROGRAM, LIB, useProgram } from '../program.js';
 
 const S = (w, ...r) => r.map(x => ({ w, r: x })), kg = { unit: 'kg', bar: 20, step: 2.5, sets: 3, lo: 4, hi: 6 };
@@ -28,4 +28,11 @@ test('the next drop is about a fifth lighter, never above the last one', () => {
 });
 test('10-12 can be picked when building a workout', () => {
   const b = [{ name: 'A', days: [1], ex: [{ id: 'bench', sets: 3, lo: 10, hi: 12 }] }]; assert(!ownProblem(b)); assert.equal(Object.values(ownPlan(b).ex)[0][0].lo, 10);
+});
+test('a suggested plan never asks for more than 4 sets, and an older one is brought down', () => {
+  const me = { mode: 'full', sex: 'm', age: 30, cm: 180, kg: 80, goal: 'strong', level: 'exp', place: 'gym', kit: [], days: [1, 2, 4, 5], mins: 60, sports: [], sportDays: {}, sore: [], hurt: [], split: 'mix', focus: [] }, sum = p => Object.values(p.ex).flat().reduce((n, e) => n + e.sets, 0), none = buildPlan(me);
+  for (const split of ['mix', 'parts']) for (const days of [[1, 3, 5], [1, 2, 4, 5], [1, 2, 3, 4, 5]]) for (const a of Object.keys(FOCUS)) for (const b of Object.keys(FOCUS)) { const p = buildPlan({ ...me, split, days, focus: [...new Set([a, b])] }); assert(Object.values(p.ex).flat().every(e => e.sets <= 4)); }
+  const p = buildPlan({ ...me, focus: ['chest', 'back'] }); assert(sum(p) > sum(none), 'a focus still adds sets');
+  const s = C.emptyState(), old = structuredClone(p); old.ex.upperA[0].sets = 5; Object.assign(s, { me, program: old, sports: [] }); assert.equal(C.validate(structuredClone(s)).program.ex.upperA[0].sets, 4);
+  assert.equal(C.validate(structuredClone({ ...s, me: { ...me, mode: 'own' } })).program.ex.upperA[0].sets, 5, 'their own choice stays');
 });

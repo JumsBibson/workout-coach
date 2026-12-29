@@ -1,6 +1,6 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram, useProgram } from './program.js';
-import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME, ANY_WEEK, EXP_EACH, MINI_EXP, BOSS_EXP } from './plan.js';
+import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME, ANY_WEEK, EXP_EACH, MINI_EXP, BOSS_EXP, MOST_SETS } from './plan.js';
 import { LOOT, PRICE, TEAM, EGGS, EGG, eggChance, stageFor, kitchen, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
 import { cleanOnline, newer } from './cycle.js';
@@ -654,5 +654,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   else if (s.active.warm !== true) { if (Array.isArray(s.active.warm)) s.active.warm = s.active.warm.filter(x => typeof x === 'string').slice(0, 20); else delete s.active.warm; }
   for (const x of [...s.sessions, ...(s.active ? [s.active] : [])]) { const own = cleanText(x.name, OWN_NAME); if (own) x.name = own; else delete x.name; }
   for (const x of [...s.sessions, ...(s.active ? [s.active] : [])]) for (const e of x.entries) if (typeof e.note === 'string' && e.note.trim()) e.note = e.note.slice(0, NOTE); else delete e.note;
+  // Plans the app suggested before the cap could hold a fifth set.
+  if (s.me && s.me.mode !== 'own') for (const p of [s.program, s.next?.program]) if (p) p.ex = Object.fromEntries(Object.entries(p.ex).map(([k, l]) => [k, l.map(e => e.sets > MOST_SETS ? { ...e, sets: MOST_SETS } : e)]));
   return s;
 }

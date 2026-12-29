@@ -85,6 +85,8 @@ const safe = a => { const kit = kitOf(a), sore = sparing(a); return id => LIB[id
 const same = s => s.replace(/^(chest|row|squat|hinge)2$/, '$1');
 // slots: what the workout trains, most important first. first: the slots a focus puts ahead of the rest.
 // seen: lifts the week already has, so a new workout reaches for different ones when it can.
+// Nobody has time for more. People can still pick more when they build their own.
+export const MOST_SETS = 4;
 function exercises(slots, a, first = [], sort = first.length > 0, seen = new Set()) {
   const can = safe(a), fresh = a.level === 'fresh' || a.age < 18, used = new Set(), size = { 30: 4, 45: 5, 60: 6 }[a.mins]; let out = [];
   const rank = id => (LIB[id].unit === 'reps' ? 2 : fresh && LIB[id].adv ? 1 : 0) + (seen.has(id) ? .5 : 0);
@@ -106,7 +108,7 @@ function exercises(slots, a, first = [], sort = first.length > 0, seen = new Set
     const id = list[0], big = COMPOUND.has(slot), lead = big && lifts.length < 2;
     let sets = lead ? lots[0] : big ? lots[1] : lots[2];
     if (['quad', 'ham', 'calf'].includes(slot) && legSport >= 2) sets = Math.max(2, sets - 1);
-    if (extra && first.includes(slot)) { sets++; extra--; }
+    if (extra && first.includes(slot) && sets < MOST_SETS) { sets++; extra--; } // a lift already at the most passes it on to the next one
     const [lo, hi] = LIB[id].unit === 'reps' ? [8, 15] : lead ? main : big ? [8, 12] : [10, 15];
     lifts.push({ id, sets, lo, hi, main: lead, compound: big, swaps: list.slice(1, 4) });
   }
