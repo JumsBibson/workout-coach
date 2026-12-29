@@ -1266,7 +1266,7 @@ const NUDGED = 'workout-coach:notify';
 async function askNotify() {
   const d = $('#dlg'), was = (() => { try { return JSON.parse(localStorage.getItem(NUDGED)) || { n: 0, at: 0 }; } catch { return { n: 0, at: 0 }; } })();
   if (moving() || !canAlert || Notification.permission !== 'default' || !state.onboarded || was.n > 1 || Date.now() - was.at < 12096e5) return;
-  if (ui.setup || ui.acct || locked() || state.active || d.open || ui.tab !== 'today' || document.visibilityState !== 'visible' || !$('#party').hidden || !$('#scene').hidden) return;
+  if (ui.setup || ui.acct || locked() || state.active || d.open || ui.update || ui.tab !== 'today' || document.visibilityState !== 'visible' || !$('#party').hidden || !$('#scene').hidden) return;
   localStorage.setItem(NUDGED, JSON.stringify({ n: was.n + 1, at: Date.now() }));
   const lifts = !C.noLifts(), days = Remind.can && !C.anyDay(state), list = [...(days ? [lifts ? 'A reminder on your training days' : 'A reminder on your activity days'] : []), ...(lifts ? ['An alert when your rest between sets is over'] : []), 'A message when an update is ready'];
   d.innerHTML = `<h2>Turn on notifications?</h2><p class="dim" style="margin-top:8px">+EXP can send you:</p><ul class="why">${list.map(x => `<li>${x}</li>`).join('')}</ul>${days ? '<label>Remind me at<input type="time" id="ntime" value="07:00"></label>' : ''}<p class="dim small">You can change this later under More.</p><div class="row"><button class="btn" value="">Not now</button><button class="btn main" value="ok" autofocus>Turn on</button></div>`;
@@ -1896,16 +1896,15 @@ if ('serviceWorker' in navigator) {
     const ready = async w => { await readNews(true); ui.update = w; upBar(); if (locked()) render(); };
     reg.getNotifications?.({ tag: 'update' }).then(l => l.forEach(n => n.close())).catch(() => {}); // they are here now
     // Phones keep apps open for days, so look for a new version on coming back, on getting a signal and every ten minutes.
-    let last = Date.now(), opened = Date.now(), touched = false, away;
+    let last = Date.now(), away;
     const shown = () => document.visibilityState === 'visible';
     const look = () => { if (shown() && Date.now() - last > 60000) { last = Date.now(); reg.update().catch(() => {}); } };
-    // It installs itself when nobody would notice: as the app opens, or once it has been out of sight for a bit. Anything half done waits for the bar instead.
+    // It installs itself only once the app has been out of sight for a bit. With someone looking, the bar waits for them, so there is time to read what is new.
     const calm = () => !state.active && !ui.setup && !ui.acct && !$('#dlg').open && !['party', 'game', 'scene'].some(id => !$(`#${id}`).hidden) && !(Date.now() - ui.picking < 600000) && !ui.feed?.m && ui.tab !== 'check'
       && ![...document.querySelectorAll('#app input, #app textarea')].some(x => x === document.activeElement || (x.type !== 'checkbox' && x.value !== x.defaultValue));
-    const quietly = () => { if (ui.update && calm() && (!shown() || (!touched && Date.now() - opened < 15000))) ui.update.postMessage('update'); };
-    const got = async w => { await ready(w); quietly(); }, watch = w => { const check = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) got(w); }; w?.addEventListener('statechange', check); if (w) check(); };
-    document.addEventListener('pointerdown', () => { touched = true; }, true);
-    document.addEventListener('visibilitychange', () => { clearTimeout(away); if (shown()) { opened = Date.now(); touched = false; look(); quietly(); } else away = setTimeout(quietly, 20000); });
+    const quietly = () => { if (ui.update && calm() && !shown()) ui.update.postMessage('update'); };
+    const got = ready, watch = w => { const check = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) got(w); }; w?.addEventListener('statechange', check); if (w) check(); };
+    document.addEventListener('visibilitychange', () => { clearTimeout(away); if (shown()) look(); else away = setTimeout(quietly, 20000); });
     window.addEventListener('online', look); setInterval(look, 600000);
     if (reg.waiting && had) got(reg.waiting);
     watch(reg.installing); // the phone may have found it before this line ran
