@@ -1,5 +1,5 @@
 // Bump VERSION on every release so installed copies pick up the change.
-const VERSION = '105';
+const VERSION = '106';
 const PREFIX = 'workout-coach-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['./', 'style.css', 'app.js', 'cloud.js', 'remind.js', 'config.js', 'coach.js', 'program.js', 'plan.js', 'match.js', 'setup.js', 'sprites.js', 'meals.js', 'tips.js', 'warm.js', 'cycle.js', 'fresh.js', 'week.js', 'checkin.js', 'loot.js', 'game.js', 'tricks.js', 'cutin.js', 'music.js', 'manifest.webmanifest', 'news.json', 'fonts/press-start-2p.woff2', 'fonts/vt323.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
@@ -48,6 +48,7 @@ self.addEventListener('push', e => e.waitUntil((async () => {
   const w = await caches.open('plus-exp-reminders').then(c => c.match('words')).then(r => r?.json()).catch(() => null), d = new Date(), day = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const [title, body] = w?.test > Date.now() ? ['Reminders are working', 'You’ll get one on each training day.'] : w?.days?.[day] || (w && day <= w.until ? ['All done for today', 'Nice work.'] : ['Time to train', 'Tap to see today’s workout.']);
   await self.registration.showNotification(title, { body, tag: 'workout', renotify: true, icon: 'icons/icon-192.png' });
+  if (w) await caches.open('plus-exp-reminders').then(c => c.put('came', new Response(String(Date.now())))).catch(() => {}); // so the app can tell when one went missing
   await self.registration.update().catch(() => {}); // a good moment to look for a new version, as the app may not have been opened for days
 })()));
 self.addEventListener('notificationclick', e => {

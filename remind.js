@@ -8,7 +8,7 @@ const kept = () => { try { return JSON.parse(localStorage.getItem(KEPT)); } catc
 const keep = o => o ? localStorage.setItem(KEPT, JSON.stringify(o)) : localStorage.removeItem(KEPT);
 export const time = () => kept()?.time || null;
 export const on = () => can && Notification.permission === 'granted' && !!time();
-const post = async (endpoint, times) => { const r = await fetch(`${REMINDERS}/times`, { method: 'POST', keepalive: true, body: JSON.stringify({ endpoint, times }) }); if (!r.ok) throw new Error(`Reminders: ${r.status}`); };
+const post = async (endpoint, times) => { const r = await fetch(`${REMINDERS}/times`, { method: 'POST', keepalive: true, body: JSON.stringify({ endpoint, times }) }); if (!r.ok) throw new Error(`Reminders: ${r.status}`); return (await r.json()).last; };
 const words = async o => (await caches.open(WORDS)).put('words', new Response(JSON.stringify(o)));
 const subscription = async make => {
   const p = (await navigator.serviceWorker.ready).pushManager, had = await p.getSubscription(); if (had || !make) return had;
@@ -16,16 +16,22 @@ const subscription = async make => {
   const { key } = await r.json(); return p.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) });
 };
 
-// Sends the next six weeks of times, but only when they have changed.
+// How the last one went: null, 'came', 'lost' (sent, but it never got to this phone) or 'failed'. at is in milliseconds.
+export const last = () => { const k = kept(), l = k?.last; return !l || !l.status || !(l.at * 1000 > k.since) || Date.now() - l.at * 1000 < 120000 ? null : { at: l.at * 1000, how: l.status >= 300 ? 'failed' : k.came >= l.at * 1000 - 60000 ? 'came' : 'lost' }; };
+const came = async () => { try { return +await (await (await caches.open(WORDS)).match('came'))?.text() || 0; } catch { return 0; } }; // the service worker leaves the time here
+
+// Sends the next six weeks of times when they have changed, or it has been an hour.
 let queue = Promise.resolve();
 export const sync = (state, test) => queue = queue.catch(() => {}).then(async () => {
   if (!on()) return;
   const list = remindersFor(state, new Date(), time()), sub = await subscription(true);
   const until = new Date(); until.setDate(until.getDate() + 41);
   await words({ until: iso(until), test: test ? Date.now() + 120000 : 0, days: Object.fromEntries(list.map(x => [x.date, [x.title, x.body]])) });
-  const times = list.map(x => x.at), sig = `${sub.endpoint} ${times.join()}`; if (!test && kept()?.sent === sig) return;
-  await post(sub.endpoint, test ? [Math.floor(Date.now() / 1000) + 10, ...times] : times);
-  const k = kept(); if (k) keep({ ...k, sent: sig });
+  const times = list.map(x => x.at), sig = `${sub.endpoint} ${times.join()}`; const arrived = await came(); if (!test && kept()?.sent === sig && Date.now() - kept().asked < 36e5) return arrived !== kept().came && keep({ ...kept(), came: arrived });
+  const all = test ? [Math.floor(Date.now() / 1000) + 10, ...times] : times; let l = await post(sub.endpoint, all), end = sub.endpoint;
+  // The address stopped working, so nothing sent to it can arrive. A new one is asked for here.
+  if (l?.status === 404 || l?.status === 410) { await sub.unsubscribe(); await post(end, []).catch(() => {}); end = (await subscription(true)).endpoint; await post(end, all); l = null; }
+  const k = kept(); if (k) keep({ ...k, sent: `${end} ${times.join()}`, asked: Date.now(), last: l, came: arrived, since: k.since || Date.now() }); // since: arrivals were not noted before this
 });
 export async function start(state, at) {
   if (await Notification.requestPermission() !== 'granted') return false;

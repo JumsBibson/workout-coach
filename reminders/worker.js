@@ -3,7 +3,7 @@
 import { DurableObject, WorkerEntrypoint } from 'cloudflare:workers';
 import { seal } from './seal.js';
 
-const LATE = 2 * 3600, RETRY = 300, BATCH = 40, MOST = 5000; // seconds, seconds, sends per run (free plan allows 50), phones
+const LATE = 2 * 3600, WAIT = 6 * 3600, KEEP = 7 * 86400, RETRY = 300, BATCH = 40, MOST = 5000; // seconds late we may be, seconds a sleeping phone has to pick it up, seconds we remember the last send, seconds, sends per run (free plan allows 50), phones
 // Only real push services, so this can't be used to send requests anywhere else.
 const SERVICES = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
 const now = () => Math.floor(Date.now() / 1000);
@@ -29,7 +29,7 @@ export default {
     if (path === '/times' && req.method === 'POST') {
       if (+req.headers.get('content-length') > 4000) return say(413, { error: 'size' });
       const ok = check((await req.text()).slice(0, 4000)); if (!ok) return say(400, { error: 'request' });
-      return await clock().put(ok.endpoint, ok.times) ? say(200, { ok: true }) : say(503, { error: 'full' });
+      const r = await clock().put(ok.endpoint, ok.times); return r ? say(200, { ok: true, last: r.last }) : say(503, { error: 'full' });
     }
     return say(404, { error: 'path' });
   },
@@ -44,7 +44,7 @@ const fits = s => { try { const u = new URL(s.endpoint); return u.protocol === '
 export class Clock extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.sql = ctx.storage.sql;
-    this.sql.exec('CREATE TABLE IF NOT EXISTS phones (endpoint TEXT PRIMARY KEY, next INTEGER, times TEXT); CREATE INDEX IF NOT EXISTS soonest ON phones (next)');
+    this.sql.exec('CREATE TABLE IF NOT EXISTS phones (endpoint TEXT PRIMARY KEY, next INTEGER, times TEXT); CREATE INDEX IF NOT EXISTS soonest ON phones (next); CREATE TABLE IF NOT EXISTS sent (endpoint TEXT PRIMARY KEY, at INTEGER, status INTEGER)');
   }
   // The signing key is made here the first time and never leaves, so there is no secret to set up.
   async pair() {
@@ -55,13 +55,14 @@ export class Clock extends DurableObject {
     });
   }
   async key() { return (await this.pair()).pub; }
+  // Answers with the last send to this phone, { at, status }, so the app can tell when one went missing.
   async put(endpoint, times) {
-    if (!times.length) this.sql.exec('DELETE FROM phones WHERE endpoint = ?', endpoint);
+    if (!times.length) for (const t of ['phones', 'sent']) this.sql.exec(`DELETE FROM ${t} WHERE endpoint = ?`, endpoint);
     else {
       if (!this.sql.exec('SELECT 1 FROM phones WHERE endpoint = ?', endpoint).toArray().length && this.sql.exec('SELECT COUNT(*) AS n FROM phones').one().n >= MOST) return false;
       this.sql.exec('INSERT OR REPLACE INTO phones VALUES (?, ?, ?)', endpoint, times[0], JSON.stringify(times));
     }
-    await this.wind(); return true;
+    await this.wind(); return { last: this.sql.exec('SELECT at, status FROM sent WHERE endpoint = ?', endpoint).toArray()[0] || null };
   }
   async wind() {
     const at = this.sql.exec('SELECT MIN(next) AS at FROM phones').one().at;
@@ -70,15 +71,17 @@ export class Clock extends DurableObject {
   async alarm() {
     try {
       const due = this.sql.exec('SELECT * FROM phones WHERE next <= ? ORDER BY next LIMIT ?', now(), BATCH).toArray();
-      await Promise.all(due.map(p => this.one(p)));
+      await Promise.all(due.map(p => this.one(p))); this.sql.exec('DELETE FROM sent WHERE at < ?', now() - KEEP);
     } catch (e) { console.error('run failed', e.message); }
     await this.wind();
   }
   async one({ endpoint, times }) {
     const list = JSON.parse(times), t = now(); let status = 0;
     if (t - list[0] < LATE) status = await this.send(endpoint).catch(() => 500); // too late: say nothing
+    const kept = this.sql.exec('SELECT times FROM phones WHERE endpoint = ?', endpoint).toArray()[0]?.times;
+    if (kept) this.sql.exec('INSERT OR REPLACE INTO sent VALUES (?, ?, ?)', endpoint, t, status); // not if it was turned off meanwhile
     // The phone may have sent new times while the push was on its way. Those win.
-    if (this.sql.exec('SELECT times FROM phones WHERE endpoint = ?', endpoint).toArray()[0]?.times !== times) return;
+    if (kept !== times) return;
     if (status === 404 || status === 410) return this.sql.exec('DELETE FROM phones WHERE endpoint = ?', endpoint); // uninstalled or turned off
     if (status === 429 || status >= 500) return this.sql.exec('UPDATE phones SET next = ? WHERE endpoint = ?', t + RETRY, endpoint);
     if (status >= 400) console.error('push refused', status);
@@ -87,7 +90,7 @@ export class Clock extends DurableObject {
     else this.sql.exec('DELETE FROM phones WHERE endpoint = ?', endpoint);
   }
   async ring(sub, words) { return this.send(sub.endpoint, { body: await seal(JSON.stringify(words), sub.p256dh, sub.auth), ttl: 86400, topic: 'waiting' }); }
-  async send(endpoint, { body, ttl = LATE, topic = 'workout' } = {}) {
+  async send(endpoint, { body, ttl = WAIT, topic = 'workout' } = {}) {
     const { pub, sign } = await this.pair(), head = `${words({ typ: 'JWT', alg: 'ES256' })}.${words({ aud: new URL(endpoint).origin, exp: now() + 12 * 3600, sub: this.env.APP })}`;
     const sig = b64(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, sign, new TextEncoder().encode(head)));
     const r = await fetch(endpoint, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15000), headers: { authorization: `vapid t=${head}.${sig}, k=${pub}`, ttl: String(ttl), urgency: 'high', topic, ...body && { 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream' } }, body });

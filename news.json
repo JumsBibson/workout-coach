@@ -1,4 +1,5 @@
 [
+  { "v": 106, "new": ["Reminders fix themselves if they stop working", "See your next reminder, and if the last one arrived, under More"] },
   { "v": 105, "new": ["Updates now wait for you to tap Refresh, so you can read what’s new first"] },
   { "v": 104, "new": ["The rest timer is louder. Set how loud with a slider under More"] },
   { "v": 103, "new": ["After your first week you can score the app from 1 to 5 and tell us what to change"] },
