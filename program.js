@@ -130,13 +130,13 @@ add('cable-curl', 'Cable curl', 'kg', 2.5, 'machines', '', { like: 'curl' });
 add('feet-pushup', 'Feet-raised push-up', 'reps', 1, '', 's', { like: 'pushup' });
 add('leg-raise', 'Lying leg raise', 'reps', 1, '', 'b', { like: 'dead-bug' });
 // Plate-loaded machines where each arm or leg moves its own side. side: the weight is the plates on one side.
-add('iso-press', 'Iso-lateral chest press', 'hand', 2.5, 'gym', '', { side: true, like: 'chest-press' });
-add('iso-incline', 'Iso-lateral incline press', 'hand', 2.5, 'gym', 's', { side: true, like: 'chest-press' });
-add('iso-decline', 'Iso-lateral decline press', 'hand', 2.5, 'gym', '', { side: true, like: 'chest-press' });
-add('iso-row', 'Iso-lateral row', 'hand', 2.5, 'gym', '', { side: true, like: 'cable-row' });
-add('iso-high-row', 'Iso-lateral high row', 'hand', 2.5, 'gym', '', { side: true, like: 'pulldown' });
-add('iso-pulldown', 'Iso-lateral pulldown', 'hand', 2.5, 'gym', '', { side: true, like: 'pulldown' });
-add('iso-shoulder', 'Iso-lateral shoulder press', 'hand', 2.5, 'gym', 's', { side: true, like: 'ohp' });
+add('iso-press', 'Iso-lateral chest press', 'hand', 2.5, 'gym', '', { side: true });
+add('iso-incline', 'Iso-lateral incline press', 'hand', 2.5, 'gym', 's', { side: true });
+add('iso-decline', 'Iso-lateral decline press', 'hand', 2.5, 'gym', '', { side: true });
+add('iso-row', 'Iso-lateral row', 'hand', 2.5, 'gym', '', { side: true });
+add('iso-high-row', 'Iso-lateral high row', 'hand', 2.5, 'gym', '', { side: true });
+add('iso-pulldown', 'Iso-lateral pulldown', 'hand', 2.5, 'gym', '', { side: true });
+add('iso-shoulder', 'Iso-lateral shoulder press', 'hand', 2.5, 'gym', 's', { side: true });
 add('iso-leg-press', 'Iso-lateral leg press', 'hand', 5, 'gym', 'k', { side: true, like: 'leg-press' });
 // More areas to protect: e elbows, w wrists and hands, n neck, h hips and hamstrings, a ankles and feet, c stomach and ribs.
 for (const [area, ids] of Object.entries({
