@@ -39,7 +39,7 @@ export const NOAREA = "I can't tell which part of the body that affects. Add the
 export const otherChip = (kind, o) => `<button class="chip" data-act="other" data-k="${kind}" aria-expanded="${o.kind === kind}" aria-pressed="${o.kind === kind}"><span>Other</span></button>`;
 export const otherBox = (kind, o, char) => o.kind !== kind ? '' : `<div class="card stack"><label>${kind === 'sports' ? 'What do you do?' : "What's the injury?"}<input id="other" maxlength="${kind === 'sports' ? 24 : 40}" autocomplete="off" enterkeyhint="done" value="${esc(o.text)}"></label><div id="pv" class="stack" aria-live="polite">${preview(kind, o.text, char)}</div><button class="btn" data-act="addother">Add it</button></div>`;
 /* ---------- build your own workouts ---------- */
-const REPS = ['3-5', '4-6', '6-8', '6-10', '8-10', '8-12', '10-15', '12-15', '12-20', '15-25'];
+const REPS = ['3-5', '4-6', '6-8', '6-10', '8-10', '8-12', '10-12', '10-15', '12-15', '12-20', '15-25'];
 // Sensible starting sets and reps, which people can then change.
 export function ownEx(id, goal) {
   const e = LIB[id], [lo, hi] = e.lo ? [e.lo, e.hi] : e.unit === 'reps' ? [8, 15] : !bigLift(id) ? [10, 15] : { strong: [4, 6], build: [6, 10], lose: [6, 10] }[goal] || [8, 12];

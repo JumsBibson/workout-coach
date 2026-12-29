@@ -99,6 +99,18 @@ export const setCount = (e, light, easy) => light ? Math.ceil(e.sets / 2) : easy
 const round = n => Math.round(n * 100) / 100;
 
 // Working sets just done -> per-set targets for next time.
+// How far the weight goes up. Someone well past the top of the range gets a bigger jump, worked out from the reps they did and never more than 15%.
+export function jump(e, w, r) {
+  if (e.unit === 'body' || e.unit === 'stack') return r >= e.hi + 4 ? e.step * 2 : e.step;
+  const ideal = r < e.hi + 2 ? 0 : Math.min(w * 1.15, w * (1 + r / 30) / (1 + (e.hi + 1) / 30));
+  return Math.max(1, Math.floor((ideal - w) / e.step + 1e-9)) * e.step;
+}
+// Lighter sets done straight after a set, without a rest: { w, r, drops: [{ w, r }] }. They are kept in the log but never change a target, a best or EXP.
+export const DROPS = 4;
+export function nextDrop(e, set) {
+  const last = set.drops?.[set.drops.length - 1] || set, less = e.unit === 'body' ? (last.w > 0 ? 0 : last.w - 2 * e.step) : Math.max(e.bar || 0, Math.floor(last.w * .8 / e.step + 1e-9) * e.step);
+  return { w: round(e.unit === 'body' ? less : Math.max(0, Math.min(less, last.w - e.step))), r: last.r };
+}
 export function nextTarget(e, done) {
   const sets = done.slice(0, e.sets);
   if (!sets.length) return null;
@@ -117,7 +129,8 @@ export function nextTarget(e, done) {
 
   // Every set at the top of the range: add load.
   if (complete && atTop.length >= need && atTop.every(s => s.r >= e.hi)) {
-    return { up: true, why: `Every set hit ${e.hi}, so the weight goes up.`, sets: sets.map(() => ({ w: round(top + e.step), r: e.lo })) };
+    const add = jump(e, top, Math.min(...atTop.map(s => s.r)));
+    return { up: true, why: add > e.step ? `You went well past ${e.hi}, so the weight goes up by more than usual.` : `Every set hit ${e.hi}, so the weight goes up.`, sets: sets.map(() => ({ w: round(top + add), r: e.lo })) };
   }
 
   let out = sets.map(s => {
@@ -485,11 +498,11 @@ export function weightText(e, w) {
 // Groups runs of equal weight: "80 kg x 7, 7, 6, then 75 kg x 8"
 export function setsText(e, sets, hi) {
   const g = [], plain = e.unit === 'reps';
-  for (const s of sets) { const l = g[g.length - 1]; l && l.w === s.w ? l.r.push(s.r) : g.push({ w: s.w, r: [s.r] }); }
+  for (const s of sets) { const l = g[g.length - 1]; (l && l.w === s.w ? l.r.push(s.r) : g.push({ w: s.w, r: [s.r], d: [] })); if (s.drops) g[g.length - 1].d.push(...s.drops); }
   return g.map(x => {
     const same = x.r.every(r => r === x.r[0]);
     const reps = hi && same && x.r[0] < hi ? `${x.r.length} sets of ${x.r[0]}-${hi}` : x.r.join(', ');
-    return plain ? `${reps} reps` : `${weightText(e, x.w)} x ${reps}`;
+    return plain ? `${reps} reps` : `${weightText(e, x.w)} x ${reps}${x.d.length ? ` + drop ${x.d.map(d => `${weightText(e, d.w)} x ${d.r}`).join(', ')}` : ''}`;
   }).join(', then ');
 }
 // Plates per side for a barbell lift; null when the weight can't be loaded exactly.
@@ -549,7 +562,7 @@ export const NOTE = 300; // longest note for one exercise or activity on one day
 /* ---------- backup validation ---------- */
 const isDate = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(parse(s)) && iso(parse(s)) === s;
 const n = (v, lo, hi) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
-const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && n(s.r, 0, 200));
+const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && n(s.r, 0, 200) && (s.drops === undefined || (Array.isArray(s.drops) && s.drops.length <= 20 && s.drops.every(d => d && n(d.w, -500, 2000) && n(d.r, 0, 200)))));
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 

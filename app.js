@@ -294,12 +294,24 @@ function draft(i, k) {
   const t = C.targetFor(state, e)?.sets[k], last = en.sets[k - 1];
   return t || { w: last ? last.w : e.unit === 'body' ? 0 : '', r: e.lo };
 }
+// Adding a drop set to the set just done, or to the one being corrected.
+const dropFor = i => { const j = ui.drop?.i === i ? ui.drop.j : -1; return state.active.entries[i]?.sets[j] ? j : -1; };
+const stepper = (f, step, v, label, less, more) => `<label>${label}<span class="steps"><button class="step" data-act="bump" data-f="${f}" data-n="${-step}" aria-label="${less}">-</button><input id="${f}" inputmode="${f === 'w' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v}"><button class="step" data-act="bump" data-f="${f}" data-n="${step}" aria-label="${more}">+</button></span></label>`;
+function dropBox(e, s, j) {
+  const l = s.drops || [], v = C.nextDrop(e, s);
+  return `<h2>Drop set after set ${j + 1}</h2><p class="dim small">Lighter, straight away, no rest. It’s saved in your log and won’t change your next target.</p>
+      ${l.length ? `<ul class="list">${l.map((d, k) => `<li class="item"><span class="grow">${C.weightText(e, d.w)} x ${d.r}</span><button class="link" data-act="dropcut" data-k="${k}" aria-label="Remove drop ${k + 1}">Remove</button></li>`).join('')}</ul>` : ''}
+      ${l.length < C.DROPS ? `${stepper('w', e.step, v.w, e.unit === 'hand' ? 'Weight per hand (kg)' : e.unit === 'stack' ? 'Stack number' : e.unit === 'body' ? 'Added weight (kg). Go below zero for assistance' : 'Weight (kg)', 'Less weight', 'More weight')}
+      ${stepper('r', 1, v.r, `Reps${e.each ? ' each side' : ''}`, 'Fewer reps', 'More reps')}
+      <button class="btn ${l.length ? '' : 'main'}" data-act="droplog">${l.length ? 'Log another drop' : 'Log drop'}</button>` : ''}
+      <button class="btn ${l.length ? 'main' : ''}" data-act="dropend">${l.length ? 'Done' : 'Cancel'}</button>`;
+}
 function viewSession() {
   const a = state.active, i = a.cur, e = i >= 0 ? activeEx(i) : null, total = a.entries.reduce((n, _, k) => n + need(k), 0), got = a.entries.reduce((n, x, k) => n + (x.done ? need(k) : Math.min(x.sets.length, need(k))), 0);
   let card;
   if (warming(a)) card = warmCard(a);
   else if (e) {
-    const en = a.entries[i], n = Math.max(need(i), en.sets.length), k = ui.edit ?? (en.done ? n : en.sets.length), full = k >= n, v = full ? null : draft(i, k), t = C.targetFor(state, e), base = sessionEx(a)[i];
+    const en = a.entries[i], n = Math.max(need(i), en.sets.length), k = ui.edit ?? (en.done ? n : en.sets.length), full = k >= n, v = full ? null : draft(i, k), t = C.targetFor(state, e), base = sessionEx(a)[i], dj = e.unit === 'reps' ? -1 : dropFor(i);
     const prev = C.historyFor(state, e.id).pop();
     const lastIso = !e.compound && k === n - 1;
     card = `<section class="card lift">
@@ -309,8 +321,8 @@ function viewSession() {
       ${t?.why || t?.note ? `<p class="dim small">${esc(t.why || t.note)}</p>` : ''}
       ${prev ? `<p class="dim small">Last time: ${C.setsText(e, prev.sets)}</p>` : ''}
       ${wantsWarm(e, i) ? `<div id="warm">${warmHtml(e, v?.w)}</div>` : ''}
-      <div class="sets">${[...Array(n)].map((_, j) => { const s = en.sets[j], tg = t?.sets[j]; return `<button class="set ${j === k ? 'now' : s ? 'done' : ''}" ${s ? '' : 'disabled'} data-act="edit" data-j="${j}" aria-label="Set ${j + 1}${s ? ', edit' : ''}">${e.unit === 'reps' && (s || tg) ? `${(s || tg).r}<small>reps</small>` : s ? `${C.num(s.w)}<small>x ${s.r}</small>` : tg ? `${C.num(tg.w)}<small>x ${tg.r}${t.hi > tg.r ? '-' + t.hi : ''}</small>` : j + 1}</button>`; }).join('')}</div>
-      ${full ? `<p>${en.sets.length ? 'All sets done. Tap a set to correct it.' : 'Marked complete with no weight logged.'}</p>` : `
+      <div class="sets">${[...Array(n)].map((_, j) => { const s = en.sets[j], tg = t?.sets[j]; return `<button class="set ${j === k ? 'now' : s ? 'done' : ''}" ${s ? '' : 'disabled'} data-act="edit" data-j="${j}" aria-label="Set ${j + 1}${s ? ', edit' : ''}${s?.drops ? `, ${s.drops.length} drop${s.drops.length > 1 ? 's' : ''}` : ''}">${e.unit === 'reps' && (s || tg) ? `${(s || tg).r}<small>reps</small>` : s ? `${C.num(s.w)}<small>x ${s.r}</small>` : tg ? `${C.num(tg.w)}<small>x ${tg.r}${t.hi > tg.r ? '-' + t.hi : ''}</small>` : j + 1}${s?.drops ? `<em>+${s.drops.length} drop</em>` : ''}</button>`; }).join('')}</div>
+      ${dj >= 0 ? dropBox(e, en.sets[dj], dj) : `${full ? `<p>${en.sets.length ? 'All sets done. Tap a set to correct it.' : 'Marked complete with no weight logged.'}</p>` : `
       ${e.unit === 'reps' ? '<input id="w" type="hidden" value="0">' : `<label>${e.unit === 'hand' ? 'Weight per hand (kg)' : e.unit === 'stack' ? 'Stack number' : e.unit === 'body' ? 'Added weight (kg). Go below zero for assistance' : 'Weight (kg)'}
         <span class="steps"><button class="step" data-act="bump" data-f="w" data-n="${-e.step}" aria-label="Less weight">-</button><input id="w" inputmode="decimal" autocomplete="off" value="${v.w}"><button class="step" data-act="bump" data-f="w" data-n="${e.step}" aria-label="More weight">+</button></span></label>`}
       ${e.bar ? `<p class="small" id="plates">${plateHtml(v.w, e.bar)}</p>` : ''}
@@ -319,6 +331,7 @@ function viewSession() {
       <button class="btn main" data-act="log">${ui.edit != null ? `Save set ${k + 1}` : `Log set ${k + 1} of ${n}`}</button>
       <p class="dim small">${i === 0 && k === n - 1 && cycNow() === 'push' && e.unit !== 'reps' ? 'Last set. If the others felt strong, go one step heavier.' : lastIso ? 'Last set: stop with 0-1 reps left.' : 'Stop with 1-2 reps left.'}</p>
       ${ui.edit != null ? '<div class="row"><button class="link grow" data-act="unedit">Cancel edit</button><button class="link grow" data-act="delset">Remove set</button></div>' : ''}`}
+      ${en.sets.length && e.unit !== 'reps' ? `<button class="btn" data-act="drop" data-i="${i}" data-j="${ui.edit ?? en.sets.length - 1}">${en.sets[ui.edit ?? en.sets.length - 1].drops ? 'Change' : 'Add a'} drop set</button>` : ''}`}
       ${jotBox(e, en)}
       ${ui.edit == null ? `<button class="btn" data-act="mark" data-i="${i}">${isDone(i) ? 'Untick, not complete' : 'Mark complete'}</button>` : ''}
       ${ui.edit == null ? '<button class="btn" data-act="change">Change exercise</button>' : ''}${ui.edit == null ? everyTime(e, base) : ''}
@@ -328,7 +341,7 @@ function viewSession() {
   return `<div class="stack" data-s="${a.workout}">
     <div class="row between"><div><p class="dim">${dayName(a.date)}${a.light ? ', lighter week' : a.easy ? ', easier session' : ''}</p><h1>${sName(a.workout, a)}</h1></div><span class="count">${got}/${total}</span></div>
     ${bar(got, total)}
-    ${ui.doneMsg ? note('good', ui.doneMsg[0], ui.doneMsg[1]) : ''}
+    ${ui.doneMsg ? note('good', ui.doneMsg[0], ui.doneMsg[1], ui.doneMsg[2] >= 0 ? `<button class="btn" data-act="drop" data-i="${ui.doneMsg[2]}">Add a drop set</button>` : '') : ''}
     ${card}
     <ul class="list">${a.entries.map((en, j) => { const x = activeEx(j), ok = isDone(j); return `<li class="pair"><button class="item" data-act="go" data-i="${j}" ${j === i ? 'aria-current="step"' : ''}>${sprite(x.id, a.workout, state.look, 48)}<span class="grow"><b>${esc(x.name)}</b><span class="dim small">${en.sets.length ? `${en.sets.length}/${need(j)}: ${C.setsText(x, en.sets)}` : ok ? 'Done, no weight logged' : targetLine(x)}</span>${wrote(en.note?.trim())}</span></button>${markBtn(j, ok, x.name)}</li>`; }).join('')}</ul>
     ${activities(a.date)}
@@ -954,7 +967,7 @@ function takeState(next) { // from the account, or another phone
   state = next; cycFollow(); useProgram(state.program); seedBadges(); for (const n of state.own) addOwn(n);
   if (!isNew()) { ui.setup = null; ui.oldLook = null; sessionStorage.removeItem(DRAFT); }
   if (state.active && state.active.cur >= state.active.entries.length) state.active.cur = 0;
-  broken = null; ui.edit = ui.doneMsg = null; ui.lift = Object.values(PROGRAM)[0]?.ex[0].id ?? ui.lift;
+  broken = null; ui.edit = ui.doneMsg = ui.drop = null; ui.lift = Object.values(PROGRAM)[0]?.ex[0].id ?? ui.lift;
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { toast('Could not save. Export a backup now.'); }
   const d = $('#dlg'); if (d.open) d.close(''); render();
 }
@@ -1278,7 +1291,7 @@ $('#file').addEventListener('change', async ev => {
       for (const [k, v] of Object.entries(state.actNotes)) next.actNotes[k] = { ...v, ...next.actNotes[k] };
       if (!JSON.parse(raw).look) next.look = state.look;
     }
-    const file = Y.clean(next.cycle); next.cycle = state.cycle; setAside(state, next); state = next; if (file) cycSet(file, false); useProgram(state.program); seedBadges(); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = null; save(); render(true); toast('Data imported');
+    const file = Y.clean(next.cycle); next.cycle = state.cycle; setAside(state, next); state = next; if (file) cycSet(file, false); useProgram(state.program); seedBadges(); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = ui.drop = null; save(); render(true); toast('Data imported');
   } catch (e) { toast(e instanceof SyntaxError ? 'That file is not valid JSON.' : e.message); }
 });
 
@@ -1307,6 +1320,7 @@ const myBuild = () => { const l = Object.keys(PROGRAM).map(k => ({ name: PROGRAM
 const whenStart = async n => { const by = K.shortBy(state, n, today()); return !by ? 'now' : choice('Start on Monday?', `This takes ${by === 1 ? 'a day' : `${by} days`} off this week. Start on Monday to keep your shot at the boss, or start today and the boss sits this week out.`, [['monday', 'Start on Monday'], ['today', 'Start today, no boss']]); };
 const usePlan = (n, how) => { if (how === 'monday') K.waitPlan(state, n, today()); else (how === 'today' ? K.startToday : K.startPlan)(state, n, today()); useProgram(state.program); };
 function showPlan(how, done) { ui.tab = 'today'; ui.day = today(); ui.lift = Object.values(PROGRAM)[0]?.ex[0].id; save(); render(true); toast(how === 'monday' ? 'Saved. Your new week starts on Monday' : done); }
+const restFrom = i => { const a = state.active; a.restEnd = a.cur < 0 || a.prior ? null : Date.now() + ((i < 2 ? REST_LONG : REST_SHORT) + (Y.HOWS[cycNow() || (a.easy ? 'easy' : 'normal')].rest)) * 1000; beeped = false; };
 const ACT = {
   tab: d => { ui.tab = d.t; if (d.t === 'meals' || d.t === 'mate') pair(); if (d.t === 'today' || d.t === 'meals') ui.day = today(); ui.edit = null; render(true); },
   day: d => { ui.day = d.d; render(); },
@@ -1351,7 +1365,7 @@ const ACT = {
     unlockAudio();
     const how = cycToday(d.d)?.how; if (how) { cyc.now = { id: String(Date.now()), how }; cycKeep(); }
     state.active = { id: how ? cyc.now.id : String(Date.now()), date: d.d, workout: d.w, ...(PROGRAM[d.w].name !== NAMES[d.w] && { name: PROGRAM[d.w].name }), ...(state.program && { plan: state.program.ex[d.w] }), light: C.isLight(state, d.d), ...(how === 'easy' && { easy: true }), note: '', cur: 0, restEnd: null, entries: cycList(d.w, how).map(e => ({ id: e.id, ...(e.id !== e.baseId && { sub: e.baseId }), sets: [] })) };
-    ui.edit = ui.doneMsg = null; save(); navigator.storage?.persist?.(); render(true);
+    ui.edit = ui.doneMsg = ui.drop = null; save(); navigator.storage?.persist?.(); render(true);
   },
   bump: d => {
     const el = $('#' + d.f), v = readNum('#' + d.f), e = activeEx(state.active.cur);
@@ -1364,15 +1378,30 @@ const ACT = {
     const was = weekFull(), a = state.active, i = a.cur, e = activeEx(i), en = a.entries[i], w = readNum('#w'), r = readNum('#r');
     if (isNaN(w) || w > 2000 || w < -500 || (e.unit !== 'body' && w < 0)) return toast('Enter the weight you used.');
     if (!Number.isInteger(r) || r < 0 || r > 200) return toast('Enter the reps as a whole number.');
-    if (ui.edit != null) { en.sets[ui.edit] = { w, r }; ui.edit = null; save(); return render(); }
+    if (ui.edit != null) { en.sets[ui.edit] = { ...en.sets[ui.edit], w, r }; ui.edit = null; save(); return render(); }
     const had = newBests(i, i + 1).length; en.sets.push({ w, r }); ui.doneMsg = null;
     const won = had ? [] : newBests(i, i + 1);
     const moved = en.sets.length >= need(i);
     if (moved) completed(i);
-    a.restEnd = a.cur < 0 || a.prior ? null : Date.now() + ((i < 2 ? REST_LONG : REST_SHORT) + (Y.HOWS[cycNow() || (a.easy ? 'easy' : 'normal')].rest)) * 1000; beeped = false;
+    if (moved && e.unit !== 'reps' && ui.doneMsg) ui.doneMsg[2] = i;
+    restFrom(i);
     save(); render(moved); if (moved) xpPop(earned(i)); if (!was && weekFull()) weekWon(); else if (won.length) bestParty(...won[0]); checkBadges();
   },
   edit: d => { ui.edit = +d.j; render(); },
+  drop: d => { const a = state.active, i = +d.i, n = a.entries[i].sets.length; ui.edit = ui.doneMsg = null; ui.drop = { i, j: d.j === undefined ? n - 1 : +d.j }; a.cur = i; a.restEnd = null; save(); render(true); },
+  droplog: () => {
+    const a = state.active, i = a.cur, e = activeEx(i), s = a.entries[i].sets[dropFor(i)], w = readNum('#w'), r = readNum('#r'), last = s?.drops?.[s.drops.length - 1] || s; if (!s) return;
+    if (isNaN(w) || w < -500 || (e.unit !== 'body' && w < 0)) return toast('Enter the weight you used.');
+    if (!Number.isInteger(r) || r < 1 || r > 200) return toast('Enter the reps as a whole number.');
+    if (w >= last.w) return toast('A drop set is lighter than the set before it.');
+    s.drops = [...(s.drops || []), { w, r }]; save(); render();
+  },
+  dropcut: d => { const a = state.active, s = a.entries[a.cur].sets[dropFor(a.cur)]; s.drops = s.drops.filter((_, k) => k !== +d.k); if (!s.drops.length) delete s.drops; save(); render(); },
+  dropend: () => { // on to the next set or exercise, with the rest starting now
+    const a = state.active, i = a.cur, got = a.entries[i].sets[dropFor(i)]?.drops; ui.drop = null;
+    if (isDone(i)) a.cur = nextIncomplete(i);
+    if (got) restFrom(i); save(); render(true);
+  },
   unedit: () => { ui.edit = null; render(); },
   delset: () => { const en = state.active.entries[state.active.cur]; en.sets.splice(ui.edit, 1); delete en.mark; delete en.done; ui.edit = null; ui.doneMsg = null; save(); render(); },
   warmtick: d => {
@@ -1381,7 +1410,7 @@ const ACT = {
     save(); render(a.warm === true);
   },
   warmdone: () => { state.active.warm = true; save(); render(true); },
-  go: d => { state.active.warm = true; state.active.cur = +d.i; ui.edit = ui.doneMsg = null; save(); render(true); },
+  go: d => { state.active.warm = true; state.active.cur = +d.i; ui.edit = ui.doneMsg = ui.drop = null; save(); render(true); },
   rest: d => { const a = state.active; if (!a) return; a.restEnd = +d.n ? Math.max(a.restEnd, +d.n > 0 ? Date.now() : 0) + d.n * 1000 : null; if (+d.n > 0) beeped = false; save(); tick(); },
   mark: async d => {
     unlockAudio();
@@ -1448,7 +1477,7 @@ const ACT = {
     d.addEventListener('close', () => {
       const id = d.returnValue; if (!list.some(e => e.id === id)) return;
       en.id = id; en.sets = []; delete en.done; delete en.mark; if (id === base.id) delete en.sub; else en.sub = base.id;
-      ui.edit = ui.doneMsg = null; save(); render(); toast(`Changed to ${activeEx(i).name.toLowerCase()}`);
+      ui.edit = ui.doneMsg = ui.drop = null; save(); render(); toast(`Changed to ${activeEx(i).name.toLowerCase()}`);
     }, { once: true });
   },
   always: d => {
@@ -1547,7 +1576,7 @@ const ACT = {
     const list = a.entries.map((x, i) => [activeEx(i), x.sets]).filter((x, i) => x[1].length || a.entries[i].done), best = newBests().length, name = sName(a.workout, a), count = s => sessionEx(s).reduce((n, b) => n + C.setsDone(state, s, b), 0), sets = count(a), old = a.prior ? count(a.prior) : -1;
     state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.name && { name: a.name }), ...(a.plan && { plan: a.plan }), light: a.light, ...(a.easy && { easy: true }), note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
     a.entries.forEach(x => { if (x.sets.length && !a.light && !a.easy && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
-    state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = null; save(); render(true);
+    state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = ui.drop = null; save(); render(true);
     // Fixing an old log saves quietly. Adding to one, or finishing a new one, is worth a cheer.
     if (sets > old) sessionDone(name, a.workout, list, sets, best, typeof then === 'function' ? then : null); else { toast('Session saved. Next targets are set.'); checkBadges(); }
   },
@@ -1555,7 +1584,7 @@ const ACT = {
     const a = state.active;
     if (!await ask(a.prior ? 'Discard changes?' : 'Discard session?', a.prior ? 'The session goes back to how it was.' : 'Every set and note in it will be lost.', 'Discard')) return;
     if (a.prior) state.sessions.push(a.prior);
-    state.active = null; ui.edit = ui.doneMsg = null; save(); render(true);
+    state.active = null; ui.edit = ui.doneMsg = ui.drop = null; save(); render(true);
   },
   jot: d => {
     const s = state.sessions.find(x => x.id === d.id), en = s?.entries.find(x => x.id === d.e), g = $('#dlg'); if (!en) return;
