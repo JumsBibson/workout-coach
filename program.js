@@ -131,7 +131,7 @@ add('feet-pushup', 'Feet-raised push-up', 'reps', 1, '', 's', { like: 'pushup' }
 add('leg-raise', 'Lying leg raise', 'reps', 1, '', 'b', { like: 'dead-bug' });
 // Plate-loaded machines where each arm or leg moves its own side. side: the weight is the plates on one side.
 add('iso-press', 'Iso-lateral chest press', 'hand', 2.5, 'gym', '', { side: true });
-add('iso-incline', 'Iso-lateral incline press', 'hand', 2.5, 'gym', 's', { side: true });
+add('iso-incline', 'Iso-lateral incline press', 'hand', 2.5, 'gym', 's', { side: true, like: 'iso-decline' });
 add('iso-decline', 'Iso-lateral decline press', 'hand', 2.5, 'gym', '', { side: true });
 add('iso-row', 'Iso-lateral row', 'hand', 2.5, 'gym', '', { side: true });
 add('iso-high-row', 'Iso-lateral high row', 'hand', 2.5, 'gym', '', { side: true });
