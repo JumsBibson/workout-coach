@@ -566,7 +566,7 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, fresh: null, next: null, skip: null, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, fresh: null, next: null, skip: null, asked: null, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
@@ -588,6 +588,7 @@ export function merge(mine, theirs) {
   if ((theirs.prizes?.length || 0) > (out.prizes?.length || 0)) { out.prizes = theirs.prizes; if (theirs.team?.link === out.team?.link) out.team = theirs.team; } out.egg ??= theirs.egg; out.team ??= theirs.team;
   if ((theirs.fresh || '') > (out.fresh || '')) { out.fresh = theirs.fresh; out.always = { ...theirs.always }; }
   if ((theirs.skip || '') > (out.skip || '')) out.skip = theirs.skip; if (theirs.next && (out.planFrom || '') < theirs.next.from) out.next ??= theirs.next;
+  if (theirs.asked?.done || !out.asked) out.asked = theirs.asked || null;
   out.cycle = newer(mine.cycle, theirs.cycle);
   if (theirs.badges) out.badges = [...new Set([...(out.badges || []), ...theirs.badges])];
   out.pair ??= theirs.pair; if (!out.dob && theirs.dob) { out.dob = theirs.dob; out.birthday = theirs.birthday; } out.birthday ??= theirs.birthday;
@@ -627,7 +628,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   delete s.pilates;
   s.sports = Array.isArray(raw.sports) ? [...new Set(raw.sports)].filter(k => Object.hasOwn(SPORTS, k)) : ['pilates'];
   s.sportDays = Object.fromEntries(Object.entries(obj(raw.sportDays)).filter(([k, v]) => Object.hasOwn(SPORTS, k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(d => n(d, 0, 6))]));
-  s.program = cleanPlan(raw.program); const nx = raw.next && isDate(raw.next.from) && cleanPlan(raw.next.program); s.next = nx ? { ...raw.next, program: nx } : null; s.skip = isDate(raw.skip) ? raw.skip : null;
+  s.program = cleanPlan(raw.program); const nx = raw.next && isDate(raw.next.from) && cleanPlan(raw.next.program); s.next = nx ? { ...raw.next, program: nx } : null; s.skip = isDate(raw.skip) ? raw.skip : null; s.asked = raw.asked?.done === true ? { done: true } : isDate(raw.asked?.later) ? { later: raw.asked.later } : null;
   s.planFrom = isDate(raw.planFrom) ? raw.planFrom : null; s.fresh = isDate(raw.fresh) ? raw.fresh : null;
   s.banked = Array.isArray(raw.banked) ? raw.banked.filter(isDate) : [];
   const me = raw.me ? cleanAnswers(raw.me) : null;

@@ -8,6 +8,7 @@ import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Y from './cycle.js';
 import * as K from './week.js';
+import * as A from './checkin.js';
 import { FRESH, freshDue, freshSwaps, freshKept, freshWeeks, gains, useFresh } from './fresh.js';
 import * as Cloud from './cloud.js';
 import * as Remind from './remind.js';
@@ -94,9 +95,9 @@ function cycCard(y) {
 cycLoad(); cycFollow();
 let toastT;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
-function ask(title, text, ok) {
+function ask(title, text, ok, no = 'Cancel') {
   const d = $('#dlg');
-  d.innerHTML = `<h2>${esc(title)}</h2><p class="dim" style="margin-top:8px">${esc(text)}</p><div class="row"><button class="btn" value="">Cancel</button><button class="btn main" value="ok">${esc(ok)}</button></div>`;
+  d.innerHTML = `<h2>${esc(title)}</h2><p class="dim" style="margin-top:8px">${esc(text)}</p><div class="row"><button class="btn" value="">${esc(no)}</button><button class="btn main" value="ok">${esc(ok)}</button></div>`;
   d.returnValue = ''; d.showModal();
   return new Promise(res => {
     d.querySelectorAll('button').forEach(b => { b.onclick = () => d.close(b.value); });
@@ -148,6 +149,7 @@ function alerts() {
   const t = today(), out = [];
   if (broken) out.push(note('warn', 'Your saved data could not be read. ', 'Save the raw copy before doing anything else, then import your last backup.', '<button class="btn" data-act="raw">Save raw copy</button>'));
   const special = { birthday: ['Happy birthday! ', `Have a good one, ${myName()}. Today's training can wait if you're celebrating.`], santa: ['Merry Christmas! ', 'Rest, eat and enjoy it.'], witch: ['Happy Halloween! ', 'No tricks today, just training.'] }[C.hatFor(state, t)] || (t.endsWith('-01-01') && ['Happy New Year! ', 'Your levels, badges and bests all carry on.']) || (t.endsWith('-12-31') && ['Last day of the year. ', 'See you in the next one.']);
+  if (askNow()) out.push(note('good', `How’s +EXP going${state.name ? `, ${myName()}` : ''}? `, 'Score a few things from 1 to 5. It takes about a minute and helps decide what gets fixed next.', '<button class="btn main" data-act="check">Give my scores</button><button class="link" data-act="checklater">Not now</button>'));
   const mini = C.nextMini(state, t); if (mini) out.push(note('good', 'A mini game is ready. ', `Play ${esc(mini.name)} to hit ${esc(C.nextStage(state, t).foe)} harder.`, '<button class="btn" data-act="mini">Play</button>'));
   const extra = C.bossesWaiting(state); if (extra) out.push(note('good', `${extra > 1 ? `${extra} boss fights are` : 'Your boss fight is'} ready. `, `Beat ${C.nextStage(state, t).foe} and open your chest.`, '<button class="btn" data-act="play">Play</button>'));
   if (C.teamBoss(state, t)?.waiting) out.push(note('good', `You and ${esc(state.mate.name)} wore down ${C.teamBoss(state, t).boss[0]}! `, 'Land the final blow for a team chest.', '<button class="btn" data-act="playteam">Final blow</button>'));
@@ -865,7 +867,7 @@ const PRIVACY = () => [
   ['Cycle workouts', 'If you turn on cycle workouts, your answers (when your last period started, your usual cycle length, and whether it is regular, irregular, affected by birth control or absent) stay on your phone. They are only saved to your account if you tick a separate box, and then the person who runs the app could open them in Firebase like the rest of your log. How you say you feel each day never leaves your phone. Your workout log does show which sessions you made easier, but not why. Cycle details are never part of a partner link, reminder or feedback. You can take them offline or delete them at any time under More.'],
   ['Cooking for two', 'If you send your partner link while signed in, a small extra copy of what is in the link, and how much of each week’s training you have finished, is kept up to date online for matched meals and the team boss. Only someone signed in with that link can read it. It is deleted when you stop cooking for two or delete your account.'],
   ...(Remind.can ? [['Reminders', 'If you turn on workout reminders, a notification address for your phone and the times to send them are kept with Cloudflare, who may handle them outside Australia. Your name, email and workouts are not. They are deleted when you turn reminders off.']] : []),
-  ['Feedback', 'If you send feedback, your message, your name in the app and the app version are kept in the same database. Your email is added only if you tick the box. The person who runs the app can read it. It is deleted when they clear it or when you delete your account.'],
+  ['Feedback', 'If you send feedback or score the app after your first week, your scores, your message, your name in the app and the app version are kept in the same database. Your email is added only if you tick the box. The person who runs the app can read it. It is deleted when they clear it or when you delete your account.'],
   ['How long', 'Until you delete your account under More. That removes the online copy straight away. Google may take longer to clear its own backups.'],
   ['Your choices', `You can save a full copy under More, correct anything in the app, or delete it all. For questions, or to ask for any of this, email ${esc(Cloud.project.contact)}. You can also complain to your data protection authority.`],
 ];
@@ -1031,6 +1033,7 @@ function viewWait() {
     <button class="btn" data-act="waitlook" ${ui.waitBusy ? 'disabled' : ''}>${ui.waitBusy ? 'Checking...' : 'Check again'}</button>${todo.length > 1 ? `<button class="btn" data-act="waitcopy">Copy all ${todo.length} emails</button>` : ''}
     ${done.length ? `<h2>Invited</h2>${done.map(card).join('')}` : ''}</div>`;
 }
+const feedKind = x => A.readReport(x.m) ? 'After the first week' : FEED[x.k] || 'Something else';
 const feedCard = () => { feedLoad(); const n = feedNew(); return `<div class="card"><h2>Feedback</h2><p class="dim">Got an idea, or found something broken? Tell us.</p><button class="btn" data-act="tab" data-t="feed">Send feedback</button>${owner() ? `<button class="btn" data-act="inbox">Read feedback${n ? ` (${n} new)` : ''}</button>` : ''}</div>`; };
 function viewFeed() {
   const f = ui.feed ||= { k: 'idea', m: '', reply: false, say: '' };
@@ -1041,13 +1044,30 @@ function viewFeed() {
     <p class="dim small">Only the person who runs +EXP can read this. Your name in the app and the app version are sent with it. Your log is not.</p>
     <p class="bad" role="alert">${esc(f.say)}</p><button class="btn main" data-act="feedsend" ${f.busy ? 'disabled' : ''}>${f.busy ? 'Sending...' : 'Send'}</button></div>`;
 }
+// Questions about the app after someone's first week. See checkin.js.
+const askNow = () => Cloud.ready() && Cloud.usable() && !broken && !owner() && A.checkDue(state, today());
+async function offerCheck() { // once each time the app opens, and never on top of anything else
+  if (ui.checked || ui.tab !== 'today' || ui.setup || ui.acct || ui.update || locked() || !askNow() || document.visibilityState !== 'visible' || $('#dlg').open || ['party', 'game', 'scene'].some(id => !$(`#${id}`).hidden)) return;
+  ui.checked = true; await ask('How’s +EXP going?', 'You’ve had a week or more with it now. Score a few things from 1 to 5? It takes about a minute.', 'Let’s go', 'Not now') ? ACT.check() : ACT.checklater();
+}
+function viewCheck() {
+  const f = ui.check ||= { a: {}, say: '', reply: false, bad: '' };
+  return `<div class="stack"><button class="link" data-act="tab" data-t="${f.test ? 'more' : 'today'}">Back</button><h1>How’s it going?</h1><p class="dim">1 is the worst and 5 is the best. Be honest, it helps. Skip any you’re not sure about.</p>
+    ${A.questions().map(([k, q, lo, hi], i) => `<div class="card scored"><h2 id="q${i}">${q}</h2><div class="fives" role="group" aria-labelledby="q${i}">${[1, 2, 3, 4, 5].map(n => `<button class="chip" data-act="score" data-k="${k}" data-v="${n}" aria-pressed="${f.a[k] === n}" ${n === 1 ? `aria-label="1, ${lo}"` : n === 5 ? `aria-label="5, ${hi}"` : ''}>${n}</button>`).join('')}</div><p class="dim small ends"><span>${lo}</span><span>${hi}</span></p></div>`).join('')}
+    <label>What’s the one thing you’d change or add?<textarea id="cm" rows="5" maxlength="${A.SAY}" data-check placeholder="Anything annoying, confusing or missing">${esc(f.say)}</textarea></label>
+    <label class="agree"><input type="checkbox" data-act="checkreply" ${f.reply ? 'checked' : ''}><span>Send my email address too, so I can get a reply</span></label>
+    <p class="dim small">Only the person who runs +EXP can read this. Your name in the app and the app version are sent with it. Your log is not.</p>
+    <p class="bad" role="alert">${esc(f.bad)}</p><button class="btn main" data-act="checksend" ${f.busy ? 'disabled' : ''}>${f.busy ? 'Sending...' : 'Send'}</button></div>`;
+}
+const appVersion = async () => `Version ${(globalThis.caches ? (await caches.keys()).map(k => +/^workout-coach-(\d+)$/.exec(k)?.[1] || 0).sort((a, b) => b - a)[0] : 0) || 'unknown'}`;
+const scoreCard = () => { const r = A.averages((ui.inbox || []).map(x => x.m)); return !r.people ? '' : `<div class="card"><h2>First week scores</h2><p class="dim">Average from ${r.people} ${r.people > 1 ? 'people' : 'person'}, out of 5.</p>${r.list.map(([k, n]) => `<div class="avg"><span>${k}</span><i><b style="width:${n * 20}%"></b></i><strong>${n.toFixed(1)}</strong></div>`).join('')}</div>`; };
 const feedWhen = x => { const d = new Date(x.at); return `${C.longDate(C.iso(d))}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`; };
 function viewInbox() {
   if (!owner()) return viewMore();
   const l = ui.inbox, seen = ui.feedWas || '';
   return `<div class="stack"><button class="link" data-act="tab" data-t="more">Back</button><h1>Feedback</h1>${ui.feedSay ? `<p class="bad" role="alert">${esc(ui.feedSay)}</p>` : ''}
     <button class="btn" data-act="feedlook" ${ui.feedBusy ? 'disabled' : ''}>${ui.feedBusy ? 'Checking...' : 'Check again'}</button>${l?.length ? '<button class="btn" data-act="feedcopy">Copy all as text</button>' : ''}
-    ${!l ? '' : !l.length ? '<p class="dim">Nothing yet. Messages people send show up here.</p>' : l.map(x => `<div class="card feed"><h2>${FEED[x.k] || 'Something else'}${x.at > seen ? ' <span class="tag">New</span>' : ''}</h2><p class="said">${esc(x.m)}</p><p class="dim small">${esc(x.n || 'No name')}, ${feedWhen(x)}<br>${esc(x.v)}</p>${x.e ? `<a class="link" href="mailto:${encodeURIComponent(x.e)}?subject=${encodeURIComponent('Your +EXP feedback')}">Reply to ${esc(x.e)}</a>` : ''}<button class="link" data-act="feeddrop" data-id="${esc(x.id)}">Delete</button></div>`).join('')}</div>`;
+    ${scoreCard()}${!l ? '' : !l.length ? '<p class="dim">Nothing yet. Messages people send show up here.</p>' : l.map(x => `<div class="card feed"><h2>${feedKind(x)}${x.at > seen ? ' <span class="tag">New</span>' : ''}</h2><p class="said">${esc(x.m)}</p><p class="dim small">${esc(x.n || 'No name')}, ${feedWhen(x)}<br>${esc(x.v)}</p>${x.e ? `<a class="link" href="mailto:${encodeURIComponent(x.e)}?subject=${encodeURIComponent('Your +EXP feedback')}">Reply to ${esc(x.e)}</a>` : ''}<button class="link" data-act="feeddrop" data-id="${esc(x.id)}">Delete</button></div>`).join('')}</div>`;
 }
 const cycBox = () => { const c = cycle(); return !cycCan() ? '' : `<div class="card"><h2>Cycle workouts</h2><p class="dim">${!c ? 'Get sessions that fit around your cycle and how you feel.' : `On. ${c.online ? 'Saved on this phone and in your account.' : 'Saved on this phone only.'}`}</p><button class="btn" data-act="cycle">${c ? 'Change or turn off' : 'Set it up'}</button></div>`; };
 function viewCycle() {
@@ -1066,7 +1086,7 @@ function viewMore() {
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p>${INVITE ? `<p class="dim">+EXP is invite only. Add their email in Firebase before you send the link.</p><a class="btn" href="https://console.firebase.google.com/project/${Cloud.project.projectId}/authentication/users" target="_blank" rel="noopener">Add someone</a>` : ''}${waitLoad() || `<button class="btn" data-act="waitlist">Waiting list${waitNew() ? ` (${waitNew()} new)` : ''}</button>`}<button class="btn" data-act="share">Share the app</button></div>` : ''}
     ${cycBox()}${remindCard()}${alertCard()}${Cloud.ready() ? feedCard() : ''}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button>${C.noLifts() ? '' : '<button class="btn" data-act="week">Change my workout days</button><button class="btn" data-act="fresh">Swap in some new exercises</button><button class="btn" data-act="focusedit">Change my muscle focus</button>'}<button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
-    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
+    ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="checktest">Test the first week questions</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
     <div class="card"><details><summary>Weight jumps per exercise</summary><p class="dim small">Match these to the plates, dumbbells and pins at your gym.</p>${[...C.loggedExercises(state).values()].filter(e => e.unit !== 'reps').map(e => `<label class="steprow"><span>${esc(e.name)}</span><input inputmode="decimal" data-act="step" data-id="${e.id}" value="${e.step}"></label>`).join('')}</details></div>`}
     <div class="card"><h2>Reset app</h2><p class="dim">Deletes everything on this phone and starts again from the welcome screen.</p><button class="btn" data-act="reset">Reset app</button></div>
@@ -1082,7 +1102,7 @@ const viewLocked = () => `<div class="stack"><h1>${Cloud.moved() ? 'Sign up once
   ${ui.update ? '<button class="btn" data-act="update">Update now</button>' : ''}${hasData() ? '<button class="link center" data-act="backup">Save a backup first</button>' : ''}</div>`;
 
 /* ---------- render ---------- */
-const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap, feed: viewFeed, inbox: viewInbox, wait: viewWait, cycle: viewCycle, fresh: viewFresh, week: viewWeek };
+const VIEWS = { today: viewToday, meals: viewMeals, progress: viewProgress, you: viewYou, lifts: viewLifts, more: viewMore, mate: viewMate, map: viewMap, feed: viewFeed, inbox: viewInbox, wait: viewWait, check: viewCheck, cycle: viewCycle, fresh: viewFresh, week: viewWeek };
 // The character stays on the couch during setup, then jumps up and runs off to the gym.
 let sceneLook = '', goT;
 const sceneKey = () => JSON.stringify(state.look) + season.hat + hd16()?.kind;
@@ -1195,7 +1215,7 @@ function render(top) {
   }
   if (locked()) { $('#app').innerHTML = viewLocked(); $('#nav').innerHTML = ''; tick(); if (top) scrollTo(0, 0); return; }
   $('#app').innerHTML = (!state.active && ['today', 'more'].includes(ui.tab) ? left ? movedCard() : moveSteps() : '') + VIEWS[ui.tab]();
-  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ cycle: 'more', fresh: ui.fresh?.back, week: ui.wk?.back, lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more', wait: 'more' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
+  $('#nav').innerHTML = [['today', state.active ? 'Session' : 'Today'], ['meals', 'Meals'], ['progress', 'Progress'], ['you', 'You'], ['more', 'More']].map(([k, l]) => `<button data-act="tab" data-t="${k}" ${k === ({ cycle: 'more', fresh: ui.fresh?.back, week: ui.wk?.back, lifts: 'you', map: 'you', mate: 'meals', feed: 'more', inbox: 'more', wait: 'more', check: ui.check?.test ? 'more' : 'today' }[ui.tab] || ui.tab) ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   bindCharts(); tick(); wake(); if (ui.walk && ui.tab === 'map') walkOn();
   if (top) scrollTo(0, 0);
 }
@@ -1530,10 +1550,23 @@ const ACT = {
     if (!Cloud.usable()) { f.say = 'Sign in again under More, then send it.'; return render(); }
     f.busy = true; f.say = ''; render();
     try {
-      const v = globalThis.caches ? (await caches.keys()).map(k => +/^workout-coach-(\d+)$/.exec(k)?.[1] || 0).sort((a, b) => b - a)[0] : 0;
-      await Cloud.feedbackSend({ k: f.k, m, n: (state.name || '').slice(0, 12), v: `Version ${v || 'unknown'}`, reply: f.reply });
+      await Cloud.feedbackSend({ k: f.k, m, n: (state.name || '').slice(0, 12), v: await appVersion(), reply: f.reply });
       ui.feed = null; if (ui.tab === 'feed') ui.tab = 'more'; ui.feedAt = 0; render(true); toast('Thanks! Your feedback was sent.');
     } catch (e) { f.busy = false; f.say = e.status === 403 ? 'Feedback can’t be sent just yet. Please try again later.' : Cloud.explain(e); if (ui.tab === 'feed') render(); }
+  },
+  check: () => { ui.check = null; ui.tab = 'check'; render(true); },
+  checktest: () => { ui.check = { a: {}, say: '', reply: false, bad: '', test: true }; ui.tab = 'check'; render(true); },
+  checklater: () => { A.putOff(state, today()); save(); render(); toast(state.asked.done ? 'No problem. You can still send feedback under More' : 'No problem. We’ll ask again next week'); },
+  score: d => { const f = ui.check, v = +d.v; if (f.a[d.k] === v) delete f.a[d.k]; else f.a[d.k] = v; f.bad = ''; render(); },
+  checksend: async () => {
+    const f = ui.check, bad = t => { f.busy = false; f.bad = t; if (ui.tab === 'check') render(); }; if (f.busy) return;
+    if (!Object.keys(f.a).length) return bad('Give at least one score first.');
+    if (f.test) { ui.check = null; ui.tab = 'more'; render(true); return toast('Just a test. Nothing was sent.'); }
+    if (!Cloud.usable()) return bad('Sign in again under More, then send it.');
+    f.busy = true; f.bad = ''; render();
+    try { await Cloud.feedbackSend({ k: 'other', m: A.report(f.a, f.say), n: (state.name || '').slice(0, 12), v: await appVersion(), reply: f.reply }); }
+    catch (e) { return bad(e.status === 403 ? 'This can’t be sent just yet. Please try again later.' : Cloud.explain(e)); }
+    state.asked = { done: true }; save(); ui.check = null; if (ui.tab === 'check') ui.tab = 'today'; render(true); toast('Thanks! Your scores were sent.');
   },
   inbox: () => { ui.feedWas = localStorage.getItem(FEEDSEEN) || ''; ui.tab = 'inbox'; if (ui.inbox?.[0]) localStorage.setItem(FEEDSEEN, ui.inbox[0].at); feedLoad(true); render(true); },
   waitlist: () => { ui.waitWas = +(localStorage.getItem(WAITSEEN) || 0); ui.tab = 'wait'; if (ui.wait?.[0]) localStorage.setItem(WAITSEEN, ui.wait[0].at); waitLoad(true); render(true); },
@@ -1560,7 +1593,7 @@ const ACT = {
     try { waitGot(await Cloud.waiting({ drop: d.v })); render(); } catch (e) { toast(Cloud.explain(e)); }
   },
   feedlook: () => { feedLoad(true); render(); },
-  feedcopy: () => navigator.clipboard.writeText(ui.inbox.map(x => `${FEED[x.k] || 'Something else'} (${x.n || 'No name'}, ${feedWhen(x)}, ${x.v})\n${x.m}`).join('\n\n')).then(() => toast('Copied'), () => toast('Could not copy')),
+  feedcopy: () => navigator.clipboard.writeText(ui.inbox.map(x => `${feedKind(x)} (${x.n || 'No name'}, ${feedWhen(x)}, ${x.v})\n${x.m}`).join('\n\n')).then(() => toast('Copied'), () => toast('Could not copy')),
   feeddrop: async d => {
     if (!await ask('Delete this message?', 'It is removed for good.', 'Delete')) return;
     try { await Cloud.feedbackDrop(d.id); ui.inbox = ui.inbox.filter(x => x.id !== d.id); render(); } catch (e) { toast(Cloud.explain(e)); }
@@ -1789,6 +1822,7 @@ const ACT = {
 const CHANGE = {
   ownset: (d, v) => { const e = ui.setup.build[+d.i].ex[+d.j]; if (d.k === 'sets') e.sets = +v; else [e.lo, e.hi] = v.split('-').map(Number); keepDraft(); },
   feedreply: (d, v, el) => { ui.feed.reply = el.checked; },
+  checkreply: (d, v, el) => { ui.check.reply = el.checked; },
   remindtime: (d, v) => { if (v && Remind.on()) Remind.start(state, v).then(() => toast(`Reminders at ${v}`), () => toast('Saved. It will update when you have a signal.')); },
   plan: (d, v) => {
     const was = C.planFor(state, d.d); C.setDay(state, d.d, v); save(); render();
@@ -1824,12 +1858,12 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
-document.addEventListener('input', e => { if (e.target.id === 'cd') { if (e.target.value.replace(/\D/g, '').length === 6 && ui.acct?.why !== 'delete') accountForm(); return; } if (e.target.dataset.cy && ui.cy) { ui.cy[e.target.dataset.cy] = e.target.value; return; } if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('input', e => { if ('check' in e.target.dataset && ui.check) { ui.check.say = e.target.value; return; } if (e.target.id === 'cd') { if (e.target.value.replace(/\D/g, '').length === 6 && ui.acct?.why !== 'delete') accountForm(); return; } if (e.target.dataset.cy && ui.cy) { ui.cy[e.target.dataset.cy] = e.target.value; return; } if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') { if (remindT) remindNow(); if (Cloud.account()?.waiting) Cloud.sync(false); return; }
-  wake(); tick(); Cloud.sync(); pair(); remindSoon();
+  wake(); tick(); Cloud.sync(); pair(); remindSoon(); setTimeout(offerCheck, 2000);
   if (ui.seen !== today()) { ui.seen = today(); if (!state.active && !ui.setup) { ui.day = today(); render(); } }
 });
 
@@ -1845,7 +1879,7 @@ takeMove(); takeMail(); takeCode(); takeLink();
 if (location.hash === '#waiting') { history.replaceState(null, '', location.pathname); openWait(); }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'waiting') openWait(); });
 await Promise.race([pickArt(), new Promise(done => setTimeout(done, 1500))]); // so the app opens in its own look, but never waits long
-await readNews(); drawn = true; render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
+await readNews(); drawn = true; render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500); setTimeout(offerCheck, 4000);
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
@@ -1856,7 +1890,7 @@ if ('serviceWorker' in navigator) {
     const shown = () => document.visibilityState === 'visible';
     const look = () => { if (shown() && Date.now() - last > 60000) { last = Date.now(); reg.update().catch(() => {}); } };
     // It installs itself when nobody would notice: as the app opens, or once it has been out of sight for a bit. Anything half done waits for the bar instead.
-    const calm = () => !state.active && !ui.setup && !ui.acct && !$('#dlg').open && !['party', 'game', 'scene'].some(id => !$(`#${id}`).hidden) && !(Date.now() - ui.picking < 600000) && !ui.feed?.m
+    const calm = () => !state.active && !ui.setup && !ui.acct && !$('#dlg').open && !['party', 'game', 'scene'].some(id => !$(`#${id}`).hidden) && !(Date.now() - ui.picking < 600000) && !ui.feed?.m && ui.tab !== 'check'
       && ![...document.querySelectorAll('#app input, #app textarea')].some(x => x === document.activeElement || (x.type !== 'checkbox' && x.value !== x.defaultValue));
     const quietly = () => { if (ui.update && calm() && (!shown() || (!touched && Date.now() - opened < 15000))) ui.update.postMessage('update'); };
     const got = async w => { await ready(w); quietly(); }, watch = w => { const check = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) got(w); }; w?.addEventListener('statechange', check); if (w) check(); };

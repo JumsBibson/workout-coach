@@ -348,3 +348,6 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 .mvs { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; } .mv { display: flex; gap: 14px; align-items: flex-start; } .mv > div { flex: 1; min-width: 0; } .mv b { display: block; font: 12px/1.6 var(--disp); } .mv .btn { margin-top: 10px; } .mv[data-later] { opacity: .55; } .mv[data-done] .box { background: #a63aa6; border-color: #a63aa6; --on: #fff; } .mv .box svg { width: 24px; }
 /* the 6-digit sign-in code */
 .digits { font-size: 40px; letter-spacing: .3em; text-align: center; }
+/* scores out of five */
+.fives { display: grid; grid-template-columns: repeat(5, 1fr); gap: 11px; padding: 4px; } .fives .chip { padding: 0; font: 16px var(--disp); } .ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.avg { display: grid; grid-template-columns: 9.5em 1fr 2.2em; gap: 10px; align-items: center; margin-top: 8px; line-height: 1.1; } .avg i { height: 14px; background: var(--field); border: 2px solid var(--line); } .avg b { display: block; height: 100%; background: #ffcb3d; } .avg strong { text-align: right; }
