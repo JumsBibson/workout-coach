@@ -1223,13 +1223,19 @@ function render(top) {
 /* ---------- rest timer ---------- */
 let audio, beeped = true;
 function unlockAudio() { try { audio ||= new AudioContext(); audio.resume(); } catch { /* no sound, vibration still works */ } }
-// How loud the end of a rest is, kept on this phone: [name, volume, when each beep starts]
-const LOUD = { quiet: ['Quiet', .12, [0, .25]], loud: ['Loud', .5, [0, .25]], max: ['Extra loud', .95, [0, .25, .7, .95]] }, BEEP = 'workout-coach:beep';
-const loudness = () => { const k = localStorage.getItem(BEEP); return Object.hasOwn(LOUD, k) ? k : 'loud'; };
-const beepCard = () => `<div class="card"><h2>Rest timer sound</h2><p class="dim">Tap one to hear it. If it’s still too quiet, turn up your phone’s media volume.</p><div class="chips three-up">${Object.entries(LOUD).map(([k, [l]]) => `<button class="chip" data-act="loud" data-v="${k}" aria-pressed="${k === loudness()}">${l}</button>`).join('')}</div></div>`;
-function beep() {
-  navigator.vibrate?.([250, 120, 250]); const [, vol, at] = LOUD[loudness()];
-  if (audio) at.forEach((t, i) => { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = i % 2 ? 1319 : 988; g.gain.value = vol; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .15); });
+// How loud the end of a rest is, from 0 (off) to 10, kept on this phone.
+const BEEP = 'workout-coach:beep', loudness = () => { const n = parseInt(localStorage.getItem(BEEP), 10); return n >= 0 && n <= 10 ? n : 7; }, loudSay = n => n ? `${n} out of 10` : 'Off. Your phone still buzzes if it can';
+const beepCard = () => `<div class="card"><h2>Rest timer sound</h2><p class="dim">Slide to change how loud it is. You hear it as you move.</p><label class="vol"><span id="volsay">${loudSay(loudness())}</span><input type="range" min="0" max="10" step="1" value="${loudness()}" data-vol aria-label="Rest timer volume" aria-valuetext="${loudSay(loudness())}"></label><p class="dim small">Still too quiet at 10? Turn up your phone’s media volume.</p></div>`;
+let beeps = [];
+function beep(trying) {
+  if (!trying) navigator.vibrate?.([250, 120, 250]);
+  beeps.forEach(o => { try { o.stop(); } catch { /* already over */ } }); beeps = []; const vol = .95 * (loudness() / 10) ** 1.8; // so each step sounds like the same jump
+  if (audio && vol) [0, .25].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); beeps.push(o); o.type = 'square'; o.frequency.value = t ? 1319 : 988; g.gain.value = vol; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .15); });
+}
+function setLoud(el) {
+  const n = +el.value; if (n === loudness() && audio?.state === 'running') return;
+  unlockAudio(); try { localStorage.setItem(BEEP, n); } catch { /* it stays as it was */ }
+  $('#volsay').textContent = loudSay(n); el.setAttribute('aria-valuetext', loudSay(n)); el.defaultValue = n; beep(true);
 }
 function jingle(notes, len, vol = .09) {
   if (audio) notes.forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * len, end = t + len * (i === notes.length - 1 ? 4 : .9); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0, end); o.connect(g).connect(audio.destination); o.start(t); o.stop(end); });
@@ -1465,7 +1471,6 @@ const ACT = {
     if (!a.entries.some(x => x.sets.length || x.done || x.note) && !a.note) { state.active = null; ui.day = a.date; }
     save(); render(true); toast('Workout unticked');
   },
-  loud: d => { unlockAudio(); try { localStorage.setItem(BEEP, d.v); } catch { /* it stays as it was */ } render(); beep(); },
   testlevel: () => { unlockAudio(); levelUp(true); },
   mini: () => { unlockAudio(); test = null; const m = C.nextMini(state, today()); if (m) playMini(m); },
   play: () => { unlockAudio(); test = null; if (C.bossesWaiting(state)) playStage(C.nextStage(state, today())); },
@@ -1863,7 +1868,7 @@ document.addEventListener('click', e => { const b = e.target.closest('button[dat
 document.addEventListener('submit', e => { e.preventDefault(); accountForm(); });
 document.addEventListener('change', e => { const f = CHANGE[e.target.dataset?.act]; if (f) f(e.target.dataset, e.target.value, e.target); });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'other') { e.preventDefault(); addOther(); } });
-document.addEventListener('input', e => { if ('check' in e.target.dataset && ui.check) { ui.check.say = e.target.value; return; } if (e.target.id === 'cd') { if (e.target.value.replace(/\D/g, '').length === 6 && ui.acct?.why !== 'delete') accountForm(); return; } if (e.target.dataset.cy && ui.cy) { ui.cy[e.target.dataset.cy] = e.target.value; return; } if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
+document.addEventListener('input', e => { if ('vol' in e.target.dataset) return setLoud(e.target); if ('check' in e.target.dataset && ui.check) { ui.check.say = e.target.value; return; } if (e.target.id === 'cd') { if (e.target.value.replace(/\D/g, '').length === 6 && ui.acct?.why !== 'delete') accountForm(); return; } if (e.target.dataset.cy && ui.cy) { ui.cy[e.target.dataset.cy] = e.target.value; return; } if (e.target.dataset.feed !== undefined) { ui.feed.m = e.target.value; return; } const bk = e.target.dataset.dob; if (bk) { ui.dob = { ...(ui.dob || Q.splitDob(state.dob, state.birthday)), [bk]: e.target.value }; return; } const nt = e.target.dataset.note; if (nt) { if (e.target.value.trim()) state.notes[nt] = e.target.value.slice(0, 200); else delete state.notes[nt]; return save(); } if (e.target.dataset.jot !== undefined) { const en = state.active?.entries[state.active.cur]; if (!en) return; if (e.target.value.trim()) en.note = e.target.value; else delete en.note; return save(); } const an = e.target.dataset.actnote; if (an) { const l = state.actNotes[an] ||= {}; if (e.target.value.trim()) l[e.target.dataset.d] = e.target.value; else delete l[e.target.dataset.d]; return save(); } if (ui.setup && e.target.dataset.own) { ui.setup.build[+e.target.dataset.own].name = e.target.value; keepDraft(); return; } if (e.target.dataset.mf) { ui.mf[e.target.dataset.mf] = e.target.value; return; } if (e.target.id === 'other') { ui.other.text = e.target.value; $('#pv').innerHTML = Q.preview(ui.other.kind, ui.other.text, state.look); return; } if (ui.setup && e.target.dataset.q) { ui.setup[e.target.dataset.q] = e.target.value; keepDraft(); } if (e.target.id === 'w') showPlates(); if (e.target.id === 'note') { state.active.note = e.target.value; save(); } });
 document.addEventListener('click', e => { const el = e.target.closest('summary')?.parentElement; if (el?.dataset.keep) ui.open = { ...ui.open, [el.dataset.keep]: !el.open }; });
 document.addEventListener('focusin', e => { if (e.target.id === 'w' || e.target.id === 'r') e.target.select(); });
 document.addEventListener('visibilitychange', () => {
