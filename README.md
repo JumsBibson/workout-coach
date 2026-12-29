@@ -14,7 +14,7 @@ No tracking or dependencies. Your log is kept in the browser on your phone. You 
 
 ## Change the program
 
-Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit those, then bump `VERSION` in `sw.js`. Installed copies show "An update is ready". Keep exercise ids the same or their history will not match.
+Exercises live in `program.js` and the rules that choose them in `plan.js`. Edit those, then bump `VERSION` in `sw.js` and add a line for that version at the top of `news.json`, which is what people read when the app updates. Keep exercise ids the same or their history will not match.
 
 ## Files
 

@@ -72,6 +72,7 @@ label { display: block; color: var(--dim); font-size: 19px; } label > * { margin
 @media (prefers-color-scheme: dark) { .pl .p25, .pl .p20, .pl .p10 { color: #12121f; } }
 
 .note { --f: var(--steel); } .note.good { --f: var(--good); } .note.warn { --f: var(--yellow); }
+.new { margin: 4px 0 8px; padding: 0; list-style: none; } .new li { position: relative; padding-left: 16px; line-height: 1.2; margin-top: 4px; } .new li::before { content: ''; position: absolute; left: 0; top: .4em; width: 6px; height: 6px; background: #ffcb3d; } .note .new li::before { background: var(--f); }
 .note b { display: block; font: 12px/1.6 var(--disp); margin-bottom: 4px; }
 #nav { position: fixed; inset: auto 0 0; background: var(--card); border-top: 4px solid var(--edge); display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: env(safe-area-inset-bottom); z-index: 2; }
 #nav button { min-height: 60px; font: 10px var(--disp); color: var(--dim); }
@@ -307,7 +308,7 @@ button.chestbox .pix { filter: brightness(calc(1 + var(--glow) * .8)); } .chestb
 .facts { display: flex; justify-content: center; gap: 22px; margin: 0; padding: 0; list-style: none; } .facts b { display: block; font: 17px/1.5 var(--disp); color: #ffcb3d; } .session.won .me:not(.win) .sprite { animation: hop .4s cubic-bezier(.2,.7,.4,1) 6 alternate; } .session.won .facts li { animation: yell .3s .25s steps(5) backwards; } .session.won .facts li + li { animation-delay: .5s; } .session.won .facts li + li + li { animation-delay: .75s; }
 @media (prefers-reduced-motion: reduce) { .session.won h1, .session.won .me .sprite, .session.won .facts li { animation: none; } }
 #up { position: fixed; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 78px); max-width: 480px; margin: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 18px; padding: 12px 14px; background: #23264a; color: #f4f4e8; box-shadow: 0 -4px 0 #ffcb3d, 0 4px 0 #ffcb3d, -4px 0 0 #ffcb3d, 4px 0 0 #ffcb3d; z-index: 2; } #up[hidden] { display: none; }
-#up b { font: 13px/1.5 var(--disp); color: #ffcb3d; } #up p { line-height: 1.15; margin-top: 2px; } #up .grow { flex: 1 0 100%; } #up .btn { width: auto; flex: none; padding: 0 12px; background: #ffcb3d; color: #12121f; } #up .link { color: #c9cad6; flex: none; } .has-up main { padding-bottom: 210px; }
+#up b { font: 13px/1.5 var(--disp); color: #ffcb3d; } #up p { line-height: 1.15; margin-top: 2px; } #up .grow { flex: 1 0 100%; } #up .btn { width: auto; flex: none; padding: 0 12px; background: #ffcb3d; color: #12121f; } #up .link { color: #c9cad6; flex: none; } .has-up main { padding-bottom: 400px; }
 .said { white-space: pre-wrap; overflow-wrap: anywhere; } .feed .link { overflow-wrap: anywhere; margin-right: 24px; } .feed .tag { display: inline-block; padding: 0 8px; background: #ffcb3d; color: #1a1a2e; }
 @media (max-width: 359px) { .chips.two-up .chip:has(svg, .hd) { gap: 6px; padding-left: 6px; padding-right: 4px; font-size: 14px; letter-spacing: -.5px; } }
 /* Robot rumble, penalty saves and the big lift */

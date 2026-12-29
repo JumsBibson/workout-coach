@@ -152,7 +152,8 @@ function alerts() {
   const extra = C.bossesWaiting(state); if (extra) out.push(note('good', `${extra > 1 ? `${extra} boss fights are` : 'Your boss fight is'} ready. `, `Beat ${C.nextStage(state, t).foe} and open your chest.`, '<button class="btn" data-act="play">Play</button>'));
   if (C.teamBoss(state, t)?.waiting) out.push(note('good', `You and ${esc(state.mate.name)} wore down ${C.teamBoss(state, t).boss[0]}! `, 'Land the final blow for a team chest.', '<button class="btn" data-act="playteam">Final blow</button>'));
   if (special && ui.day === t) out.push(note('good', ...special));
-  if (ui.update && ui.later) out.push(note('', 'An update is ready. ', 'Your log is not affected.', '<button class="btn" data-act="update">Update now</button>'));
+  if (ui.update && ui.later) out.push(note('', 'An update is ready. ', 'Your log is not affected.', `${newsList()}<button class="btn" data-act="update">Update now</button>`));
+  if (!ui.update && ui.news?.length && state.onboarded) out.push(note('', 'The app has updated. ', 'What’s new:', `${newsList()}<button class="btn" data-act="newsok">Got it</button>`));
   if (!broken && !state.sessions.length && !state.active && !Object.keys(state.known).length && state.program && Object.values(PROGRAM).some(w => w.ex.some(e => e.unit !== 'reps'))) out.push(note('', 'Know your weights?', 'Add recent lifts and every session starts with a target. Otherwise just pick a weight as you go.', '<button class="btn" data-act="lifts">Enter my lifts</button>'));
   if (state.next) { const p = state.next.program, acts = p.moves || {}; out.push(note('good', `Your new week starts ${C.longDate(state.next.from).slice(0, -5)}. `, `${[1, 2, 3, 4, 5, 6, 0].filter(i => p.week[i] !== 'rest' || acts[i]).map(i => `${DAYS[i].slice(0, 3)}: ${p.week[i] === 'rest' ? SPORTS[acts[i]].name : esc(p.names?.[p.week[i]] || NAMES[p.week[i]])}`).join(', ') || 'Just your activities'}. Until then, nothing changes.`, '<button class="link" data-act="nextno">Cancel the change</button>')); }
   const fall = C.fallingLifts(state, t), weeks = C.trainedWeeksSinceLight(state, t), light = C.isLight(state, t);
@@ -1106,11 +1107,23 @@ function runToGym(then) {
   s.onend = then; s.dataset.act = 'endrun'; s.hidden = false; s.classList.add('go'); goT = setTimeout(endRun, 3000);
 }
 
+// What's new. news.json comes with each version, so the list for the version that is waiting is read from that version's own files.
+const SEEN = 'workout-coach:news', MOST_NEWS = 3;
+const newsList = () => { const l = (ui.news || []).flatMap(x => x.new), more = l.length - MOST_NEWS; return l.length ? `<ul class="new">${l.slice(0, MOST_NEWS).map(x => `<li>${esc(x)}</li>`).join('')}${more > 0 ? `<li>And ${more} more</li>` : ''}</ul>` : ''; };
+const sawNews = () => { try { if (ui.news?.length) localStorage.setItem(SEEN, ui.news[0].v); } catch { /* it would only show again */ } };
+const readNews = async waiting => {
+  try {
+    const own = await fetch('news.json').then(r => r.json()); let l = own, from = own[0].v;
+    if (waiting) { const top = (await caches.keys()).filter(k => /^workout-coach-\d+$/.test(k)).sort((a, b) => b.split('-')[2] - a.split('-')[2])[0]; l = await (await caches.open(top)).match('news.json').then(r => r.json()); }
+    else { const was = localStorage.getItem(SEEN); from = was ? +was : state.onboarded ? 99 : own[0].v; if (!was && !state.onboarded) localStorage.setItem(SEEN, own[0].v); } // nothing is new to someone who has just arrived
+    ui.news = l.filter(x => x.v > from);
+  } catch { ui.news = []; }
+};
 // A new version is waiting. The bar shows on every tab, but never over a workout, the questions or signing in.
 function upBar() {
   const el = $('#up'), on = !!ui.update && !ui.later && !state.active && !ui.setup && !ui.acct && !locked();
   document.body.classList.toggle('has-up', on); if (el.hidden === !on) return;
-  el.hidden = !on; el.innerHTML = on ? '<div class="grow"><b>Update ready</b><p>Refresh to get the latest version. Your log is safe.</p></div><button class="link" data-act="uplater">Later</button><button class="btn main" data-act="update">Refresh</button>' : '';
+  el.hidden = !on; el.innerHTML = on ? `<div class="grow"><b>Update ready</b>${newsList() ? `<p>What’s new:</p>${newsList()}<p>Your log is safe.</p>` : '<p>Refresh to get the latest version. Your log is safe.</p>'}</div><button class="link" data-act="uplater">Later</button><button class="btn main" data-act="update">Refresh</button>` : '';
 }
 /* ---------- moving to the new address ---------- */
 // The old copy checks the log is saved, then opens the new address with ?moved. The new copy shows a list to work through until the move is finished.
@@ -1740,7 +1753,8 @@ const ACT = {
   import: () => { ui.picking = Date.now(); $('#file').click(); },
   md: () => download(`plus-exp-${today()}.md`, C.toMarkdown(state, today()), 'text/markdown'),
   copymd: async () => { try { await navigator.clipboard.writeText(C.toMarkdown(state, today())); toast('Copied'); } catch { toast('Could not copy. Save the file instead.'); } },
-  update: () => ui.update?.postMessage('update'),
+  update: () => { sawNews(); ui.update?.postMessage('update'); },
+  newsok: () => { sawNews(); ui.news = []; render(); },
   uplater: () => { ui.later = true; render(); },
 };
 const CHANGE = {
@@ -1802,11 +1816,11 @@ takeMove(); takeMail(); takeCode(); takeLink();
 if (location.hash === '#waiting') { history.replaceState(null, '', location.pathname); openWait(); }
 navigator.serviceWorker?.addEventListener('message', e => { if (e.data === 'waiting') openWait(); });
 await Promise.race([pickArt(), new Promise(done => setTimeout(done, 1500))]); // so the app opens in its own look, but never waits long
-drawn = true; render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
+await readNews(); drawn = true; render(); offerMate(); Cloud.sync().then(() => pair()); remindNow(); setTimeout(askNotify, 2500);
 if ('serviceWorker' in navigator) {
   const had = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg => {
-    const ready = w => { ui.update = w; upBar(); if (locked()) render(); };
+    const ready = async w => { await readNews(true); ui.update = w; upBar(); if (locked()) render(); };
     reg.getNotifications?.({ tag: 'update' }).then(l => l.forEach(n => n.close())).catch(() => {}); // they are here now
     // Phones keep apps open for days, so look for a new version on coming back, on getting a signal and every ten minutes.
     let last = Date.now(), opened = Date.now(), touched = false, away;
@@ -1816,7 +1830,7 @@ if ('serviceWorker' in navigator) {
     const calm = () => !state.active && !ui.setup && !ui.acct && !$('#dlg').open && !['party', 'game', 'scene'].some(id => !$(`#${id}`).hidden) && !(Date.now() - ui.picking < 600000) && !ui.feed?.m
       && ![...document.querySelectorAll('#app input, #app textarea')].some(x => x === document.activeElement || (x.type !== 'checkbox' && x.value !== x.defaultValue));
     const quietly = () => { if (ui.update && calm() && (!shown() || (!touched && Date.now() - opened < 15000))) ui.update.postMessage('update'); };
-    const got = w => { ready(w); quietly(); }, watch = w => { const check = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) got(w); }; w?.addEventListener('statechange', check); if (w) check(); };
+    const got = async w => { await ready(w); quietly(); }, watch = w => { const check = () => { if (w.state === 'installed' && navigator.serviceWorker.controller) got(w); }; w?.addEventListener('statechange', check); if (w) check(); };
     document.addEventListener('pointerdown', () => { touched = true; }, true);
     document.addEventListener('visibilitychange', () => { clearTimeout(away); if (shown()) { opened = Date.now(); touched = false; look(); quietly(); } else away = setTimeout(quietly, 20000); });
     window.addEventListener('online', look); setInterval(look, 600000);
