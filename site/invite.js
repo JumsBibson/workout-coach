@@ -2,7 +2,7 @@
 // It needs two secrets on the plus-exp Worker in Cloudflare: RESEND_KEY, and FIREBASE_KEY (a service account's JSON whose role holds firebaseauth.users.create, firebaseauth.users.get for the sign-in codes, and firebaseauth.users.sendEmail for the password emails).
 import { FIREBASE } from '../config.js';
 
-const APP = 'https://app.plusexp.com', PICS = 'https://plusexp.com/site/mail', FROM = '+EXP <hello@plusexp.com>';
+const APP = 'https://app.plusexp.com', FROM = '+EXP <hello@plusexp.com>';
 export const ready = env => ({ add: !!env.FIREBASE_KEY, mail: !!env.RESEND_KEY });
 class Stop extends Error { constructor(step, why) { super(why); this.step = step; } }
 
@@ -70,32 +70,29 @@ const STEPS = [
   ['Type your email', 'Press “Sign in with my email” and use this email address.'],
   ['Type your code', 'We’ll email you a 6-digit code. Type it in and you’re ready to play. No password needed.'],
 ];
-// Email apps ignore most modern styling, so this is tables, plain fonts and ordinary pictures
-const F = "font-family:'Courier New',Courier,monospace;", GAP = 'style="display:block;height:auto;border:0;';
-const page = ({ scene = 'gym', title, peek, pic, wide, alt, intro, more = '', url, go, under, foot }) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${title}</title></head>
-<body style="margin:0;padding:0;background:#0b0824" bgcolor="#0b0824"><div style="display:none;max-height:0;overflow:hidden">${peek}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#0b0824"><tr><td align="center" style="padding:24px 12px">
-<table role="presentation" width="600" cellpadding="0" cellspacing="0" bgcolor="#0f0b2f" style="width:100%;max-width:600px;border:4px solid #4d4a8a">
-<tr><td align="center" bgcolor="#140a10" style="padding:30px 20px 22px"><img src="${PICS}/logo.png" width="280" alt="+EXP" ${GAP}width:280px;max-width:80%;${F}font-size:48px;font-weight:bold;color:#ffcb3d"></td></tr>
-<tr><td bgcolor="#140a10"><img src="${PICS}/${scene}.gif" width="592" alt="" ${GAP}width:100%"></td></tr>
-<tr><td style="padding:34px 28px 8px">${pic ? `<img src="${PICS}/${pic}.png" width="${wide}" alt="${alt}" ${GAP}width:${wide}px;max-width:100%;${F}font-size:28px;font-weight:bold;color:#f4f4e8">` : ''}<p style="${F}margin:20px 0 26px;color:#f4f4e8;font-size:18px;line-height:27px">${intro}</p>${more}</td></tr>
-<tr><td align="center" style="padding:6px 28px 36px">${url ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td align="center" bgcolor="#ffcb3d" style="border-bottom:6px solid #c98a12"><a href="${url}" style="${F}display:block;padding:18px 28px;font-size:20px;font-weight:bold;color:#1b1b2f;text-decoration:none">${go}</a></td></tr></table>` : ''}<p style="${F}margin:18px 0 0;font-size:15px;line-height:22px;color:#b9b8dc">${under}</p></td></tr>
-<tr><td bgcolor="#1c1746" style="${F}padding:20px 28px;font-size:14px;line-height:21px;color:#b9b8dc">${foot}<br><br><a href="https://plusexp.com/privacy" style="color:#b9b8dc">Privacy</a></td></tr>
+// Kept plain on purpose: short, real text, no pictures, nothing hidden and few links. Junk filters mark down fancy emails from a new address.
+const F = 'font-family:Arial,Helvetica,sans-serif;';
+const page = ({ title, intro, more = '', url, go, under, foot }) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
+<body style="margin:0;padding:0;background:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:20px 12px">
+<table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;border:2px solid #1b1b2f">
+<tr><td bgcolor="#1b1b2f" style="${F}padding:16px 24px;font-size:26px;font-weight:bold;color:#ffcb3d">+EXP</td></tr>
+<tr><td style="${F}padding:24px;font-size:16px;line-height:24px;color:#1b1b2f"><h1 style="margin:0 0 12px;font-size:22px;line-height:28px">${title}</h1><p style="margin:0 0 20px">${intro}</p>${more}${url ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#ffcb3d"><a href="${url}" style="${F}display:block;padding:14px 24px;font-size:18px;font-weight:bold;color:#1b1b2f;text-decoration:none">${go}</a></td></tr></table>` : ''}<p style="margin:20px 0 0">${under}</p></td></tr>
+<tr><td style="${F}padding:16px 24px;border-top:1px solid #cccccc;font-size:14px;line-height:21px;color:#555555">${foot}<br><a href="https://plusexp.com/privacy" style="color:#555555">Privacy</a></td></tr>
 </table></td></tr></table></body></html>`;
 const INVITE_FOOT = ['Need help? Reply to this email.', 'Didn’t ask to join? Reply and we’ll delete your email address.'];
 export function letter() {
-  const step = ([h, t], i) => `<tr><td width="44" valign="top" style="padding:0 16px 22px 0"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td width="40" height="40" align="center" bgcolor="#ffcb3d" style="${F}font-size:22px;font-weight:bold;color:#1b1b2f">${i + 1}</td></tr></table></td><td valign="top" style="${F}padding:0 0 22px;color:#f4f4e8;font-size:16px;line-height:24px"><strong style="font-size:18px;color:#ffcb3d">${h}</strong><br>${t}</td></tr>`;
+  const step = ([h, t], i) => `<p style="margin:0 0 16px"><strong>${i + 1}. ${h}</strong><br>${t}</p>`;
   const intro = 'Thanks for signing up. Your training plan is ready to build, and the first boss is already waiting.';
-  return { subject: 'You’re in! Your +EXP invite', html: page({ title: 'You’re in!', peek: 'Your +EXP invite is here. Train, earn EXP and level up.', pic: 'in', wide: 300, alt: 'You’re in!', intro, more: `<table role="presentation" cellpadding="0" cellspacing="0" width="100%">${STEPS.map(step).join('')}</table>`, url: APP, go: 'Open +EXP', under: `Or type this into your phone: <a href="${APP}" style="color:#ffcb3d">app.plusexp.com</a>`, foot: INVITE_FOOT.join('<br><br>') }),
+  return { subject: 'Your +EXP invite', html: page({ title: 'You’re in!', intro, more: STEPS.map(step).join(''), url: APP, go: 'Open +EXP', under: 'Or type app.plusexp.com into your phone.', foot: INVITE_FOOT.join('<br>') }),
     text: `You’re in!\n\n${intro}\n\n${STEPS.map(([h, t], i) => `${i + 1}. ${h}\n   ${t}`).join('\n\n')}\n\nOpen +EXP: ${APP}\n\n${INVITE_FOOT.join('\n')}\nPrivacy: https://plusexp.com/privacy\n` };
 }
 export function codeLetter(code) {
   const under = 'It works once, for 10 minutes. Never give it to anyone. We’ll never ask you for it.', foot = ['Didn’t ask for this? Ignore this email and nothing will change.', 'Need help? Reply to this email.'];
-  return { subject: `${code} is your +EXP code`, html: page({ scene: 'desk', title: 'Your +EXP code', peek: 'Type it into +EXP to sign in.', intro: 'Here’s your code. Go back to +EXP and type it in.', more: `<table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr><td align="center" bgcolor="#ffcb3d" style="${F}padding:22px 8px;border-bottom:6px solid #c98a12;font-size:44px;line-height:50px;font-weight:bold;letter-spacing:8px;color:#1b1b2f">${code}</td></tr></table>`, under, foot: foot.join('<br><br>') }),
+  return { subject: `${code} is your +EXP code`, html: page({ title: 'Your +EXP code', intro: 'Here’s your code. Go back to +EXP and type it in.', more: `<p style="margin:0;font-size:36px;line-height:44px;font-weight:bold;letter-spacing:6px">${code}</p>`, under, foot: foot.join('<br>') }),
     text: `Your +EXP code: ${code}\n\nGo back to +EXP and type it in.\n\n${under}\n\n${foot.join('\n')}\nPrivacy: https://plusexp.com/privacy\n` };
 }
 export function passwordLetter(email, url) {
   const under = 'The link works once and runs out quickly, so use it soon. If it has stopped working, ask for a new one in the app.', foot = ['Didn’t ask for this? Ignore this email and nothing will change.', 'Need help? Reply to this email.'];
-  return { subject: 'Choose your +EXP password', html: page({ scene: 'desk', title: 'Choose your password', peek: 'Your link to choose a password for +EXP.', pic: 'password', wide: 420, alt: 'Choose your password', intro: `Press the button to choose a password for ${email.replace(/&/g, '&amp;')}. Then sign in to +EXP with it.`, url: url.replace(/&/g, '&amp;'), go: 'Choose password', under, foot: foot.join('<br><br>') }),
+  return { subject: 'Choose your +EXP password', html: page({ title: 'Choose your password', intro: `Press the button to choose a password for ${email.replace(/&/g, '&amp;')}. Then sign in to +EXP with it.`, url: url.replace(/&/g, '&amp;'), go: 'Choose password', under, foot: foot.join('<br>') }),
     text: `Choose your password\n\nOpen this link to choose a password for ${email}. Then sign in to +EXP with it.\n\n${url}\n\n${under}\n\n${foot.join('\n')}\nPrivacy: https://plusexp.com/privacy\n` };
 }
