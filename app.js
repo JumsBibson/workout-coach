@@ -1084,7 +1084,7 @@ function viewMore() {
     <div class="card"><h2>Share with your coach</h2><p class="dim">The full plan, targets and log as a Markdown file.</p><button class="btn" data-act="md">Save Markdown file</button><button class="btn" data-act="copymd">Copy as text</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>This week</h2><p class="dim">${C.isLight(state, today()) ? 'Set as a lighter week.' : `${C.trainedWeeksSinceLight(state, today())} full weeks trained since the last lighter week.`}</p><button class="btn" data-act="light">${C.isLight(state, today()) ? 'Go back to a normal week' : 'Make this a lighter week'}</button></div>`}
     ${owner() ? `<div class="card"><h2>Share +EXP</h2><p class="dim">They answer their own questions and get their own plan. None of your data is sent.</p>${INVITE ? `<p class="dim">+EXP is invite only. Add their email in Firebase before you send the link.</p><a class="btn" href="https://console.firebase.google.com/project/${Cloud.project.projectId}/authentication/users" target="_blank" rel="noopener">Add someone</a>` : ''}${waitLoad() || `<button class="btn" data-act="waitlist">Waiting list${waitNew() ? ` (${waitNew()} new)` : ''}</button>`}<button class="btn" data-act="share">Share the app</button></div>` : ''}
-    ${cycBox()}${remindCard()}${alertCard()}${Cloud.ready() ? feedCard() : ''}
+    ${cycBox()}${C.noLifts() ? '' : beepCard()}${remindCard()}${alertCard()}${Cloud.ready() ? feedCard() : ''}
     <div class="card"><h2>Change my plan</h2><p class="dim">Answer the questions again for a new plan, or switch to just activities and meals. You see it before anything changes.</p><button class="btn" data-act="redo">Start the questions</button>${C.noLifts() ? '' : '<button class="btn" data-act="week">Change my workout days</button><button class="btn" data-act="fresh">Swap in some new exercises</button><button class="btn" data-act="focusedit">Change my muscle focus</button>'}<button class="btn" data-act="ownedit">${state.me?.mode === 'own' ? 'Edit my workouts' : 'Build my own workouts'}</button></div>
     ${owner() ? `<div class="card"><h2>Test the animations</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p><button class="btn" data-act="testlevel">Test level up</button><button class="btn" data-act="checktest">Test the first week questions</button><button class="btn" data-act="testdone">Test workout done</button><button class="btn" data-act="testfive">Test high five</button><button class="btn" data-act="testrun">Test gym run</button><button class="btn" data-act="testbest">Test new best</button>${[['santa', 'Santa hat'], ['witch', 'Halloween hat'], ['party', 'party hat']].map(([k, l]) => `<button class="btn" data-act="testhat" data-v="${k}">${ui.hat === k ? 'Take off the' : 'Test'} ${l}</button>`).join('')}<p>Bonus games</p>${gameTests()}<button class="btn" data-act="testunlock">${ui.unlock ? 'Lock outfits again' : 'Try every outfit'}</button></div>` : tester() ? `<div class="card"><h2>Test the bonus games</h2><p class="dim">Nothing is logged and your EXP doesn't change.</p>${gameTests()}</div>` : ''}
     ${C.noLifts() ? '' : `<div class="card"><details><summary>Training rules</summary><ul style="padding-left:20px">${RULES.map(r => `<li style="margin-bottom:8px">${r}</li>`).join('')}</ul></details></div>
@@ -1223,9 +1223,13 @@ function render(top) {
 /* ---------- rest timer ---------- */
 let audio, beeped = true;
 function unlockAudio() { try { audio ||= new AudioContext(); audio.resume(); } catch { /* no sound, vibration still works */ } }
+// How loud the end of a rest is, kept on this phone: [name, volume, when each beep starts]
+const LOUD = { quiet: ['Quiet', .12, [0, .25]], loud: ['Loud', .5, [0, .25]], max: ['Extra loud', .95, [0, .25, .7, .95]] }, BEEP = 'workout-coach:beep';
+const loudness = () => { const k = localStorage.getItem(BEEP); return Object.hasOwn(LOUD, k) ? k : 'loud'; };
+const beepCard = () => `<div class="card"><h2>Rest timer sound</h2><p class="dim">Tap one to hear it. If it’s still too quiet, turn up your phone’s media volume.</p><div class="chips three-up">${Object.entries(LOUD).map(([k, [l]]) => `<button class="chip" data-act="loud" data-v="${k}" aria-pressed="${k === loudness()}">${l}</button>`).join('')}</div></div>`;
 function beep() {
-  navigator.vibrate?.([250, 120, 250]);
-  if (audio) [0, .25].forEach(t => { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = t ? 1319 : 988; g.gain.value = .12; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .15); });
+  navigator.vibrate?.([250, 120, 250]); const [, vol, at] = LOUD[loudness()];
+  if (audio) at.forEach((t, i) => { const o = audio.createOscillator(), g = audio.createGain(); o.type = 'square'; o.frequency.value = i % 2 ? 1319 : 988; g.gain.value = vol; o.connect(g).connect(audio.destination); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + .15); });
 }
 function jingle(notes, len, vol = .09) {
   if (audio) notes.forEach((f, i) => { const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * len, end = t + len * (i === notes.length - 1 ? 4 : .9); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0, end); o.connect(g).connect(audio.destination); o.start(t); o.stop(end); });
@@ -1461,6 +1465,7 @@ const ACT = {
     if (!a.entries.some(x => x.sets.length || x.done || x.note) && !a.note) { state.active = null; ui.day = a.date; }
     save(); render(true); toast('Workout unticked');
   },
+  loud: d => { unlockAudio(); try { localStorage.setItem(BEEP, d.v); } catch { /* it stays as it was */ } render(); beep(); },
   testlevel: () => { unlockAudio(); levelUp(true); },
   mini: () => { unlockAudio(); test = null; const m = C.nextMini(state, today()); if (m) playMini(m); },
   play: () => { unlockAudio(); test = null; if (C.bossesWaiting(state)) playStage(C.nextStage(state, today())); },
