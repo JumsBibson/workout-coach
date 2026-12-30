@@ -193,6 +193,13 @@ OWN['trap-bar']=dict(f=[fr(43.6,6,(9,44),(11,46),(10,40),46),fr(40.6,6,(7.4,43.6
 def win(hy,up,elbow): d=fr(hy,6.4,(5.8,43.4),(6.4,hy-1.4),(13.4,hy-3.6));d.update(W=inv(-up[0],up[1]),E=inv(-elbow[0],elbow[1]));return d
 OWN['win']=dict(f=[win(38,(12,38.4),(11.8,32.8)),win(38.8,(13.4,28.4),(15,34.6)),win(37.6,(10.4,3.4),(11.6,17)),win(38.2,(10.4,4.6),(11.8,18))],front=1,pp=0)
 OWN['icewin']=dict(f=[dict(q,ice=1) for q in OWN['win']['f']],front=1,pp=0)
+# Hooray: fists clenched low, then a leap with both of them straight up and one heel kicked back. The arm raise for warm-ups keeps its feet on the floor.
+def up(hy,legs,hands,elbow):
+    q=lambda n,x,y:{n:inv(-x,y),n+'2':inv(x,y)};(k,t),(k2,t2)=legs
+    return dict(q('H',2.6,hy),**q('S',6,hy-9),**q('E',*elbow),**q('W',*hands),D=[15.5,inv(0,hy-9)[1]-4.4],K=inv(-k[0],k[1]),F=inv(-t[0],t[1]),K2=inv(*k2),F2=inv(*t2))
+stood=lambda x,y:(((x,y),(x+.4,49.6)),)*2
+OWN['hooray']=dict(f=[up(40.4,stood(5.6,44),(11,33),(13,38)),up(38,stood(4.4,43),(15,24.6),(13.4,31.6)),up(36,(((3.6,42),(4,47.4)),((6.6,40.8),(8.6,45.2))),(11,8),(12,18.8))],front=1,pp=1)
+OWN['raise']=dict(f=[up(38,stood(4.4,43),(11.4,40.4),(11,34.6)),up(38,stood(4.4,43),(17,24.6),(14.4,27)),up(38,stood(4.4,43),(11,9.4),(12.4,20))],front=1,pp=1)
 if __name__=='__main__':
     J=dict(json.load(open('moves.json')),**OWN);only=sys.argv[3].split(',') if len(sys.argv)>3 else None;jobs=[(g,k) for g in('man','fem') for k in J if not only or k in only]
     for g,k in jobs[int(sys.argv[1])::int(sys.argv[2])]:

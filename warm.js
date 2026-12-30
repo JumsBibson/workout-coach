@@ -5,7 +5,7 @@ const M = (pose, name, amount, tip, avoid = '', needs = []) => ({ pose, name, am
 export const WARM = {
   walk: M('stroll', 'Walk or march', '2 minutes', 'Brisk enough to feel warmer, easy enough to talk'),
   jacks: M('jacks', 'Jumping jacks', '1 minute', 'Land softly. Step side to side if you’d rather not jump', 'kbsha'),
-  arms: M('hooray', 'Arm raises', '10 slow', 'Reach forward and overhead, then lower. Go only as high as feels easy', 's'),
+  arms: M('raise', 'Arm raises', '10 slow', 'Reach forward and overhead, then lower. Go only as high as feels easy', 's'),
   blades: M('flex', 'Shoulder blade squeezes', '10', 'Elbows bent and out to the sides. Pull them back, hold for a second', 's'),
   turns: M('guard', 'Torso turns', '8 each side', 'Turn your chest slowly from side to side. Keep your hips still', 'bc'),
   apart: M('pull-apart', 'Band pull-aparts', '12', 'Light band. Pull it to your chest and squeeze', 's', ['bands']),

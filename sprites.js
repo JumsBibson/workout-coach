@@ -450,6 +450,7 @@ Object.assign(POSES, {
   'st-side': [
     { S: [12, 13], S2: [19, 13], H: [14, 20], H2: [18, 20], D: [16, 8], K: [13, 25], K2: [19, 25], F: [13, 29], F2: [19, 29], E: [10, 9], W: [12, 4], E2: [23, 17], W2: [19, 20] },
     { S: [15, 12], S2: [21, 16], H: [14, 20], H2: [18, 20], D: [22, 10], K: [13, 25], K2: [19, 25], F: [13, 29], F2: [19, 29], E: [16, 6], W: [22, 2], E2: [25, 19], W2: [20, 21] }] });
+POSES.raise = [front(both([9, 17], [9, 21])), front(both([10, 8], [11, 3]))]; // a slow arm raise, for warming up
 const proud = { E2: [23, 16], W2: [20, 19], bare: true };
 POSES.win = [front({ ...proud, E: [8, 17], W: [8, 21] }), front({ ...proud, E: [7, 15], W: [9, 10] }), front({ ...proud, E: [9, 8], W: [10, 2] }), front({ ...proud, E: [9, 9], W: [10, 3] })];
 POSES.icewin = POSES.win.map(f => ({ ...f, bare: true, ice: true })); // the same in hockey kit
@@ -491,7 +492,7 @@ POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ..
   front({ bare: true, ...turnRope(20), K: [12, 24], F: [13, 28], K2: [22, 22], F2: [20, 26] }), front({ bare: true, ...turnRope(20), K: [10, 22], F: [12, 26], K2: [20, 24], F2: [19, 28] }), front({ bare: true, ...turnRope(20), W: [20, 20], W2: [12, 20], K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping', 'keeper', 'barbell', 'climber', 'hockey', 'icewin', 'st-cross', 'st-side']);
+const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'raise', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping', 'keeper', 'barbell', 'climber', 'hockey', 'icewin', 'st-cross', 'st-side']);
 export const ICE = new Set(['hockey', 'icewin']); // these wear the hockey kit
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [
