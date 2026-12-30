@@ -70,12 +70,13 @@ const STEPS = [
   ['Type your email', 'Press “Sign in with my email” and use this email address.'],
   ['Type your code', 'We’ll email you a 6-digit code. Type it in and you’re ready to play. No password needed.'],
 ];
-// Kept plain on purpose: short, real text, no pictures, nothing hidden and few links. Junk filters mark down fancy emails from a new address.
+// Kept plain on purpose: short, real text, one small logo at most, nothing hidden and few links. Junk filters mark down fancy emails from a new address.
 const F = 'font-family:Arial,Helvetica,sans-serif;';
-const page = ({ title, intro, more = '', url, go, under, foot }) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
+const LOGO = '<img src="https://plusexp.com/site/mail/logo.png" width="116" height="36" alt="+EXP" style="display:block;border:0">'; // the sign-in code goes without it, as that one matters most
+const page = ({ logo, title, intro, more = '', url, go, under, foot }) => `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title></head>
 <body style="margin:0;padding:0;background:#ffffff"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:20px 12px">
 <table role="presentation" width="520" cellpadding="0" cellspacing="0" style="width:100%;max-width:520px;border:2px solid #1b1b2f">
-<tr><td bgcolor="#1b1b2f" style="${F}padding:16px 24px;font-size:26px;font-weight:bold;color:#ffcb3d">+EXP</td></tr>
+<tr><td bgcolor="#1b1b2f" style="${F}padding:16px 24px;font-size:26px;font-weight:bold;color:#ffcb3d">${logo ? LOGO : '+EXP'}</td></tr>
 <tr><td style="${F}padding:24px;font-size:16px;line-height:24px;color:#1b1b2f"><h1 style="margin:0 0 12px;font-size:22px;line-height:28px">${title}</h1><p style="margin:0 0 20px">${intro}</p>${more}${url ? `<table role="presentation" cellpadding="0" cellspacing="0"><tr><td bgcolor="#ffcb3d"><a href="${url}" style="${F}display:block;padding:14px 24px;font-size:18px;font-weight:bold;color:#1b1b2f;text-decoration:none">${go}</a></td></tr></table>` : ''}<p style="margin:20px 0 0">${under}</p></td></tr>
 <tr><td style="${F}padding:16px 24px;border-top:1px solid #cccccc;font-size:14px;line-height:21px;color:#555555">${foot}<br><a href="https://plusexp.com/privacy" style="color:#555555">Privacy</a></td></tr>
 </table></td></tr></table></body></html>`;
@@ -83,7 +84,7 @@ const INVITE_FOOT = ['Need help? Reply to this email.', 'Didn’t ask to join? R
 export function letter() {
   const step = ([h, t], i) => `<p style="margin:0 0 16px"><strong>${i + 1}. ${h}</strong><br>${t}</p>`;
   const intro = 'Thanks for signing up. Your training plan is ready to build, and the first boss is already waiting.';
-  return { subject: 'Your +EXP invite', html: page({ title: 'You’re in!', intro, more: STEPS.map(step).join(''), url: APP, go: 'Open +EXP', under: 'Or type app.plusexp.com into your phone.', foot: INVITE_FOOT.join('<br>') }),
+  return { subject: 'Your +EXP invite', html: page({ logo: true, title: 'You’re in!', intro, more: STEPS.map(step).join(''), url: APP, go: 'Open +EXP', under: 'Or type app.plusexp.com into your phone.', foot: INVITE_FOOT.join('<br>') }),
     text: `You’re in!\n\n${intro}\n\n${STEPS.map(([h, t], i) => `${i + 1}. ${h}\n   ${t}`).join('\n\n')}\n\nOpen +EXP: ${APP}\n\n${INVITE_FOOT.join('\n')}\nPrivacy: https://plusexp.com/privacy\n` };
 }
 export function codeLetter(code) {
@@ -93,6 +94,6 @@ export function codeLetter(code) {
 }
 export function passwordLetter(email, url) {
   const under = 'The link works once and runs out quickly, so use it soon. If it has stopped working, ask for a new one in the app.', foot = ['Didn’t ask for this? Ignore this email and nothing will change.', 'Need help? Reply to this email.'];
-  return { subject: 'Choose your +EXP password', html: page({ title: 'Choose your password', intro: `Press the button to choose a password for ${email.replace(/&/g, '&amp;')}. Then sign in to +EXP with it.`, url: url.replace(/&/g, '&amp;'), go: 'Choose password', under, foot: foot.join('<br>') }),
+  return { subject: 'Choose your +EXP password', html: page({ logo: true, title: 'Choose your password', intro: `Press the button to choose a password for ${email.replace(/&/g, '&amp;')}. Then sign in to +EXP with it.`, url: url.replace(/&/g, '&amp;'), go: 'Choose password', under, foot: foot.join('<br>') }),
     text: `Choose your password\n\nOpen this link to choose a password for ${email}. Then sign in to +EXP with it.\n\n${url}\n\n${under}\n\n${foot.join('\n')}\nPrivacy: https://plusexp.com/privacy\n` };
 }
