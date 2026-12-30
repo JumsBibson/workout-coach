@@ -1,7 +1,7 @@
 import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx, similar } from './program.js';
 import * as C from './coach.js';
 import { sprite, foeArt, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M, FITS, ROOMS, unlockedAt, nextUnlock } from './sprites.js';
-import { warmupFor } from './warm.js';
+import { cooldownFor, warmupFor } from './warm.js';
 import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText, ownPlan, ownProblem, OWN_MAX, OWN_EX, FOCUS_MAX, ANY_WEEK, MINI_EXP, BOSS_EXP, buildPlan } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
@@ -236,7 +236,7 @@ function planList(w, light, d, how) {
   return `<details data-keep="warm" ${ui.open?.warm ? 'open' : ''}><summary>Warm-up, about 5 minutes</summary><ul class="list">${warmList(w).map(m => warmRow(m, w)).join('')}</ul></details><ul class="list">${cycList(w, how).map((e, i) => {
     const t = C.targetFor(state, e), why = e.id !== plan[i].id ? `Instead of ${plan[i].name.toLowerCase()} today.` : t?.why || t?.note;
     return `<li class="item"><span class="fig">${sprite(e.id, w, state.look)}<span class="dim small">${n(e, i)}&times;${e.lo}-${e.hi}</span></span><span class="grow"><b>${esc(e.name)}</b><span class="${t ? '' : 'dim'}">${t ? C.setsText(e, t.sets.slice(0, n(e, i)), t.hi) : 'Add a recent weight to get a target'}</span>${why ? `<br><span class="dim small">${esc(why)}</span>` : ''}</span>${d ? markBtn(i, false, e.name, `data-w="${w}" data-d="${d}"`) : ''}</li>`;
-  }).join('')}</ul>${C.usual(state, w).some(e => !C.targetFor(state, e)) ? '<button class="btn" data-act="lifts">Enter my lifts</button>' : ''}`;
+  }).join('')}</ul>${coolBox(w)}${C.usual(state, w).some(e => !C.targetFor(state, e)) ? '<button class="btn" data-act="lifts">Enter my lifts</button>' : ''}`;
 }
 function upNext(d) {
   const n = nextTraining(d), w = C.planFor(state, n);
@@ -250,7 +250,7 @@ function viewToday() {
   let body;
   if (done) {
     body = `<ul class="list">${done.entries.map(en => { const e = entryEx(en); return e ? `<li class="item">${sprite(e.id, done.workout, state.look)}<span class="grow"><b>${esc(e.name)}</b><span>${en.sets.length ? C.setsText(e, en.sets) : en.done ? 'Done, no weight logged' : 'Not completed'}</span>${wrote(en.note)}<button class="link" data-act="jot" data-id="${done.id}" data-e="${en.id}" aria-label="${en.note ? 'Edit' : 'Add a'} note for ${esc(e.name)}">${en.note ? 'Edit note' : 'Add a note'}</button></span></li>` : ''; }).join('')}</ul>
-      ${done.note ? `<div class="card"><p>${esc(done.note)}</p></div>` : ''}<button class="btn" data-act="reopen" data-id="${done.id}">Edit this session</button>${done.entries.some(x => x.mark !== undefined) ? `<button class="btn" data-act="unmarkall" data-id="${done.id}">Undo mark complete</button>` : ''}${upNext(d)}`;
+      ${done.note ? `<div class="card"><p>${esc(done.note)}</p></div>` : ''}${d === t ? `<div class="card">${coolBox(w)}</div>` : ''}<button class="btn" data-act="reopen" data-id="${done.id}">Edit this session</button>${done.entries.some(x => x.mark !== undefined) ? `<button class="btn" data-act="unmarkall" data-id="${done.id}">Undo mark complete</button>` : ''}${upNext(d)}`;
   } else if (p) {
     const label = d === t ? 'Start session' : d > t ? 'Do it today instead' : `Log it for ${C.longDate(d).slice(0, -5)}`;
     body = `<button class="btn main" data-s="${w}" data-act="start" data-w="${w}" data-d="${d > t ? t : d}">${label}</button>
@@ -276,7 +276,7 @@ const noteBox = e => `<label>Reminder for every time<input data-note="${e.id}" m
 // The movement warm-up, shown once at the start of a session. `warm` holds the moves ticked so far, or true once it is over.
 const warmList = w => { const me = state.me?.place ? state.me : null; return warmupFor(w, me ? kitOf(me) : new Set(['bands']), me ? sparing(me) : []); };
 const warming = a => !a.prior && a.warm !== true && a.date === today() && !a.entries.some(x => x.sets.length || x.done);
-const warmRow = (m, w, tick = '') => `<li class="${tick ? 'pair' : 'item'}">${tick ? '<div class="item">' : ''}${sprite(m.pose, w, state.look, 48)}<span class="grow"><b>${m.name}</b><span>${m.amount}</span><br><span class="dim small">${m.tip}</span></span>${tick ? '</div>' + tick : ''}</li>`;
+const warmRow = (m, w, tick = '', size = 48) => `<li class="${tick ? 'pair' : 'item'}">${tick ? '<div class="item">' : ''}${sprite(m.pose, w, state.look, size)}<span class="grow"><b>${m.name}</b><span>${m.amount}</span><br><span class="dim small">${m.tip}</span></span>${tick ? '</div>' + tick : ''}</li>`;
 function warmCard(a) {
   const did = Array.isArray(a.warm) ? a.warm : [];
   return `<section class="card lift"><h2>Warm up</h2><p class="dim">About 5 minutes. Keep it easy, and leave out anything that hurts.</p>
@@ -284,6 +284,16 @@ function warmCard(a) {
     <button class="btn main" data-act="warmdone">${did.length ? 'Start lifting' : 'Skip the warm-up'}</button></section>`;
 }
 // Only for the first two lifts, and only until the first set is logged.
+// The cool-down, once every set is done. `cool` holds the stretches ticked so far.
+const coolList = w => cooldownFor(w, state.me?.place ? sparing(state.me) : []);
+const cooling = a => !a.prior && a.date === today();
+const coolBox = w => `<details data-keep="cool" ${ui.open?.cool ? 'open' : ''}><summary>Cool-down and stretches, about 6 minutes</summary><ul class="list">${coolList(w).map(m => warmRow(m, w, '', 80)).join('')}</ul></details>`;
+function coolCard(a) {
+  const did = a.cool || [], all = coolList(a.workout).every(m => did.includes(m.id));
+  return `<section class="card lift"><h2>${all ? 'All stretched' : 'That’s every set. Now cool down'}</h2><p class="dim">${all ? 'Finish to save the session and set your next targets.' : 'About 6 minutes, while your muscles are warm. Ease into each stretch and hold it. It should pull a little, never hurt.'}</p>
+    <ul class="list">${coolList(a.workout).map(m => { const on = did.includes(m.id); return warmRow(m, a.workout, `<button class="tick" role="checkbox" aria-checked="${on}" aria-label="${m.name} done" data-act="cooltick" data-id="${m.id}">${tickBox(on)}</button>`, 80); }).join('')}</ul>
+    <button class="btn ${did.length ? 'main' : ''}" data-act="finish">${did.length ? 'Finish session' : 'Skip and finish session'}</button></section>`;
+}
 function warmHtml(e, w) {
   const a = state.active, list = C.warmups(e, w, a.cur === 0);
   if (!list.length) return '';
@@ -339,7 +349,8 @@ function viewSession() {
       ${ui.edit == null ? '<button class="btn" data-act="change">Change exercise</button>' : ''}${ui.edit == null ? everyTime(e, base) : ''}
       ${state.notes[e.id] ? '' : noteBox(e)}${howTo(e, state.me?.level === 'fresh')}
     </section>`;
-  } else card = `<section class="card lift"><h2>That's every set</h2><p>Finish to save the session and set your next targets.</p></section>`;
+  } else if (cooling(a)) card = coolCard(a);
+  else card = `<section class="card lift"><h2>That's every set</h2><p>Finish to save the session and set your next targets.</p></section>`;
   return `<div class="stack" data-s="${a.workout}">
     <div class="row between"><div><p class="dim">${dayName(a.date)}${a.light ? ', lighter week' : a.easy ? ', easier session' : ''}</p><h1>${sName(a.workout, a)}</h1></div><span class="count">${got}/${total}</span></div>
     ${bar(got, total)}
@@ -349,7 +360,8 @@ function viewSession() {
     ${activities(a.date)}
     <label>Session note<textarea id="note" rows="2" maxlength="500">${esc(a.note)}</textarea></label>
     ${i >= 0 ? '<button class="btn" data-act="markall">Mark workout complete</button>' : ''}
-    <button class="btn ${i < 0 ? 'main' : ''}" data-act="finish">Finish session</button>
+    ${i < 0 || !cooling(a) || warming(a) ? '' : `<div class="card">${coolBox(a.workout)}</div>`}
+    ${i < 0 && cooling(a) && !warming(a) ? '' : `<button class="btn ${i < 0 ? 'main' : ''}" data-act="finish">Finish session</button>`}
     <button class="link" data-act="discard">${a.prior ? 'Discard changes' : 'Discard session'}</button>
   </div>`;
 }
@@ -1443,6 +1455,7 @@ const ACT = {
     if (warmList(a.workout).every(m => a.warm.includes(m.id))) { a.warm = true; ui.doneMsg = ['Warmed up', 'Your first lift is ready.']; }
     save(); render(a.warm === true);
   },
+  cooltick: d => { const a = state.active, did = a.cool || []; a.cool = did.includes(d.id) ? did.filter(x => x !== d.id) : [...did, d.id]; save(); render(); },
   warmdone: () => { state.active.warm = true; save(); render(true); },
   go: d => { state.active.warm = true; state.active.cur = +d.i; ui.edit = ui.doneMsg = ui.drop = null; save(); render(true); },
   rest: d => { const a = state.active; if (!a) return; a.restEnd = +d.n ? Math.max(a.restEnd, +d.n > 0 ? Date.now() : 0) + d.n * 1000 : null; if (+d.n > 0) beeped = false; save(); tick(); },

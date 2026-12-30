@@ -652,7 +652,8 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   if (isDate(p.deficitStart)) s.plan.deficitStart = p.deficitStart;
   if (Array.isArray(p.daily)) s.plan.daily = p.daily.filter(x => Array.isArray(x) && x.length === 2);
   if (!goodSession(raw.active)) s.active = null;
-  else if (s.active.warm !== true) { if (Array.isArray(s.active.warm)) s.active.warm = s.active.warm.filter(x => typeof x === 'string').slice(0, 20); else delete s.active.warm; }
+  else if (s.active.cool && !Array.isArray(s.active.cool)) delete s.active.cool;
+  if (s.active && s.active.warm !== true) { if (Array.isArray(s.active.warm)) s.active.warm = s.active.warm.filter(x => typeof x === 'string').slice(0, 20); else delete s.active.warm; }
   for (const x of [...s.sessions, ...(s.active ? [s.active] : [])]) { const own = cleanText(x.name, OWN_NAME); if (own) x.name = own; else delete x.name; }
   for (const x of [...s.sessions, ...(s.active ? [s.active] : [])]) for (const e of x.entries) if (typeof e.note === 'string' && e.note.trim()) e.note = e.note.slice(0, NOTE); else delete e.note;
   // Plans the app suggested before the cap could hold a fifth set.

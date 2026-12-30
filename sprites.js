@@ -418,6 +418,38 @@ Object.assign(POSES, {
   'iso-shoulder': [
     { S: [12, 14], H: [14, 22], D: [13, 9], K: [20, 22], F: [21, 29], E: [13, 19], W: [20, 14], kit: [['line', 18, 14, 22, 14, 'metal', 1]], behind: [['line', 1, 30, 1, 18, 'metal', 2], ['line', 1, 18, 5, 18, 'metal', 2], ['line', 5, 18, 20, 15, 'metal', 2], ['plate', 5, 18], ['line', 9, 12, 11, 24, 'pad', 2], ['rect', 10, 25, 9, 2, 'pad'], ['rect', 14, 27, 2, 4, 'metal2'], ['rect', 7, 30, 17, 1, 'metal2'], ['rect', 0, 30, 12, 1, 'metal2']] },
     { S: [12, 14], H: [14, 22], D: [13, 9], K: [20, 22], F: [21, 29], E: [17, 11], W: [20, 5], kit: [['line', 19, 5, 23, 5, 'metal', 1]], behind: [['line', 1, 30, 1, 18, 'metal', 2], ['line', 1, 18, 5, 13, 'metal', 2], ['line', 5, 13, 20, 6, 'metal', 2], ['plate', 5, 13], ['line', 9, 12, 11, 24, 'pad', 2], ['rect', 10, 25, 9, 2, 'pad'], ['rect', 14, 27, 2, 4, 'metal2'], ['rect', 7, 30, 17, 1, 'metal2'], ['rect', 0, 30, 12, 1, 'metal2']] }] });
+// Cool-down stretches: each eases in and out of the hold.
+Object.assign(POSES, {
+  'st-quad': [
+    { S: [13, 12], H: [13, 19], D: [14, 7], K: [12, 24], F: [3, 25], toe: [-1, -1], K2: [14, 24], F2: [14, 29], E: [9, 18], W: [3, 23], E2: [18, 14], W2: [22, 12], behind: [['rect', 23, 2, 1, 28, 'metal'], ['rect', 24, 2, 3, 28, 'metal2']] },
+    { S: [13, 12], H: [13, 19], D: [14, 7], K: [12, 24], F: [4, 20], toe: [-1, -1], K2: [14, 24], F2: [14, 29], E: [7, 15], W: [5, 18], E2: [18, 14], W2: [22, 12], behind: [['rect', 23, 2, 1, 28, 'metal'], ['rect', 24, 2, 3, 28, 'metal2']] }],
+  'st-ham': [
+    { S: [7, 19], H: [7, 27], D: [9, 15], K: [16, 27], F: [25, 27], toe: [0, -1], E: [11, 22], W: [15, 24], behind: [['rect', 1, 30, 30, 1, 'mat']] },
+    { S: [11, 21], H: [7, 27], D: [15, 17], K: [16, 27], F: [25, 27], toe: [0, -1], E: [16, 23], W: [22, 24], behind: [['rect', 1, 30, 30, 1, 'mat']] }],
+  'st-hip': [
+    { S: [13, 15], H: [13, 22], D: [14, 10], K: [19, 23], F: [20, 29], K2: [11, 28], F2: [5, 29], E: [15, 20], W: [19, 22], behind: [['rect', 1, 30, 30, 1, 'mat']] },
+    { S: [17, 16], H: [17, 23], D: [18, 11], K: [22, 24], F: [20, 29], K2: [11, 28], F2: [5, 29], E: [18, 21], W: [22, 22], behind: [['rect', 1, 30, 30, 1, 'mat']] }],
+  'st-calf': [
+    { S: [15, 13], H: [13, 19], D: [16, 8], K: [17, 24], F: [17, 29], K2: [9, 24], F2: [5, 29], E: [19, 14], W: [24, 13], behind: [['rect', 26, 2, 3, 28, 'metal2'], ['rect', 25, 2, 1, 28, 'metal']] },
+    { S: [18, 13], H: [14, 20], D: [20, 9], K: [19, 24], F: [17, 29], K2: [9, 25], F2: [5, 29], E: [20, 17], W: [24, 14], behind: [['rect', 26, 2, 3, 28, 'metal2'], ['rect', 25, 2, 1, 28, 'metal']] }],
+  'st-child': [
+    { S: [17, 22], H: [11, 22], D: [21, 22], face: 'prone', K: [15, 28], F: [7, 29], toe: [-1, 0], E: [23, 25], W: [28, 29], behind: [['rect', 1, 30, 30, 1, 'mat']] },
+    { S: [16, 25], H: [9, 24], D: [21, 27], face: 'prone', K: [15, 28], F: [7, 29], toe: [-1, 0], E: [22, 27], W: [28, 29], behind: [['rect', 1, 30, 30, 1, 'mat']] }],
+  'st-knees': [
+    { S: [9, 27], H: [16, 27], D: [4, 27], face: 'back', behind: [['rect', 1, 30, 30, 1, 'mat']], K: [18, 22], F: [23, 23], E: [12, 24], W: [17, 22] },
+    { S: [9, 27], H: [16, 26], D: [4, 27], face: 'back', behind: [['rect', 1, 30, 30, 1, 'mat']], K: [14, 21], F: [19, 20], E: [11, 23], W: [15, 21] }],
+  'st-chest': [
+    { S: [13, 12], H: [13, 19], D: [14, 7], K: [15, 24], F: [16, 29], K2: [12, 24], F2: [11, 29], E: [10, 15], W: [8, 13], E2: [14, 16], W2: [16, 20], behind: [['rect', 3, 2, 3, 28, 'metal2'], ['rect', 6, 2, 1, 28, 'metal']] },
+    { S: [16, 12], H: [16, 19], D: [18, 7], K: [18, 24], F: [19, 29], K2: [13, 24], F2: [11, 29], E: [12, 13], W: [8, 13], E2: [18, 17], W2: [20, 21], behind: [['rect', 3, 2, 3, 28, 'metal2'], ['rect', 6, 2, 1, 28, 'metal']] }],
+  'st-breathe': [
+    { S: [9, 27], H: [16, 27], D: [4, 27], face: 'back', behind: [['rect', 1, 30, 30, 1, 'mat']], K: [21, 22], F: [22, 29], E: [11, 25], W: [14, 25] },
+    { S: [9, 27], H: [16, 27], D: [4, 27], face: 'back', behind: [['rect', 1, 30, 30, 1, 'mat']], K: [21, 22], F: [22, 29], E: [11, 25], W: [14, 24] }],
+  'st-cross': [
+    { S: [12, 13], S2: [19, 13], H: [14, 20], H2: [18, 20], D: [16, 8], K: [13, 25], K2: [19, 25], F: [13, 29], F2: [19, 29], E: [15, 17], W: [20, 17], E2: [23, 17], W2: [19, 19] },
+    { S: [12, 13], S2: [19, 13], H: [14, 20], H2: [18, 20], D: [16, 8], K: [13, 25], K2: [19, 25], F: [13, 29], F2: [19, 29], E: [16, 15], W: [22, 14], E2: [22, 18], W2: [17, 15] }],
+  'st-side': [
+    { S: [12, 13], S2: [19, 13], H: [14, 20], H2: [18, 20], D: [16, 8], K: [13, 25], K2: [19, 25], F: [13, 29], F2: [19, 29], E: [10, 9], W: [12, 4], E2: [23, 17], W2: [19, 20] },
+    { S: [15, 12], S2: [21, 16], H: [14, 20], H2: [18, 20], D: [22, 10], K: [13, 25], K2: [19, 25], F: [13, 29], F2: [19, 29], E: [16, 6], W: [22, 2], E2: [25, 19], W2: [20, 21] }] });
 const proud = { E2: [23, 16], W2: [20, 19], bare: true };
 POSES.win = [front({ ...proud, E: [8, 17], W: [8, 21] }), front({ ...proud, E: [7, 15], W: [9, 10] }), front({ ...proud, E: [9, 8], W: [10, 2] }), front({ ...proud, E: [9, 9], W: [10, 3] })];
 POSES.icewin = POSES.win.map(f => ({ ...f, bare: true, ice: true })); // the same in hockey kit
@@ -459,7 +491,7 @@ POSES.skipping = [front({ bare: true, ...turnRope(20) }), front({ bare: true, ..
   front({ bare: true, ...turnRope(20), K: [12, 24], F: [13, 28], K2: [22, 22], F2: [20, 26] }), front({ bare: true, ...turnRope(20), K: [10, 22], F: [12, 26], K2: [20, 24], F2: [19, 28] }), front({ bare: true, ...turnRope(20), W: [20, 20], W2: [12, 20], K: [12, 24], K2: [20, 24], F: [14, 27], F2: [18, 27] })];
 POSES.hifive = POSES.highfive.map(f => ({ ...f, bare: true }));
 
-const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping', 'keeper', 'barbell', 'climber', 'hockey', 'icewin']);
+const FRONT = new Set(['gym', 'pec-fly', 'dance', 'hula', 'tramp', 'jacks', 'hooray', 'db-press', 'band-lateral', 'rear-fly', 'pull-apart', 'yoga', 'cheer', 'win', 'flex', 'hero', 'herolift', 'chef', 'lateral', 'ohp', 'pullup', 'skip', 'skipping', 'keeper', 'barbell', 'climber', 'hockey', 'icewin', 'st-cross', 'st-side']);
 export const ICE = new Set(['hockey', 'icewin']); // these wear the hockey kit
 const barbell = frames => frames.map(f => ({ ...f, kit: f.kit.map(k => k[0] === 'db' ? ['plate', k[1], k[2]] : k) }));
 Object.assign(POSES, { 'incline-bar': barbell(POSES['incline-db']), 'bar-row': barbell(POSES['db-row']), 'bar-curl': barbell(POSES.curl), nordic: [

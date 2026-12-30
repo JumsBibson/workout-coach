@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WARM, warmupFor } from '../warm.js';
+import { COOL, WARM, cooldownFor, warmupFor } from '../warm.js';
 import { KIT, SORE } from '../plan.js';
 import { LIB, NAMES } from '../program.js';
 import { SPRITES } from '../sprites.js';
@@ -23,4 +23,13 @@ test('leg days warm up the legs and upper days the shoulders', () => {
   const ids = w => warmupFor(w, new Set(['bands'])).map(m => m.id);
   for (const w of ['lowerA', 'lowerB', 'legs']) assert(ids(w).includes('squats') && ids(w).includes('swings') && !ids(w).includes('arms'));
   for (const w of ['upperA', 'upperB', 'push', 'pull']) assert(ids(w).includes('arms') && ids(w).includes('blades') && !ids(w).includes('squats'));
+});
+test('every workout ends with stretches for what it trained, and none for anywhere sore', () => {
+  const areas = Object.keys(SORE), ids = (w, sore) => cooldownFor(w, sore).map(m => m.id);
+  for (const w of Object.keys(NAMES)) for (let bits = 0; bits < 1 << areas.length; bits++) {
+    const sore = areas.filter((_, i) => bits >> i & 1), l = ids(w, sore); assert.equal(l[0], 'walk'); assert.equal(l.at(-1), 'breathe'); assert(l.length <= 6 && new Set(l).size === l.length);
+    for (const id of l) assert(![...COOL[id].avoid].some(a => sore.includes(a)), `${id} with sore ${sore}`); if (sore.length < 2) assert(l.length >= 4, `${w} ${sore}`);
+  }
+  for (const w of ['lowerA', 'lowerB', 'legs']) assert(ids(w).includes('quad') && ids(w).includes('ham')); for (const w of ['upperA', 'upperB', 'push', 'pull']) assert(ids(w).includes('chest') && !ids(w).includes('quad'));
+  for (const [id, m] of Object.entries(COOL)) assert(SPRITES.includes(m.pose) && m.name && m.amount && m.tip && [...m.avoid].every(a => SORE[a]), id);
 });
