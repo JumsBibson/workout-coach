@@ -47,3 +47,15 @@ test('beating a lift and doing the cool-down both count, and two phones keep the
 test('sign-up asks for a number only when there are no days', () => {
   const a = { mode: 'moves', sports: ['gym'], sportDays: {}, times: 5 }; assert.equal(P.cleanAnswers(a).times, 5); assert.equal(P.cleanAnswers({ ...a, times: 12 }).times, undefined); assert.equal(P.cleanAnswers({ ...a, mode: 'full' }).times, undefined);
 });
+test('quests fit the goal, with one from the menu for people who cook from it', t => {
+  reset(t); const goalOf = { lose: 1, build: 1, strong: 1, fit: 1 }; for (const goal of Object.keys(goalOf)) for (let w = 0; w < 12; w++) for (const cook of [false, true]) {
+    useProgram(null); const m = C.addDays(MON, w * 7), s = Object.assign(C.emptyState(), { me: { goal }, sports: ['pilates', 'football'], act: { pilates: { '2027-01-05': true } }, sessions: [{ id: 'a', date: '2027-01-06', workout: 'upperA', done: true, note: '', entries: [] }], cooked: cook ? { '2027-01-05:dinner': 'dal' } : {} }), q = S.sideQuests(s, m).open;
+    assert.equal(q.length, 3); assert.ok(q[0].goal, `${goal} ${w}: ${q.map(x => x.id)}`); assert.equal(q.filter(x => x.meal).length, cook ? 1 : 0, `${goal} ${w} ${cook}`); assert.ok(q.filter(x => x.id.startsWith('twice:')).length < 2);
+    const was = q.map(x => x.id).sort(); S.take(s, q[1].id, m); const now = S.sideQuests(s, m); assert.deepEqual([...now.taken, ...now.open].map(x => x.id).sort(), was, 'taking one leaves the others alone');
+  }
+});
+test('meals ticked as made count towards the menu quests', t => {
+  reset(t); const s = free({ cooked: { '2027-01-05:dinner': 'dal' }, side: { [MON]: { dinners: 0, recipe: 0 } } }), n = () => S.sideQuests(s, day(4)).taken.map(x => x.n); Object.assign(s.cooked, { [`${day(0)}:dinner`]: 'dal', [`${day(1)}:lunch`]: 'dal' }); assert.deepEqual(n(), [1, 0]);
+  Object.assign(s.cooked, { [`${day(2)}:dinner`]: 'steakwedge', [`${day(3)}:dinner`]: 'dal' }); assert.deepEqual(n(), [3, 1]); assert.deepEqual(C.validate({ ...JSON.parse(JSON.stringify(s)), cooked: { ...s.cooked, x: 'dal', [`${day(4)}:tea`]: 'dal', [`${day(4)}:lunch`]: 'nope' } }).cooked, s.cooked);
+  const b = structuredClone(s); b.cooked = {}; assert.ok(C.loses(s, b)); assert.deepEqual(C.merge(b, s).cooked, s.cooked);
+});

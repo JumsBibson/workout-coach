@@ -1,4 +1,5 @@
 [
+  { "v": 110, "new": ["Side quests now match your goal, with new ones for cooking from the menu", "Press “I made this” on a meal to keep track of what you’ve cooked"] },
   { "v": 109, "new": ["No set days? Pick how many times a week you’ll train and hit it to level up", "Side quests: take on one or two extras a week and earn coins"] },
   { "v": 108, "new": ["From Monday the menu stays the same all week, so you can shop once", "Log something extra and you get a training snack instead of different meals"] },
   { "v": 107, "new": ["A cool-down with stretches after every workout, picked to suit what you trained"] },
