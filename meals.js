@@ -1,7 +1,7 @@
 // Weekly meal plan. Reads the training calendar, sets each day's calories, picks meals that suit it,
 // then sizes the portions. All weights are raw or dry unless the name says otherwise.
 import { PROGRAM, WEEK } from './program.js';
-import { parse, planFor, monday, addDays, activitiesOn, daysBetween, teamDamage, anyDay } from './coach.js';
+import { parse, planFor, monday, addDays, activitiesOn, daysBetween, teamDamage, anyDay, didActivity, WHOLE_WEEKS } from './coach.js';
 import { SPORTS, cleanText, ANY_WEEK } from './plan.js';
 
 // name, kcal and protein per 100 g, aisle, contains, [unit name, grams each]
@@ -136,7 +136,10 @@ const cleanSwaps = o => Object.fromEntries(Object.entries(o && typeof o === 'obj
 // Favourites are { recipe: 'since' } or { recipe: 'since/until' }. They count from the day after, so today's menu never changes under you.
 const cleanFavs = o => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([id, v]) => MEALS.some(m => m.id === id) && /^\d{4}-\d\d-\d\d(\/\d{4}-\d\d-\d\d)?$/.test(v)));
 export const isFav = (food, id) => !!food.favs[id] && !food.favs[id].includes('/');
-const likedOn = (favs, id, d) => { const [from, to] = favs?.[id]?.split('/') || []; return !!from && from < d && (!to || d <= to); };
+// The menu is set for the whole week, so one shop covers it: logging something, moving a workout or starring a recipe never changes it.
+// Weeks before this began stay as people saw them.
+export const settled = d => monday(d) >= WHOLE_WEEKS;
+const likedOn = (favs, id, day) => { const d = settled(day) ? monday(day) : day, [from, to] = favs?.[id]?.split('/') || []; return !!from && from < d && (!to || d <= to); };
 export function setFav(food, id, on, today) {
   const was = food.favs[id]?.split('/');
   if (on) food.favs[id] = was?.[1] === today ? was[0] : today; // changed their mind the same day
@@ -168,7 +171,9 @@ const KIND = {
   rest: { fit: 'l', mult: .93, title: 'Rest day', why: 'Fewer carbs, same protein so you recover.' },
 };
 const liftKind = w => !PROGRAM[w] && !/^(upper|lower|full|push|pull|legs)/.test(w) ? null : /^(lower|legs)/.test(w) ? 'lower' : w.startsWith('full') ? 'full' : 'upper';
+const planned = (state, date) => state.sports.filter(a => state.sportDays?.[a]?.includes(parse(date).getDay()));
 export function dayKind(state, date) {
+  if (settled(date)) { const lift = !(state.planFrom && date < state.planFrom) && liftKind(WEEK[parse(date).getDay()]), acts = planned(state, date); return lift || (acts.some(a => SPORTS[a].hard) ? 'sport' : acts.length ? 'easy' : 'rest'); }
   const w = state.sessions.find(s => s.done && s.date === date)?.workout || planFor(state, date), acts = activitiesOn(state, date);
   return (w !== 'rest' && liftKind(w)) || (acts.some(a => SPORTS[a].hard) ? 'sport' : acts.length ? 'easy' : 'rest');
 }
@@ -224,8 +229,36 @@ export const mateTarget = (mate, date) => { const told = mateDay(mate, date); if
 
 export function dayTarget(state, date) {
   const b = baseTargets(state), kind = dayKind(state, date), k = KIND[kind], early = !!state.plan.deficitStart && date < state.plan.deficitStart;
-  const acts = activitiesOn(state, date), hard = acts.find(a => SPORTS[a].hard), name = SPORTS[hard || acts[0]]?.name, extra = hard && kind !== 'sport' ? .04 : 0;
+  const acts = settled(date) ? planned(state, date) : activitiesOn(state, date), hard = acts.find(a => SPORTS[a].hard), name = SPORTS[hard || acts[0]]?.name, extra = hard && kind !== 'sport' ? .04 : 0;
+  if (settled(date) && anyDay(state)) return { ...k, fit: 'm', title: 'Your everyday menu', why: 'The same whether you train or not. Log an activity to get a training snack.', kcal: Math.round((b.kcal * k.mult / balance(state) + (early ? 500 : 0)) / 10) * 10, protein: b.protein, early };
   return { ...k, title: k.title || `${name} day`, why: extra ? `${k.why} A bit more for ${name.toLowerCase()} too.` : k.why, fit: early && k.fit === 'l' ? 'm' : k.fit, kcal: Math.round((b.kcal * (k.mult / balance(state) + extra) + (early ? 500 : 0)) / 10) * 10, protein: b.protein, early };
+}
+
+/* ---------- training snacks ---------- */
+// The week's meals already cover the usual days. Anything more than that earns a snack instead of a different menu.
+// They are things that keep, and the first item makes up the calories.
+const SNACKS = [['Rice cakes with peanut butter', 'cakes', { pb: 18 }, 'Spread it on.'], ['Oat protein shake', 'oats', { whey: 25 }, 'Blend with cold water.'], ['Apple and almonds', 'almonds', { apple: 150 }, 'Nothing to make.'], ['Rice cakes and an apple', 'cakes', { apple: 150 }, 'Nothing to make.']];
+function snackOf(state, date, hard) {
+  const no = new Set([...BANNED[state.food.diet], ...state.food.avoid]), list = SNACKS.filter(([, k, o]) => [k, ...Object.keys(o)].every(x => !FOOD[x].has.some(h => no.has(h))));
+  const [name, main, others, how] = list[Math.round(Date.parse(monday(date)) / 6048e5) % list.length], aim = baseTargets(state).kcal * (hard ? .1 : .05);
+  const size = (k, g) => { const step = FOOD[k].unit?.[1] || 5; return { k, g: Math.max(step, Math.round(g / step) * step) }; }, rest = Object.entries(others).map(([k, g]) => size(k, g * aim / 250)), sum = (l, f) => l.reduce((n, x) => n + FOOD[x.k][f] * x.g / 100, 0);
+  const items = [size(main, (aim - sum(rest, 'kcal')) / FOOD[main].kcal * 100), ...rest]; return { name, how, items, kcal: sum(items, 'kcal'), prot: sum(items, 'prot') };
+}
+// What was done on this day beyond the week's plan: the names, and whether any of it was hard. Something moved from another day is not extra.
+function beyond(state, date) {
+  const m = monday(date), so = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => d <= date), out = [];
+  for (const id of Object.keys(state.act || {})) if (SPORTS[id] && didActivity(state, id, date) && so.filter(d => didActivity(state, id, d)).length > (state.sports.includes(id) && state.sportDays?.[id]?.length || 0)) out.push(id);
+  const lifts = state.sessions.filter(s => s.done && so.includes(s.date)).length, lift = state.sessions.some(s => s.done && s.date === date) && lifts > WEEK.filter(w => liftKind(w)).length;
+  return { names: [...(lift ? ['an extra workout'] : []), ...out.map(id => SPORTS[id].name.toLowerCase())], hard: lift || out.some(id => SPORTS[id].hard) };
+}
+export function snackFor(state, date) {
+  if (!settled(date)) return null; const x = beyond(state, date); return x.names.length ? { ...snackOf(state, date, x.hard), after: x.names.join(' and ') } : null;
+}
+// With no usual days, a normal week's worth goes on the shopping list from the start.
+export function snacksToBuy(state, from) {
+  if (!settled(from) || !anyDay(state) || !state.sports.length) return null;
+  const m = monday(from), had = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => d < from && beyond(state, d).names.length).length, n = ANY_WEEK - had;
+  return n > 0 ? { n, ...snackOf(state, from, state.sports.some(a => SPORTS[a].hard)) } : null;
 }
 
 function pick(state, date) { // a week's choices: suit the day, then least used, rotating week to week
@@ -301,6 +334,7 @@ export function amount(k, g) {
 export function shopping(state, from) { // from the given day to the end of its week
   const need = {}, aisles = {};
   for (let d = from; monday(d) === monday(from); d = addDays(d, 1)) { const p = dayPlan(state, d); for (const m of [...p.meals, ...(p.mate?.meals || [])]) for (const x of m.items) need[x.k] = (need[x.k] || 0) + x.g; }
+  const extra = snacksToBuy(state, from); for (const x of extra?.items || []) need[x.k] = (need[x.k] || 0) + x.g * extra.n;
   for (const [k, g] of Object.entries(need)) (aisles[FOOD[k].aisle] ||= []).push({ k, text: amount(k, FOOD[k].unit ? g : g < 100 ? g : Math.ceil(g / 10) * 10) });
   return ['Fruit and veg', 'Meat and fish', 'Dairy and eggs', 'Bakery', 'Frozen', 'Cupboard'].filter(a => aisles[a]).map(a => [a, aisles[a]]);
 }

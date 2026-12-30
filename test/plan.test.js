@@ -133,7 +133,7 @@ test('activities with no days: any three fill the week, and a plan with days wor
   const a = A({ mode: 'moves', level: null, place: null, days: [], sports: ['gym', 'pilates'], sportDays: {} }), s = C.emptyState();
   Object.assign(s, { me: a, program: P.buildPlan(a), planFrom: '2027-01-04', sports: a.sports, sportDays: a.sportDays, onboarded: true }); useProgram(s.program);
   assert.ok(C.anyDay(s)); assert.match(P.reasons(a).join(' '), /any 3 activities/i); assert.deepEqual(C.weekProgress(s, '2027-01-04'), { done: 0, total: 3, full: false });
-  const rest = F.dayTarget(s, '2027-01-05').kcal; s.act = { gym: { '2027-01-05': true, '2027-01-10': true }, pilates: {} }; assert.ok(F.dayTarget(s, '2027-01-05').kcal > rest); assert.equal(C.progress(s).level, 1);
+  const rest = F.dayTarget(s, '2027-01-05').kcal; assert.equal(F.snackFor(s, '2027-01-05'), null); s.act = { gym: { '2027-01-05': true, '2027-01-10': true }, pilates: {} }; assert.equal(F.dayTarget(s, '2027-01-05').kcal, rest); assert.ok(F.snackFor(s, '2027-01-05').kcal > 100); assert.equal(C.progress(s).level, 1);
   s.act.pilates['2027-01-05'] = true; assert.equal(C.progress(s).level, 2); assert.equal(C.nextStage(s, '2027-01-10').week, '2027-01-04');
   assert.equal(C.weekProgress({ ...s, planFrom: '2027-01-10' }, '2027-01-10').total, 1); // joined on a Sunday
   assert.equal(C.remindersFor(s, new Date(2027, 0, 11), '07:00').length, 0);

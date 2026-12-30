@@ -12,7 +12,7 @@ test('calories follow the workout and average out to the plan', () => {
   const avg = days('2027-01-04', 7).reduce((n, d) => n + k(d), 0) / 7;
   assert.ok(avg >= 2100 && avg <= 2200, avg);
   assert.equal(F.dayTarget(s, '2026-12-28').early, true);
-  s.act.pilates = { '2027-01-06': true }; assert.equal(F.dayKind(s, '2027-01-06'), 'easy'); assert.equal(F.dayTarget(s, '2027-01-06').title, 'Pilates day');
+  s.act.pilates = { '2027-01-06': true }; assert.equal(F.dayKind(s, '2027-01-06'), 'rest', 'logging never changes the menu'); s.act.pilates = { '2026-12-30': true }; assert.equal(F.dayKind(s, '2026-12-30'), 'easy', 'earlier weeks stay as they were');
 });
 test('eight weeks of plans land close to target', () => {
   const s = base();
@@ -88,4 +88,23 @@ test('each phone shows the partner the same portions the partner sees', () => {
   a.mate.slots = b.mate.slots = ['lunch', 'dinner']; b.food.diet = 'fish';
   for (let i = 0; i < 2; i++) { const s = [F.mateShare(a, t), F.mateShare(b, t)]; assert.ok(s[0].length < 7000, s[0].length); b.mate = F.readShare(s[0], ia); a.mate = F.readShare(s[1], ib); } same('live, two meals');
   assert.equal(F.cleanMate({ ...a.mate, days: ['x', [[1]]] }).days, null); assert.ok(F.mateLink(a, 'https://x/', ia, t).length < 1500);
+});
+
+test('the week is set: nothing logged, moved or starred changes the menu, and the first shop covers it', async () => {
+  const P = await import('../program.js'), W = days('2027-01-04', 7), menu = s => W.map(d => F.dayPlan(s, d).meals.map(m => [m.id, m.items])), list = (s, d = W[0]) => new Map(F.shopping(s, d).flatMap(a => a[1]).map(x => [x.k, x.text]));
+  const s = base(), was = structuredClone(menu(s)); s.sports = ['football', 'pilates']; s.overrides = { [W[2]]: 'upperA', [W[0]]: 'rest' }; s.act = { football: { [W[2]]: true } }; s.sessions = [{ id: 'a', date: W[2], workout: 'upperA', done: true, entries: [] }]; F.setFav(s.food, 'steakwedge', true, W[1]); assert.deepEqual(menu(s), was);
+  assert.ok(F.snackFor(s, W[2]).kcal > 150, 'football was extra'); assert.match(F.snackFor(s, W[2]).after, /^football$/, 'the moved workout was not'); assert.equal(F.snacksToBuy(s, W[0]), null);
+  s.sportDays = { football: [6] }; assert.equal(F.snackFor(s, W[2]), null, 'Saturday’s football done early is already in the menu'); s.act.football[W[5]] = true; assert.ok(F.snackFor(s, W[5])); assert.equal(F.snackFor(s, '2026-12-30'), null);
+  P.useProgram({ ex: {}, week: Array(7).fill('rest') }); try {
+    const a = Object.assign(base(), { program: { ex: {}, week: Array(7).fill('rest') }, sports: ['gym', 'yoga'], sportDays: {}, act: {} }), m = structuredClone(menu(a)), bought = list(a), b = F.snacksToBuy(a, W[0]); assert.equal(b.n, 3); assert.ok(b.items.every(i => bought.has(i.k)));
+    a.act = { gym: { [W[1]]: true, [W[3]]: true }, yoga: { [W[5]]: true } }; assert.deepEqual(menu(a), m); assert.deepEqual(list(a), bought); assert.equal(F.snacksToBuy(a, W[2]).n, 2); assert.equal(F.snacksToBuy(a, W[6]), null);
+    assert.ok(F.snackFor(a, W[1]).kcal > F.snackFor(a, W[5]).kcal * 1.4, 'more after the gym than yoga'); const kcal = W.reduce((n, d) => n + F.dayTarget(a, d).kcal + (F.snackFor(a, d)?.kcal || 0), 0) / 7; assert.ok(Math.abs(kcal - 2150) < 60, `${kcal}`);
+  } finally { P.useProgram(null); }
+});
+test('training snacks suit every diet and stay close to their size', async () => {
+  const P = await import('../program.js'); P.useProgram({ ex: {}, week: Array(7).fill('rest') });
+  try { for (const diet of Object.keys(F.DIETS)) for (const avoid of [[], ['nuts'], ['gluten', 'dairy'], Object.keys(F.AVOID)]) for (const kcal of [1500, 2400, 3600]) for (const w of [0, 7, 14, 21]) for (const id of ['gym', 'yoga']) {
+    const d = C.addDays('2027-01-05', w), s = Object.assign(base(), { sports: [id], sportDays: {}, act: { [id]: { [d]: true } }, food: F.cleanFood({ diet, avoid, kcal }) }), x = F.snackFor(s, d), aim = kcal * (id === 'gym' ? .1 : .05); assert.ok(Math.abs(x.kcal - aim) < 45, `${x.name} ${x.kcal | 0} for ${aim}`);
+    const ks = x.items.map(i => i.k); if (avoid.includes('nuts')) assert.ok(!ks.includes('pb') && !ks.includes('almonds')); if (diet === 'vegan' || avoid.includes('dairy')) assert.ok(!ks.includes('whey')); if (avoid.includes('gluten')) assert.ok(!ks.includes('oats'));
+  } } finally { P.useProgram(null); }
 });

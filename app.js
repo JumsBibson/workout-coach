@@ -174,11 +174,11 @@ function alerts() {
 const wrote = t => t ? `<span class="wrote">${esc(t)}</span>` : '';
 const activities = d => {
   if (d > today() || C.beforeStart(state, d)) return '';
-  const [pal, side] = partner();
+  const [pal, side] = partner(), snack = F.snackFor(state, d);
   return state.sports.map(id => {
     const on = C.didActivity(state, id, d), n = C.activityInWeek(state, id, d), due = state.sportDays[id]?.includes(C.parse(d).getDay());
     return `<button class="check" role="checkbox" aria-checked="${on}" data-act="activity" data-id="${id}" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>${SPORTS[id].name}</b><span class="dim">${on ? 'Done' : due ? 'On your plan' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${id === 'pilates' ? sprite('teaser', 'upperA', state.look, 48) + sprite('teaser', side, pal, 48, true) : sprite(poseOf(id), 'upperA', state.look, 56)}</span></button>${on ? `<label class="jot">What did you do?<textarea rows="2" maxlength="${C.NOTE}" data-actnote="${id}" data-d="${d}" placeholder="How long, how far, how it felt">${esc(C.activityNote(state, id, d))}</textarea></label>` : ''}`;
-  }).join('');
+  }).join('') + (snack ? `<button class="link" data-act="tab" data-t="meals">Training snack: about ${Math.round(snack.kcal / 10) * 10} kcal</button>` : '');
 };
 // A workout whose day went by. It asks once for each, on this phone.
 const ASKED = 'workout-coach:missed';
@@ -522,23 +522,24 @@ function viewMeals() {
   const d = ui.day, t = today(), pl = F.dayPlan(state, d), g = pl.target, b = F.baseTargets(state), food = state.food, m = C.monday(d), mate = state.mate;
   const kinds = [...Array(7)].map((_, i) => F.dayKind(state, C.addDays(m, i))), n = k => kinds.filter(x => x === k).length;
   const summary = [[n('lower'), 'leg day'], [n('upper'), 'upper body day'], [n('full'), 'full body day'], [n('sport') + n('easy'), 'activity day'], [n('rest'), 'rest day']].filter(x => x[0]).map(([c, l]) => `${c} ${l}${c > 1 ? 's' : ''}`).join(', ');
-  const from = shopFrom(), list = F.shopping(state, from), short = g.protein - pl.prot;
+  const from = shopFrom(), list = F.shopping(state, from), snack = F.snackFor(state, d), buy = F.snacksToBuy(state, from), short = g.protein - pl.prot;
   return `<div class="stack"><h1>Meals</h1>
-    <div class="card row">${sprite('chef', 'chef', state.look, 96)}<div class="grow"><h2>This week's menu</h2><p>${C.anyDay(state) ? 'Tick off an activity and that day gets more food to match.' : `${summary}. Meals are matched to your week.`}</p></div></div>
+    <div class="card row">${sprite('chef', 'chef', state.look, 96)}<div class="grow"><h2>This week's menu</h2><p>${F.settled(d) ? `${C.anyDay(state) ? '' : `${summary}. `}It’s set for the whole week, so you can shop once. ${C.anyDay(state) ? 'Log an activity' : 'Log something extra'} and you get a training snack to add.` : C.anyDay(state) ? 'Tick off an activity and that day gets more food to match.' : `${summary}. Meals are matched to your week.`}</p></div></div>
     <div class="card"><h2>${mate ? `Cooking for you and ${esc(mate.name)}` : 'Cook for two'}</h2><p class="dim">${mate ? `Sharing ${mate.slots.map(s => F.SLOTS[s].toLowerCase()).join(', ')}. Same meals, with portions for each of you.` : 'Add your partner and every meal shows how much to cook and what each of you gets.'}</p><button class="btn" data-act="tab" data-t="mate">${mate ? 'Partner settings' : 'Add my partner'}</button></div>
     <div class="row between"><button class="link" data-act="day" data-d="${C.addDays(d, -7)}">Previous week</button>${d !== t ? `<button class="link" data-act="day" data-d="${t}">Today</button>` : ''}<button class="link" data-act="day" data-d="${C.addDays(d, 7)}">Next week</button></div>
     ${weekStrip()}
     <div><p class="dim">${dayName(d)}</p><h2>${g.title}</h2><p>${g.why}</p></div>
-    <div class="card macro"><p><b>${Math.round(pl.kcal / 10) * 10}</b><span class="dim">kcal, aim ${g.kcal}</span></p><p><b>${Math.round(pl.prot)} g</b><span class="dim">protein, aim ${g.protein} g</span></p></div>
+    <div class="card macro"><p><b>${Math.round((pl.kcal + (snack?.kcal || 0)) / 10) * 10}</b><span class="dim">kcal, aim ${g.kcal + (snack ? Math.round(snack.kcal / 10) * 10 : 0)}</span></p><p><b>${Math.round(pl.prot + (snack?.prot || 0))} g</b><span class="dim">protein, aim ${g.protein} g</span></p></div>
     ${mate ? `<p>${esc(mate.name)}: ${pl.mate.target.title.toLowerCase()}, aim ${pl.mate.target.kcal} kcal and ${pl.mate.target.protein} g protein${mate.slots.length < 4 ? ' over the whole day' : ''}.</p>` : ''}
     ${g.early ? `<p class="dim">Your calorie deficit starts ${C.longDate(state.plan.deficitStart).slice(4)}, so this day has about 500 kcal extra.</p>` : ''}
     ${d.endsWith('-12-25') ? note('good', 'Christmas Day', 'Eat what you like. The plan will be here tomorrow.') : ''}
     ${short > 10 ? note('warn', `${Math.round(short)} g short on protein`, 'Swap a meal below, or add a protein shake.') : ''}
+    ${snack ? `<div class="card meal snack"><p class="dim">Training snack</p><h2>${snack.name}</h2><ul>${snack.items.map(i => `<li>${F.amount(i.k, i.g)}</li>`).join('')}</ul><p>${snack.how} It’s for ${esc(snack.after)}, on top of today’s meals. Have it whenever suits.</p><p class="dim">${Math.round(snack.kcal / 5) * 5} kcal, ${Math.round(snack.prot)} g protein</p></div>`.replace('today’s', d === t ? 'today’s' : 'that day’s') : ''}
     <ul class="list">${pl.meals.map(x => { const y = pl.mate?.meals.find(z => z.slot === x.slot); return `<li class="meal"><div class="row between"><span class="dim">${F.SLOTS[x.slot]}, ${x.mins} min${mate ? (y ? ', for two' : ', just you') : ''}</span><span>${star(x)}<button class="link" data-act="swapmeal" data-slot="${x.slot}" aria-label="Swap ${esc(x.name)}">Swap</button></span></div><h2>${esc(x.name)}</h2><ul>${x.items.map((i, n) => y ? `<li>${F.amount(i.k, i.g + y.items[n].g)}<span class="split">You ${F.serve(i.k, i.g)}, ${esc(mate.name)} ${F.serve(i.k, y.items[n].g)}</span></li>` : `<li>${F.amount(i.k, i.g)}</li>`).join('')}</ul><p>${esc(x.how)}</p><p class="dim">${y ? 'You: ' : ''}${Math.round(x.kcal / 5) * 5} kcal, ${Math.round(x.prot)} g protein${y ? `<br>${esc(mate.name)}: ${Math.round(y.kcal / 5) * 5} kcal, ${Math.round(y.prot)} g protein` : ''}</p></li>`; }).join('')}</ul>
-    <div class="card"><details data-keep="shop" ${ui.open?.shop ? 'open' : ''}><summary>Shopping list</summary><p class="dim">${from === t ? 'Today' : C.longDate(from).slice(0, -5)} to Sunday, ${mate ? `including ${esc(mate.name)}’s share` : 'for one person'}.</p>
+    <div class="card"><details data-keep="shop" ${ui.open?.shop ? 'open' : ''}><summary>Shopping list</summary><p class="dim">${from === t ? 'Today' : C.longDate(from).slice(0, -5)} to Sunday, ${mate ? `including ${esc(mate.name)}’s share` : 'for one person'}.${buy ? ` It includes ${buy.n} training snack${buy.n > 1 ? 's' : ''}: ${buy.name.toLowerCase()}. They keep if you don’t use them.` : ''}</p>
       ${list.map(([a, xs]) => `<h2>${a}</h2>${xs.map(x => { const on = !!food.shop[`${m}:${x.k}`]; return `<button class="buy" role="checkbox" aria-checked="${on}" data-act="shop" data-k="${m}:${x.k}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span>${x.text}</span></button>`; }).join('')}`).join('')}
       <button class="btn" data-act="copyshop">Copy list</button></details></div>
-    <div class="card"><details data-keep="recipes" ${ui.open?.recipes ? 'open' : ''}><summary>All recipes</summary><p class="dim">Star the ones you like and they come up more often, starting tomorrow.${mate ? ` For shared meals, ${esc(mate.name)}'s favourites count too.` : ''}</p>
+    <div class="card"><details data-keep="recipes" ${ui.open?.recipes ? 'open' : ''}><summary>All recipes</summary><p class="dim">Star the ones you like and they come up more often, starting ${F.settled(t) ? 'next week' : 'tomorrow'}.${mate ? ` For shared meals, ${esc(mate.name)}'s favourites count too.` : ''}</p>
       ${Object.entries(F.SLOTS).map(([k, l]) => `<h2>${l}</h2><ul class="recipes">${F.allowed(food).filter(x => x.slot === k).map(x => `<li><span>${esc(x.name)} <span class="dim small">${x.mins} min</span></span>${star(x)}</li>`).join('')}</ul>`).join('')}</details></div>
     <div class="card"><details data-keep="food" ${ui.open?.food ? 'open' : ''}><summary>Food settings</summary>
       <label>Diet<select data-act="diet">${Object.entries(F.DIETS).map(([k, l]) => `<option value="${k}" ${k === food.diet ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -1804,7 +1805,7 @@ const ACT = {
   },
   untune: () => { state.food.kcal = state.food.tuned?.from ?? null; delete state.food.tuned; save(); render(); toast(`Back to ${F.baseTargets(state).kcal} calories a day`); },
   fav: d => { const on = !F.isFav(state.food, d.id); F.setFav(state.food, d.id, on, today()); save(); render(); toast(on ? 'Favourite. You will see it more often' : 'No longer a favourite'); },
-  swapmeal: d => { const k = `${ui.day}:${d.slot}`; state.food.swaps[k] = (state.food.swaps[k] || 0) + 1; save(); render(); },
+  swapmeal: d => { const k = `${ui.day}:${d.slot}`; state.food.swaps[k] = (state.food.swaps[k] || 0) + 1; save(); render(); if (ui.day >= today()) toast('Swapped. Your shopping list has changed too.'); },
   shop: d => { state.food.shop[d.k] ? delete state.food.shop[d.k] : state.food.shop[d.k] = true; save(); render(); },
   copyshop: async () => { try { await navigator.clipboard.writeText(F.shopping(state, shopFrom()).map(([a, xs]) => `${a}\n${xs.map(x => `- ${x.text}`).join('\n')}`).join('\n\n')); toast('Shopping list copied'); } catch { toast('Could not copy the list.'); } },
   avoid: d => { const f = state.food; f.avoid = f.avoid.includes(d.k) ? f.avoid.filter(a => a !== d.k) : [...f.avoid, d.k]; f.swaps = {}; save(); render(); },
