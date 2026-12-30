@@ -711,7 +711,7 @@ function checkBadges() {
 function bestParty(e, set, was, more = 0) {
   const p = $('#party'); clearTimeout(partyT); p.className = 'soft pb'; p.hidden = false;
   p.innerHTML = `<div class="panel" role="status"><h1>NEW BEST!</h1><div class="lift-art">${sprite('herolift', 'upperA', state.look, 160)}</div><h2>${esc(e.name)}</h2><p>${C.setsText(e, [set])}</p>${was ? `<p>Your old best was ${C.setsText(e, [was])}</p>` : ''}${more ? `<p>And ${more} more new best${more > 1 ? 's' : ''}</p>` : ''}</div>`;
-  jingle([784, 988, 1175, 1568], .1); partyT = setTimeout(closeParty, 4500);
+  fanfare(BEST, 2.5, .15); partyT = setTimeout(closeParty, 4500);
 }
 // Bests in entries of the session in progress: [exercise, set, old best]
 function newBests(from = 0, to = state.active.entries.length) {
@@ -1279,9 +1279,12 @@ function jingle(notes, len, vol = .09) {
 // Level up keeps its own straight climb in C, so the two are never mixed up. Each note is [when, how long, pitch, kind].
 const DONE = [[0, .08, 523], [.1, .08, 698], [.2, .1, 880], [.34, .08, 784], [.46, .5, 1047], [.46, .5, 880, 'under'], [0, .3, 175, 'bass'], [.46, .5, 131, 'bass']];
 const DONE_BIG = [...DONE.map(n => n[0] === .46 ? [.46, .16, ...n.slice(2)] : n), [.68, .08, 880], [.8, .08, 932], [.92, .08, 1047], [1.06, 1, 1397], [1.06, 1, 1047, 'under'], [1.06, 1, 880, 'under'], [.68, .3, 117, 'bass'], [1.06, 1, 175, 'bass']];
-function cheer(big) {
-  if (audio) for (const [at, len, f, kind] of big ? DONE_BIG : DONE) {
-    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + .02 + at, vol = { under: .04, bass: .16 }[kind] || .08;
+// A new best: a run up in D and a held chord. It is louder than the rest and starts a moment late, as it has to be heard over a gym and headphones can miss the first beat.
+const BEST = [[0, .09, 587], [.09, .09, 740], [.18, .09, 880], [.27, .2, 1175], [0, .3, 147, 'bass'], [.52, .13, 880], [.66, .13, 988], [.8, .13, 1109], [.52, .4, 110, 'bass'], [.95, 1.1, 1175], [.95, 1.1, 880, 'under'], [.95, 1.1, 740, 'under'], [.95, 1.1, 147, 'bass']];
+const cheer = big => fanfare(big ? DONE_BIG : DONE);
+function fanfare(notes, loud = 1, wait = .02) {
+  if (audio) for (const [at, len, f, kind] of notes) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + wait + at, vol = loud * ({ under: .04, bass: .16 }[kind] || .08);
     o.type = kind === 'bass' ? 'triangle' : 'square'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + len * .4); g.gain.linearRampToValueAtTime(0, t + len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
   }
 }
