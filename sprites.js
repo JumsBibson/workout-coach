@@ -504,7 +504,7 @@ const curlUp = { E: [9, 17], W: [8, 12], E2: [21, 17], W2: [23, 21], behind: rac
 POSES.gym = [front(curlUp), front({ E: [10, 17], W: [8, 21], E2: [22, 17], W2: [23, 12], behind: rack, kit: [['db', 8, 22], ['db', 23, 11]] })];
 export const SPRITES = Object.keys(POSES);
 
-export const season = { hat: null }; // everyone wears this hat while it is set: santa, witch or party
+export const season = { hat: null, balloon: false }; // everyone wears this hat while it is set: santa, witch or party
 // Things earned by levelling up: name and the level that unlocks each.
 export const FITS = { none: ['Session colours', 1], band: ['Headband', 2], neon: ['Neon kit', 3], stripe: ['Retro stripes', 5], gold: ['Black and gold', 7], cape: ['Hero cape', 9], ninja: ['Ninja', 12], space: ['Space suit', 16], crown: ['Golden crown', 20] };
 export const ROOMS = { none: ['Plain', 1], city: ['City at night', 4], beach: ['Beach', 6], dojo: ['Dojo', 8], castle: ['Castle', 11], moon: ['Moon base', 15] };

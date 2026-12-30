@@ -743,7 +743,7 @@ function offer() {
   jingle([523, 659, 784], .1); p.querySelector('button').focus({ preventScroll: true });
 }
 async function playMini(s) {
-  closeParty(); const score = await play({ stage: s, look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], pet: petArt, ...C.bossPower(state, C.monday(today()), s.quest), sound: jingle, audio });
+  closeParty(); const score = await playGame({ stage: s, look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], pet: petArt, ...C.bossPower(state, C.monday(today()), s.quest), sound: jingle, audio });
   if (score === null) return toast('Saved for later');
   state.minis[s.week] = Math.round(Math.max(.3, Math.min(1, score)) * 100) / 100; save(); // playing at all is worth something
   render();
@@ -786,17 +786,19 @@ function weekWon() {
   p.innerHTML = `<div class="panel" role="alertdialog" aria-label="Week done"><h1>WEEK DONE!</h1><div class="lift-art">${lookWithPet('hooray', 176)}</div><h2>${esc(s.foe)} is waiting</h2><p>Beat the boss with your own exercises, then open your chest.</p><button class="btn main" data-act="play">Fight the boss</button><button class="link center" data-act="later">Save it for later</button></div>`;
   jingle([523, 659, 784], .1); p.querySelector('button').focus({ preventScroll: true });
 }
+// The balloons are put away for games, where they would get in the way.
+const playGame = async o => { season.balloon = false; try { return await play(o); } finally { season.balloon = season.hat === 'party'; } };
 let test = null; // a game being tried out from the More page: nothing is saved
 async function playTeam(t) {
   closeParty(); let b = C.bossPower(state, C.monday(today())); if (!b.real) b = C.bossPower(state, C.addDays(C.monday(today()), -7)); // nothing trained yet this week
   const s = { ...stageFor(t.n), id: 'boss', team: true, boss: t.boss, title: t.boss[0], how: bossOf(stageFor(0)).how, tune: `boss${(t.n * 2 + 3) % 8}`, week: C.monday(today()) };
-  const score = await play({ stage: s, look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], pet: petArt, ...b, boost: 25, sound: jingle, audio });
+  const score = await playGame({ stage: s, look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], pet: petArt, ...b, boost: 25, sound: jingle, audio });
   showChest(s, score);
 }
 async function playStage(s) {
   closeParty(); const b = C.bossPower(state, s.week, s.quest), o = { look: state.look, partner: [partner()[0], state.mate?.name || 'your partner'], pet: petArt, ...b, sound: jingle, audio };
   // The mini game from earlier in the week makes the first hit harder. The ones on the More page (only) are played by themselves.
-  const mini = s.only ? 0 : C.miniScore(state, s), got = await play(s.only === 'warm' ? { ...o, stage: s } : { ...o, stage: bossOf(s), boost: b.boost + Math.round(mini * 10) });
+  const mini = s.only ? 0 : C.miniScore(state, s), got = await playGame(s.only === 'warm' ? { ...o, stage: s } : { ...o, stage: bossOf(s), boost: b.boost + Math.round(mini * 10) });
   const score = s.only ? got : (mini + Math.min(1, got ?? 0)) / 2;
   showChest(s, score);
 }
@@ -1237,7 +1239,7 @@ function render(top) {
   if (state.onboarded && !ui.setup && C.keepQuest(state, today())) save(); // activity EXP counts towards games from here on
   upBar();
   pickArt();
-  const day = C.hatFor(state, today()); season.hat = ui.hat || (day === 'birthday' ? 'party' : day);
+  const day = C.hatFor(state, today()); season.hat = ui.hat || (day === 'birthday' ? 'party' : day); season.balloon = season.hat === 'party';
   const root = document.documentElement.style; root.setProperty('--skin', SKINS[state.look.skin]); root.setProperty('--hair', HAIRS[state.look.hair]);
   if (ui.setup && !ui.setup.redo && ui.setup.step && needsAccount()) ui.setup.step = 0; // answers are kept
   document.body.classList.toggle('setting-up', !!ui.setup && !ui.acct);

@@ -273,12 +273,21 @@ function home(id, size) {
   return `<svg class="sprite hd home" width="${size}" height="${size}" viewBox="0 0 88 88" aria-hidden="true">${at(id, 0, 0)}${id === 'tv' ? [0, 1, 2, 3].map(i => `<g class="fr n4 f${i}">${at(`show${i}`, 17, 26)}</g>`).join('') : ''}</svg>`;
 }
 const STAGE = new Set(['skip', 'hero', 'herolift']);
+// A balloon on party days, tied on behind them. Each pose has its own clear spot, so it never covers a face or a bar. Poses with no room for one go without.
+const BALLOON = '..kkkkk.. .kcccccdk kcwwcccdk kcwccccdk kcccccddk kcccccddk kccccdddk .kcccddk. ..kdddk.. ...kdk... ....k.... ...kkk...'.split(' '), PARTY = [['#f05098', '#b02868'], ['#f8c020', '#c07810'], ['#3890f0', '#2058b0'], ['#40c070', '#208048']];
+function balloon(id, p, look, session) {
+  const own = look.fem && art.fem[id] ? new RegExp(`(?:^| )${id}:(\\d+),(\\d+)`).exec(art.bal?.fem || '') : null, at = own || new RegExp(`(?:^| )${id}:(\\d+),(\\d+)`).exec(art.bal?.man || ''); if (!at) return '';
+  const x = +at[1], y = +at[2], [hx, hy] = p.f[0].H.map(Math.round), pair = session === 'her' || session === 'him' ? 1 : 0, [c, d] = PARTY[(look.hair + look.skin + pair) % PARTY.length], ink = { k: '#181828', c, d, w: '#fcfcfc' };
+  const top = y + BALLOON.length, end = Math.max(top + 1, hy - 2), line = Array.from({ length: end - top + 1 }, (_, i) => { const t = i / (end - top); return `M${Math.round(x + 4 + (hx - x - 4) * t * t)} ${top + i}h1v1h-1z`; }).join('');
+  const by = {}; BALLOON.forEach((r, j) => [...r].forEach((k, i) => { if (ink[k]) by[k] = (by[k] || '') + `M${x + i} ${y + j}h1v1h-1z`; }));
+  return `<path fill="#d8dcec" d="${line}"/><g class="balloon">${Object.entries(by).map(([k, l]) => `<path fill="${ink[k]}" d="${l}"/>`).join('')}</g>`;
+}
 function hdSprite(id, session, look, size = 64) {
   if (id === 'sofa' || id === 'tv') return home(id, size);
   const set = look.fem && art.fem[id] ? art.fem : art.man, p = set[id]; if (!p) return '';
   const chef = session === 'chef', l = { ...look, hat: look.trying ? '' : ICE.has(id) ? 'ice' : season.hat, fit: chef || look.fit === 'none' ? undefined : look.fit, top: chef || look.top === 'none' ? undefined : look.top, chef };
-  const { room, pet, den, trying, ...rest } = l, key = `${id}|${session}|${JSON.stringify(rest)}`, place = STAGE.has(id) && ROOM[room] || '';
-  return wrap(id, key, p, size, `data-s="${session}"`, () => frames(id, p, palette(l, session), rest, { cape: l.fit === 'cape' && l.hat !== 'ice', uid: '@@' }), place, trying && size < 64); // small hat pictures show just the head
+  const { room, pet, den, trying, ...rest } = l, fly = mix2 && season.balloon && l.hat === 'party' && !trying && size >= 48, key = `${id}|${session}|${fly}|${JSON.stringify(rest)}`, place = STAGE.has(id) && ROOM[room] || '';
+  return wrap(id, key, p, size, `data-s="${session}"`, () => (fly ? balloon(id, p, look, session) : '') + frames(id, p, palette(l, session), rest, { cape: l.fit === 'cape' && l.hat !== 'ice', uid: '@@' }), place, trying && size < 64); // small hat pictures show just the head
 }
 
 /* ---------- the bosses, as street fighters ---------- */
