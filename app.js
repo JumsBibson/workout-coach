@@ -2,13 +2,14 @@ import { PROGRAM, WEEK, NAMES, LIB, REST_LONG, REST_SHORT, useProgram, sessionEx
 import * as C from './coach.js';
 import { sprite, foeArt, season, cleanLook, SKINS, HAIRS, STYLES, PARTNER, PARTNER_M, FITS, ROOMS, unlockedAt, nextUnlock } from './sprites.js';
 import { cooldownFor, warmupFor } from './warm.js';
-import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText, ownPlan, ownProblem, OWN_MAX, OWN_EX, FOCUS_MAX, ANY_WEEK, MINI_EXP, BOSS_EXP, buildPlan } from './plan.js';
+import { ageOn, SPORTS, sparing, kitOf, GOALS, DAYS, calories, cleanAnswers, poseOf, addOwn, cleanText, ownPlan, ownProblem, OWN_MAX, OWN_EX, FOCUS_MAX, MINI_EXP, BOSS_EXP, buildPlan } from './plan.js';
 import { matchInjury } from './match.js';
 import * as Q from './setup.js';
 import * as F from './meals.js';
 import * as Y from './cycle.js';
 import * as K from './week.js';
 import * as A from './checkin.js';
+import * as S from './side.js';
 import { FRESH, freshDue, freshSwaps, freshKept, freshWeeks, gains, useFresh } from './fresh.js';
 import * as Cloud from './cloud.js';
 import * as Remind from './remind.js';
@@ -264,7 +265,7 @@ function viewToday() {
     <div class="row between"><button class="link" data-act="day" data-d="${C.addDays(d, -7)}">Previous week</button>${d !== t ? `<button class="link" data-act="day" data-d="${t}">Today</button>` : ''}<button class="link" data-act="day" data-d="${C.addDays(d, 7)}">Next week</button></div>
     ${weekStrip()}
     <div class="hero" data-s="${moves ? 'act' : w}">${plateIcon(moves ? 'act' : w, 'big')}<div><p class="dim">${dayName(d)}${light ? ', lighter week' : ''}</p><h1>${moves ? moves : done || p ? sName(w, done) : C.beforeStart(state, d) ? 'Not started' : C.anyDay(state) ? 'Any activity' : 'Rest'}</h1>${done ? '<p>Done</p>' : ''}</div></div>
-    ${alerts()}${d === t ? (done ? '' : missedCard()) || freshCard() : ''}${y ? cycCard(y) : ''}${activities(d)}${body}
+    ${alerts()}${d === t ? (done ? '' : missedCard()) || freshCard() : ''}${y ? cycCard(y) : ''}${d === t ? goalCard() : ''}${activities(d)}${d === t && C.noLifts() ? sideCard() : ''}${body}${d === t && !C.noLifts() ? sideCard() : ''}
     ${done || C.noLifts() ? '' : `<label>Change just this day<select data-act="plan" data-d="${d}">${[...Object.keys(PROGRAM), 'rest'].map(k => `<option value="${k}" ${k === w ? 'selected' : ''}>${sName(k)}</option>`).join('')}</select></label><button class="link center" data-act="week" data-day="${C.parse(d).getDay()}">Change every ${weekday(d)}</button>`}
   </div>`;
 }
@@ -468,16 +469,36 @@ function lootBox() {
 }
 function shopBox() {
   const mine = C.ownedLoot(state), purse = C.coins(state), l = Object.keys(LOOT).filter(k => !mine.includes(k) && PRICE[LOOT[k][1]]).sort((a, b) => PRICE[LOOT[a][1]] - PRICE[LOOT[b][1]]);
-  return `<p class="dim">Win coins by beating bosses, then pick what you want.</p>${l.length ? `<div class="chips two-up">${l.map(k => { const [kind, id] = k.split(':'), p = PRICE[LOOT[k][1]]; return `<button class="chip" data-act="buy" data-v="${k}" ${purse >= p ? '' : 'disabled'}>${kind === 'hat' ? sprite('cheer', 'upperA', { ...state.look, top: id, trying: true }, 48) : kind === 'pet' ? pet(id, 44) : decor(id, 44)}<span>${LOOT[k][0]}<small>${p} coins</small></span></button>`; }).join('')}</div>` : '<p>You own everything.</p>'}`;
+  return `<p class="dim">Win coins by beating bosses and finishing quests, then pick what you want.</p>${l.length ? `<div class="chips two-up">${l.map(k => { const [kind, id] = k.split(':'), p = PRICE[LOOT[k][1]]; return `<button class="chip" data-act="buy" data-v="${k}" ${purse >= p ? '' : 'disabled'}>${kind === 'hat' ? sprite('cheer', 'upperA', { ...state.look, top: id, trying: true }, 48) : kind === 'pet' ? pet(id, 44) : decor(id, 44)}<span>${LOOT[k][0]}<small>${p} coins</small></span></button>`; }).join('')}</div>` : '<p>You own everything.</p>'}`;
 }
 const growLine = () => { const w = C.palWeeks(state), nx = nextGrow(w); return w === null ? 'A dragon egg is hiding in one of the boss chests.' : w === 0 ? 'Your egg hatches after your next full week.' : nx ? `Your ${stageOf(w)[1].toLowerCase()} grows up again in ${nx[0] - w} full week${nx[0] - w === 1 ? '' : 's'}.` : 'Your dragon is fully grown.'; };
 function badgeCard() {
   const s = C.streak(state, today()), l = C.badges(state, today()), weeks = n => `${n} week${n === 1 ? '' : 's'}`;
-  return `<div class="card"><h2>Streak</h2><p><b>${s.now ? `${weeks(s.now)} in a row` : 'No streak yet'}</b></p><p class="dim">${s.now ? `Best: ${weeks(s.best)}. ` : ''}${C.anyDay(state) ? `Do any ${ANY_WEEK} activities` : `Finish every ${C.noLifts() ? 'activity' : 'exercise'}`} in a week to keep it going. Lighter weeks count too.</p></div>
+  return `<div class="card"><h2>Streak</h2><p><b>${s.now ? `${weeks(s.now)} in a row` : 'No streak yet'}</b></p><p class="dim">${s.now ? `Best: ${weeks(s.best)}. ` : ''}${C.anyDay(state) ? `Do any ${C.goalFor(state, today())} activities` : `Finish every ${C.noLifts() ? 'activity' : 'exercise'}`} in a week to keep it going. Lighter weeks count too.</p></div>
     <div class="card"><details data-keep="badges" ${ui.open?.badges ? 'open' : ''}><summary>Badges: ${l.filter(b => b.got).length} of ${l.length}</summary><div class="badges">${l.map(b => `<div class="badge ${b.got ? '' : 'off'}">${medal(44, b.got)}<span><b>${b.name}</b><span class="dim small">${b.what}${b.got ? '' : `. ${b.n}/${b.of}`}</span></span></div>`).join('')}</div></details></div>`;
 }
 /* ---------- one-tap calorie change ---------- */
 const tuneBtn = a => a.kcal ? `<button class="btn" data-act="tune" data-n="${a.change}">Change to ${a.kcal} calories a day</button>` : a.wait ? '<button class="link" data-act="untune">Undo that change</button>' : '';
+/* ---------- weekly goal and side quests ---------- */
+const timesOf = n => `${n} time${n === 1 ? '' : 's'}`;
+function goalPick() {
+  if (!C.anyDay(state)) return ''; const from = C.goalStart(state, today()), now = C.goalFor(state, today()), nx = C.goalFor(state, from);
+  return `<h2 id="goal">Weekly goal</h2><p class="dim">Any activity, any day. Hit it to level up.</p><div class="days">${[1, 2, 3, 4, 5, 6, 7].map(n => `<button class="chip" data-act="goal" data-v="${n}" aria-pressed="${n === nx}" aria-label="${timesOf(n)} a week">${n}</button>`).join('')}</div><p class="dim">${nx !== now ? `This week it’s ${now}. ${nx} starts on Monday, with the menu to match.` : from === today() ? 'You can change it today. After that it’s set until next Monday.' : 'This week is set. A change starts on Monday.'}</p>`;
+}
+const daysLeft = n => n === 1 ? 'Last day' : `${n} days left`;
+const collectBtn = q => `<button class="btn main" data-act="collect" data-w="${q.week}" data-id="${q.id}">Collect ${q.pay} coins</button>`;
+function goalCard() {
+  const g = S.weekGoal(state, today()); if (!g) return ''; const due = S.toCollect(state, today()).find(q => q.id === 'goal' && q.week === g.week), pays = g.week >= S.GOALS_FROM;
+  return `<div class="card quest main-quest"><p class="dim">Main quest</p><h2>Train ${timesOf(g.of)} this week</h2><div data-s="lowerA">${bar(g.n, g.of, 'activities')}</div><div class="row between"><span>${g.done ? 'Done!' : `${g.n} of ${g.of} done`}</span><span class="dim">${g.done ? (g.paid ? `${g.pay} coins collected` : '') : daysLeft(g.left)}</span></div>${due ? collectBtn(due) : g.done ? '' : `<p class="dim">Any activity, any day. Finish to level up${pays ? ` and get ${g.pay} coins` : ''}.</p>`}<button class="link" data-act="goalgo">Change my goal</button></div>`;
+}
+function sideCard() {
+  const t = today(), q = S.sideQuests(state, t), late = S.toCollect(state, t).filter(x => x.week !== C.monday(t)); if (!q.taken.length && !q.open.length && !late.length) return '';
+  const ready = q.taken.some(x => x.done && !x.paid) || late.length, done = q.taken.filter(x => x.done).length, open = ui.open?.side ?? (C.noLifts() || ready);
+  const row = (x, end) => `<li class="quest"><div class="row between"><b>${esc(x.what)}</b><span class="pay">${x.pay} coins</span></div>${end}</li>`;
+  return `<div class="card"><details data-keep="side" ${open ? 'open' : ''}><summary>Side quests${q.taken.length ? `: ${done} of ${q.taken.length} done` : ''}</summary>
+    ${q.open.length && q.more ? `<p class="dim">Pick ${q.taken.length ? 'one more' : 'one or two'} if you like. They’re extras, so you lose nothing if you don’t finish.</p>` : ''}
+    <ul class="quests">${late.map(x => row(x, `<p class="dim">Finished last week</p>${collectBtn(x)}`)).join('')}${q.taken.map(x => row(x, x.paid ? '<p class="dim">Done and collected</p>' : x.done ? collectBtn(x) : `<div data-s="lowerA">${bar(x.n, x.of, 'steps')}</div><p class="dim">${x.left ? `${x.n} of ${x.of}. ${daysLeft(x.left)}. ${x.tip}` : 'Out of time, but nothing lost.'}</p>`)).join('')}${q.more ? q.open.map(x => row(x, `${x.tip ? `<p class="dim">${x.tip}</p>` : ''}<button class="btn" data-act="takequest" data-id="${x.id}">Take this quest</button>`)).join('') : ''}</ul></details></div>`;
+}
 /* ---------- you ---------- */
 function viewYou() {
   const pr = C.progress(state), wk7 = C.weekProgress(state, today());
@@ -503,7 +524,7 @@ function viewYou() {
       <button class="btn main" data-act="saveinfo">Save my info</button></div>
     ${C.noLifts() ? '' : `<div class="card"><h2>My lifts</h2><p class="dim">Tell the app what you can lift now and it works out your next session.</p><button class="btn" data-act="lifts">Enter my lifts</button></div>`}
     <div class="card"><h2>My activities</h2><p class="dim">Each one gets a tick box on Today, and EXP.</p><div class="chips two-up">${Object.entries(SPORTS).filter(([, x]) => !x.own || state.own.includes(x.name)).map(([k, x]) => `<button class="chip" data-act="sport" data-v="${k}" aria-pressed="${state.sports.includes(k)}">${sprite(poseOf(k), 'upperA', state.look, 48)}<span>${x.name}</span></button>`).join('')}${Q.otherChip('sports', ui.other)}</div>${Q.otherBox('sports', ui.other, state.look)}
-      ${state.sports.length ? `<h2>Usual days</h2><p class="dim">Meals are matched to these.${C.noLifts() ? (C.anyDay(state) ? ` Optional. With none picked, do any ${ANY_WEEK} activities in a week to level up.` : ' Do them all in a week to level up.') : ''}</p>${state.sports.map(s => `<p>${SPORTS[s].name}</p><div class="days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip" data-act="sportday" data-s="" data-k="${s}" data-v="${i}" aria-pressed="${!!state.sportDays[s]?.includes(i)}" aria-label="${SPORTS[s].name} on ${DAYS[i]}">${DAYS[i][0]}</button>`).join('')}</div>`).join('')}` : ''}</div>
+      ${state.sports.length ? `<h2>Usual days</h2><p class="dim">Meals are matched to these.${C.noLifts() ? (C.anyDay(state) ? ' Not sure which days? Leave them blank.' : ' Do them all in a week to level up.') : ''}</p>${state.sports.map(s => `<p>${SPORTS[s].name}</p><div class="days">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button class="chip" data-act="sportday" data-s="" data-k="${s}" data-v="${i}" aria-pressed="${!!state.sportDays[s]?.includes(i)}" aria-label="${SPORTS[s].name} on ${DAYS[i]}">${DAYS[i][0]}</button>`).join('')}</div>`).join('')}${goalPick()}` : ''}</div>
     ${note(adv.tone, 'Weight check', adv.text, tuneBtn(adv))}
     <div class="card"><h2>Weigh-in</h2><label>Date<input id="bd" type="date" max="${t}" value="${t}"></label>
       <div class="two"><label>Weight (kg)<input id="bk" inputmode="decimal" autocomplete="off" value="${cur?.kg ?? ''}"></label><label>Waist at navel (cm)<input id="bw" inputmode="decimal" autocomplete="off" value="${cur?.waist ?? ''}"></label></div>
@@ -1496,6 +1517,10 @@ const ACT = {
   openchest: () => { unlockAudio(); hitChest(); },
   wearloot: d => { useItem(d.v); save(); render(); ACT.chestdone(); },
   use: d => { const id = d.v.slice(5), room = d.v.startsWith('room:') && id, l = state.look; if (d.v === 'hat:none') delete l.top; else if (d.v === 'pet:buddy') delete l.pet; else useItem(d.v.startsWith('room:') ? d.v : d.v, !(room && l.den?.[DECOR[room][3]] === room)); save(); render(); },
+  goal: d => { C.setGoal(state, +d.v, C.goalStart(state, today())); if (state.me?.mode === 'moves') state.me.times = +d.v; save(); render(); },
+  goalgo: () => { ui.tab = 'you'; render(true); $('#goal')?.scrollIntoView({ block: 'start' }); },
+  takequest: d => { if (!S.take(state, d.id, today())) return; (ui.open ||= {}).side = true; save(); render(); toast('Quest accepted!'); },
+  collect: d => { unlockAudio(); const n = S.collect(state, d.w, d.id, today()); if (!n) return; save(); render(); jingle([988, 1319], .09); fireworks(); toast(`+${n} coins. You have ${C.coins(state)}.`); },
   buy: async d => { const x = LOOT[d.v]; if (!x || !await ask(`Buy ${x[0]}?`, `It costs ${PRICE[x[1]]} of your ${C.coins(state)} coins.`, 'Buy it') || !C.buy(state, d.v)) return; useItem(d.v); save(); render(); jingle([784, 1047, 1319], .09); toast(`${x[0]} is yours`); },
   map: () => { ui.tab = 'map'; render(true); },
   playteam: () => { unlockAudio(); test = null; const t = C.teamBoss(state, today()); if (t?.waiting) playTeam(t); },
@@ -1635,7 +1660,7 @@ const ACT = {
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
     const list = a.entries.map((x, i) => [activeEx(i), x.sets]).filter((x, i) => x[1].length || a.entries[i].done), best = newBests().length, name = sName(a.workout, a), count = s => sessionEx(s).reduce((n, b) => n + C.setsDone(state, s, b), 0), sets = count(a), old = a.prior ? count(a.prior) : -1;
-    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.name && { name: a.name }), ...(a.plan && { plan: a.plan }), light: a.light, ...(a.easy && { easy: true }), note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
+    state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.name && { name: a.name }), ...(a.plan && { plan: a.plan }), light: a.light, ...(a.easy && { easy: true }), ...((a.prior?.cooled || coolList(a.workout).every(m => a.cool?.includes(m.id))) && { cooled: true }), note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
     a.entries.forEach(x => { if (x.sets.length && !a.light && !a.easy && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
     state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = ui.drop = null; save(); render(true);
     // Fixing an old log saves quietly. Adding to one, or finishing a new one, is worth a cheer.
@@ -1740,6 +1765,7 @@ const ACT = {
     const next = { program: Q.planOf(ui.setup, Q.answers(ui.setup)), clear: true }, how = state.onboarded ? await whenStart(next) : 'now'; if (!how) return;
     if (Q.asksCycle(ui.setup)) { if (ui.setup.cyUse === 'y') cycSet({ ...Q.cycleOf(ui.setup), len: +ui.setup.cyLen }); else if (ui.setup.cyUse === 'n' && cycle()) cycDrop(); }
     const q = ui.setup, a = Q.answers(q), food = Q.calories(a), t = today();
+    if (a.times) C.setGoal(state, a.times, state.onboarded ? C.goalStart(state, t) : C.monday(t));
     usePlan({ ...next, sports: a.sports, sportDays: a.sportDays }, how);
     Object.assign(state, { me: a, dob: Q.dobOf(q), birthday: `${q.bm}-${q.bd}`, name: q.name.trim().slice(0, 12), onboarded: true });
     state.food = { ...state.food, kcal: food.kcal, protein: food.protein, diet: q.diet, avoid: q.avoid, swaps: {} }; delete state.food.tuned;

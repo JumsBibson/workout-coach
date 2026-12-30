@@ -217,7 +217,7 @@ export const listOf = areas => areas.map(s => SORE[s].toLowerCase()).join(', ').
 export function reasons(a, plan) {
   const r = [], c = calories(a), n = a.days.length;
   const food = a.goal === 'lose' && !c.cut ? 'Food is set to keep your weight steady rather than lose, which is the safer choice for your age or weight.' : `About ${c.kcal} calories and ${c.protein} g protein a day.`;
-  if (a.mode === 'moves') return ['No workouts to follow. Just tick off what you do.', Object.values(a.sportDays).some(d => d.length) ? 'Do everything you planned for the week to level up.' : `Do any ${ANY_WEEK} activities in a week, on any days, to level up.`, Object.values(a.sportDays).some(d => d.length) ? 'Meals follow your week, with more food on harder days.' : 'Tick something off and that day gets more food to match.', `Every activity is ${EXP_EACH} EXP. Each ${MINI_EXP} opens a mini game, and each ${BOSS_EXP} opens a boss fight and a chest.`, food];
+  if (a.mode === 'moves') return ['No workouts to follow. Just tick off what you do.', Object.values(a.sportDays).some(d => d.length) ? 'Do everything you planned for the week to level up.' : `Do any ${a.times || ANY_WEEK} activit${a.times === 1 ? 'y' : 'ies'} in a week, on any days, to level up.`, Object.values(a.sportDays).some(d => d.length) ? 'Meals follow your week, with more food on harder days.' : 'Your menu is set for the week. Tick something off and you get a training snack to add.', `Every activity is ${EXP_EACH} EXP. Each ${MINI_EXP} opens a mini game, and each ${BOSS_EXP} opens a boss fight and a chest.`, food];
   if (a.mode === 'own') {
     const areas = sparing(a), hit = [...new Set(Object.values(plan.ex).flat().map(e => e.id))].filter(id => [...LIB[id].avoid].some(t => areas.includes(t))), doc = (a.hurt || []).filter(h => matchInjury(h).doctor);
     if (n < 2) r.push('The boss only turns up for weeks with 2 or more days planned.');
@@ -249,5 +249,5 @@ export function cleanAnswers(o = {}) {
   const num = (v, a, b) => typeof v === 'number' && v >= a && v <= b ? v : null, sports = many(o?.sports, SPORTS);
   return { sex: ['m', 'f', 'x'].includes(o?.sex) ? o.sex : null, age: num(o?.age, 13, 100), cm: num(o?.cm, 120, 230), kg: num(o?.kg, 30, 300), target: num(o?.target, 30, 300),
     goal: pick(o?.goal, GOALS, null), mode: pick(o?.mode, MODES, 'full'), split: pick(o?.split, SPLITS, 'mix'), focus: many(o?.focus, FOCUS).slice(0, FOCUS_MAX), level: pick(o?.level, LEVELS, null), place: pick(o?.place, PLACES, null), kit: many(o?.kit, KIT), sore: many(o?.sore, SORE), hurt: Array.isArray(o?.hurt) ? [...new Set(o.hurt.map(h => cleanText(h, 40)).filter(Boolean))].slice(0, 8) : [],
-    days: o?.mode === 'moves' ? [] : dayList(o?.days), mins: [30, 45, 60].includes(o?.mins) ? o.mins : 60, sports, sportDays: Object.fromEntries(sports.map(s => [s, dayList(o?.sportDays?.[s])])) };
+    days: o?.mode === 'moves' ? [] : dayList(o?.days), mins: [30, 45, 60].includes(o?.mins) ? o.mins : 60, ...(o?.mode === 'moves' && Number.isInteger(num(o?.times, 1, 7)) && { times: o.times }), sports, sportDays: Object.fromEntries(sports.map(s => [s, dayList(o?.sportDays?.[s])])) };
 }

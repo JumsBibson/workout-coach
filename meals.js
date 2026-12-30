@@ -1,8 +1,8 @@
 // Weekly meal plan. Reads the training calendar, sets each day's calories, picks meals that suit it,
 // then sizes the portions. All weights are raw or dry unless the name says otherwise.
 import { PROGRAM, WEEK } from './program.js';
-import { parse, planFor, monday, addDays, activitiesOn, daysBetween, teamDamage, anyDay, didActivity, WHOLE_WEEKS } from './coach.js';
-import { SPORTS, cleanText, ANY_WEEK } from './plan.js';
+import { parse, planFor, monday, addDays, activitiesOn, daysBetween, teamDamage, anyDay, didActivity, goalFor, WHOLE_WEEKS } from './coach.js';
+import { SPORTS, cleanText } from './plan.js';
 
 // name, kcal and protein per 100 g, aisle, contains, [unit name, grams each]
 const I = (name, kcal, prot, aisle, has = '', unit) => ({ name, kcal, prot, aisle, has: has.split(' ').filter(Boolean), unit });
@@ -181,8 +181,8 @@ export function dayKind(state, date) {
 export const weekKinds = state => WEEK.map((w, i) => { const a = state.sports.filter(s => state.sportDays[s]?.includes(i)); return (w !== 'rest' && liftKind(w)) || (a.some(s => SPORTS[s].hard) ? 'sport' : a.length ? 'easy' : 'rest'); });
 const average = kinds => kinds.reduce((n, k) => n + KIND[k].mult, 0) / 7;
 // With no usual days, count on a normal week of activities, so ticked days don't push the week over.
-const usual = state => anyDay(state) ? weekKinds(state).map((k, i) => i < ANY_WEEK && state.sports.length ? (state.sports.some(s => SPORTS[s].hard) ? 'sport' : 'easy') : k) : weekKinds(state);
-const balance = state => state.program ? average(usual(state)) : 1;
+const usual = (state, date) => anyDay(state) ? weekKinds(state).map((k, i) => i < goalFor(state, date) && state.sports.length ? (state.sports.some(s => SPORTS[s].hard) ? 'sport' : 'easy') : k) : weekKinds(state);
+const balance = (state, date) => state.program ? average(usual(state, date)) : 1;
 
 /* ---------- cooking for two ---------- */
 // The partner is stored as { name, kcal, protein, diet, avoid, week: kinds by weekday, slots: meals eaten together }.
@@ -230,8 +230,8 @@ export const mateTarget = (mate, date) => { const told = mateDay(mate, date); if
 export function dayTarget(state, date) {
   const b = baseTargets(state), kind = dayKind(state, date), k = KIND[kind], early = !!state.plan.deficitStart && date < state.plan.deficitStart;
   const acts = settled(date) ? planned(state, date) : activitiesOn(state, date), hard = acts.find(a => SPORTS[a].hard), name = SPORTS[hard || acts[0]]?.name, extra = hard && kind !== 'sport' ? .04 : 0;
-  if (settled(date) && anyDay(state)) return { ...k, fit: 'm', title: 'Your everyday menu', why: 'The same whether you train or not. Log an activity to get a training snack.', kcal: Math.round((b.kcal * k.mult / balance(state) + (early ? 500 : 0)) / 10) * 10, protein: b.protein, early };
-  return { ...k, title: k.title || `${name} day`, why: extra ? `${k.why} A bit more for ${name.toLowerCase()} too.` : k.why, fit: early && k.fit === 'l' ? 'm' : k.fit, kcal: Math.round((b.kcal * (k.mult / balance(state) + extra) + (early ? 500 : 0)) / 10) * 10, protein: b.protein, early };
+  if (settled(date) && anyDay(state)) return { ...k, fit: 'm', title: 'Your everyday menu', why: 'The same whether you train or not. Log an activity to get a training snack.', kcal: Math.round((b.kcal * k.mult / balance(state, date) + (early ? 500 : 0)) / 10) * 10, protein: b.protein, early };
+  return { ...k, title: k.title || `${name} day`, why: extra ? `${k.why} A bit more for ${name.toLowerCase()} too.` : k.why, fit: early && k.fit === 'l' ? 'm' : k.fit, kcal: Math.round((b.kcal * (k.mult / balance(state, date) + extra) + (early ? 500 : 0)) / 10) * 10, protein: b.protein, early };
 }
 
 /* ---------- training snacks ---------- */
@@ -257,7 +257,7 @@ export function snackFor(state, date) {
 // With no usual days, a normal week's worth goes on the shopping list from the start.
 export function snacksToBuy(state, from) {
   if (!settled(from) || !anyDay(state) || !state.sports.length) return null;
-  const m = monday(from), had = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => d < from && beyond(state, d).names.length).length, n = ANY_WEEK - had;
+  const m = monday(from), had = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => d < from && beyond(state, d).names.length).length, n = goalFor(state, from) - had;
   return n > 0 ? { n, ...snackOf(state, from, state.sports.some(a => SPORTS[a].hard)) } : null;
 }
 

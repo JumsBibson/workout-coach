@@ -1,6 +1,7 @@
 // Pure coaching logic: no DOM, no storage. Covered by test/coach.test.js.
 import { PROGRAM, WEEK, LIB, NAMES, sessionEx, goodPlan, goodProgram, useProgram } from './program.js';
 import { SPORTS, poseOf, addOwn, calories, cleanAnswers, cleanText, OWN_NAME, ANY_WEEK, EXP_EACH, MINI_EXP, BOSS_EXP, MOST_SETS } from './plan.js';
+import { known } from './side.js';
 import { LOOT, PRICE, TEAM, EGGS, EGG, eggChance, stageFor, kitchen, openChest } from './loot.js';
 import { cleanLook } from './sprites.js';
 import { cleanOnline, newer } from './cycle.js';
@@ -200,6 +201,11 @@ export const exercisesDone = (state, s) => sessionEx(s).filter(b => setsDone(sta
 // Counts by workout, not by day, so doing Saturday's session on Friday still counts.
 export const noLifts = () => !Object.keys(PROGRAM).length;
 // Activities only, with no usual days picked: any few in the week will do.
+// How many activities someone with no set days is aiming for. state.goals is { Monday it starts: how many }, so changing it never touches a week gone by.
+export const goalFor = (state, date) => { const m = monday(date), k = Object.keys(state.goals || {}).filter(d => d <= m).sort().pop(); return k ? state.goals[k] : ANY_WEEK; };
+// It starts next Monday, as this week's menu and shopping are already set. On a Monday with nothing logged yet it can start straight away.
+export const goalStart = (state, today) => { const m = monday(today); return today === m && !Object.values(state.act || {}).some(d => d[m]) ? m : addDays(m, 7); };
+export function setGoal(state, n, from) { state.goals ||= {}; for (const k of Object.keys(state.goals)) if (k >= from) delete state.goals[k]; state.goals[from] = n; }
 export const anyDay = state => noLifts() && !state.sports.some(id => state.sportDays?.[id]?.length);
 // From this Monday a week is full only when everything the plan asks for is done. Moving a workout is fine, resting instead of it is not.
 // Weeks before it keep the old rule, so nobody loses a level.
@@ -255,7 +261,7 @@ function liftWeek(state, date) {
   if (noLifts()) { // no workouts: the week is done when each activity has been done as often as planned
     const m = monday(date), days = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => !state.planFrom || d >= state.planFrom); let done = 0, total = 0;
     for (const id of state.sports) { const plan = days.filter(d => state.sportDays?.[id]?.includes(parse(d).getDay())).length; total += plan; done += Math.min(plan, days.filter(d => didActivity(state, id, d)).length); }
-    if (anyDay(state)) { total = Math.min(ANY_WEEK, days.length); done = Math.min(total, days.reduce((n, d) => n + Object.keys(state.act || {}).filter(id => didActivity(state, id, d)).length, 0)); }
+    if (anyDay(state)) { total = Math.min(goalFor(state, date), days.length); done = Math.min(total, days.reduce((n, d) => n + Object.keys(state.act || {}).filter(id => didActivity(state, id, d)).length, 0)); }
     return { done, total, full: total > 0 && done >= total };
   }
   if (monday(date) >= WHOLE_WEEKS) { const l = slots(state, date), total = l.reduce((n, x) => n + x.of, 0), done = l.reduce((n, x) => n + x.n, 0); return { done, total, full: total > 0 && done >= total }; }
@@ -288,7 +294,8 @@ export function palWeeks(state) {
   const full = fullWeeks(state), found = Object.keys(state.games || {}).filter(w => state.games[w][1] === EGG).sort()[0];
   if (full.some(w => w < EGG_MOVED)) return full.length; return found ? full.filter(w => w > found).length : null;
 }
-export const coins = state => Math.max(0, chests(state).reduce((n, g) => n + g[0], 0) - Object.values(state.bought || {}).reduce((n, p) => n + p, 0));
+const questPay = state => Object.values(state.side || {}).flatMap(w => Object.values(w)).reduce((n, c) => n + c, 0);
+export const coins = state => Math.max(0, chests(state).reduce((n, g) => n + g[0], 0) + questPay(state) - Object.values(state.bought || {}).reduce((n, p) => n + p, 0));
 export function buy(state, item) {
   const price = PRICE[LOOT[item]?.[1]]; if (!price || ownedLoot(state).includes(item) || coins(state) < price) return false;
   state.bought[item] = price; return true;
@@ -566,14 +573,14 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, fresh: null, next: null, skip: null, asked: null, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, fresh: null, next: null, skip: null, asked: null, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, goals: {}, side: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
   const sets = s => s.entries.reduce((n, e) => n + e.sets.length + (e.done ? 1 : 0), 0), all = x => [...x.sessions, ...(x.active ? [x.active] : [])];
   return all(old).some(s => sets(s) && !all(next).some(t => (t.id === s.id || t.date === s.date) && sets(t) >= sets(s))) || old.body.some(b => !next.body.some(c => c.date === b.date))
     || all(old).some(s => s.entries.some(e => e.note && !all(next).some(t => (t.id === s.id || t.date === s.date) && t.entries.some(x => x.id === e.id && x.note)))) || Object.entries(old.actNotes || {}).some(([id, d]) => Object.keys(d).some(x => !next.actNotes?.[id]?.[x]))
-    || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.notes || {}).some(k => !next.notes?.[k]) || Object.keys(old.games || {}).some(w => !next.games?.[w]) || Object.keys(old.bought || {}).some(k => !next.bought?.[k]) || (old.prizes?.length || 0) > (next.prizes?.length || 0) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
+    || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.notes || {}).some(k => !next.notes?.[k]) || Object.keys(old.games || {}).some(w => !next.games?.[w]) || Object.keys(old.bought || {}).some(k => !next.bought?.[k]) || Object.entries(old.side || {}).some(([w, q]) => Object.keys(q).some(id => q[id] > (next.side?.[w]?.[id] || 0))) || (old.prizes?.length || 0) > (next.prizes?.length || 0) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
 }
 
 // Two phones changed the same log while apart. Keep this phone's settings and everything either one logged.
@@ -583,8 +590,9 @@ export function merge(mine, theirs) {
   out.body.push(...theirs.body.filter(t => !mine.body.some(b => b.date === t.date)));
   for (const [id, d] of Object.entries(theirs.act)) out.act[id] = { ...d, ...out.act[id] };
   out.actNotes ||= {}; for (const [id, d] of Object.entries(theirs.actNotes || {})) out.actNotes[id] = { ...d, ...out.actNotes[id] };
-  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'minis', 'quests', 'bought']) out[k] = { ...theirs[k], ...out[k] };
+  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'minis', 'quests', 'goals', 'bought']) out[k] = { ...theirs[k], ...out[k] };
   for (const [from, to] of runs(theirs)) out.quests[from] ||= to;
+  out.side ||= {}; for (const [w, q] of Object.entries(theirs.side || {})) for (const id of Object.keys(q)) { const mineW = out.side[w] ||= {}; mineW[id] = Math.max(mineW[id] || 0, q[id]); }
   if ((theirs.prizes?.length || 0) > (out.prizes?.length || 0)) { out.prizes = theirs.prizes; if (theirs.team?.link === out.team?.link) out.team = theirs.team; } out.egg ??= theirs.egg; out.team ??= theirs.team;
   if ((theirs.fresh || '') > (out.fresh || '')) { out.fresh = theirs.fresh; out.always = { ...theirs.always }; }
   if ((theirs.skip || '') > (out.skip || '')) out.skip = theirs.skip; if (theirs.next && (out.planFrom || '') < theirs.next.from) out.next ??= theirs.next;
@@ -641,6 +649,8 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.badges = Array.isArray(raw.badges) ? raw.badges.filter(b => typeof b === 'string').slice(0, 60) : null;
   s.games = Object.fromEntries(Object.entries(obj(raw.games)).filter(([w, g]) => isDate(w) && Array.isArray(g) && n(g[0], 0, 1000)).map(([w, g]) => [w, [g[0], Object.hasOwn(LOOT, g[1]) ? g[1] : null]]));
   s.minis = Object.fromEntries(Object.entries(obj(raw.minis)).filter(([w, v]) => isDate(w) && n(v, 0, 1))); s.quests = Object.fromEntries(Object.entries(obj(raw.quests)).filter(([a, b]) => isDate(a) && (b === '' || isDate(b))));
+  s.goals = Object.fromEntries(Object.entries(obj(raw.goals)).filter(([d, v]) => isDate(d) && monday(d) === d && Number.isInteger(v) && n(v, 1, 7)));
+  s.side = Object.fromEntries(Object.entries(obj(raw.side)).filter(([d]) => isDate(d) && monday(d) === d).map(([d, q]) => [d, Object.fromEntries(Object.entries(obj(q)).filter(([id, v]) => known(id) && Number.isInteger(v) && n(v, 0, 100)).slice(0, 8))]));
   s.prizes = Array.isArray(raw.prizes) ? raw.prizes.filter(g => Array.isArray(g) && n(g[0], 0, 1000)).slice(0, 500).map(g => [g[0], Object.hasOwn(LOOT, g[1]) ? g[1] : null]) : [];
   s.bought = Object.fromEntries(Object.entries(obj(raw.bought)).filter(([k, p]) => Object.hasOwn(LOOT, k) && n(p, 0, 5000)));
   s.team = raw.team && okLink(raw.team.link) && isDate(raw.team.from) && n(raw.team.won, 0, 1e4) ? { link: raw.team.link, from: monday(raw.team.from), won: Math.floor(raw.team.won) } : null; s.egg = n(raw.egg, 0, EGGS - 1) ? Math.floor(raw.egg) : null;
