@@ -169,6 +169,14 @@ export function historyFor(state, id) {
 // Everything done or written down for one exercise, one row per session, oldest first.
 export const logFor = (state, id) => finished(state).flatMap(s => s.entries.filter(x => x.id === id && (x.sets.length || x.done || x.note)).slice(0, 1).map(x => ({ date: s.date, light: !!(s.light || s.easy), sets: x.sets, done: !!x.done, note: x.note || '' })));
 export const activityNote = (state, id, d) => state.actNotes?.[id]?.[d] || '';
+// Which Pilates class it was. state.classes is { date: { kind, kg: weights used in a mat class } }. No kg means they haven't said, and an empty list means none.
+export const CLASSES = { reformer: 'Reformer', mat: 'Mat' }, HAND = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
+export const kgList = l => !l.length ? 'no weights' : `${l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]} kg`;
+export const classText = (state, id, d) => { const c = id === 'pilates' && state.classes?.[d]; return c ? `${CLASSES[c.kind]}${c.kg ? `, ${kgList(c.kg)}` : ''}` : ''; };
+export function setClass(state, d, kind) { const was = (state.classes ||= {})[d]; if (was?.kind !== kind) state.classes[d] = { kind }; }
+// They might use more than one weight in a class. 0 means none at all.
+export function setHand(state, d, kg) { const c = state.classes?.[d]; if (c?.kind !== 'mat') return; const l = c.kg || []; c.kg = !kg ? [] : l.includes(kg) ? l.filter(x => x !== kg) : [...l, kg].sort((a, b) => a - b); if (kg && !c.kg.length) delete c.kg; }
+export const lastHand = (state, d) => { const k = Object.keys(state.classes || {}).filter(x => x < d && state.classes[x].kg).sort().pop(); return k ? state.classes[k].kg : null; };
 // A weight and reps typed in by hand -> a starting target across all sets.
 // Uses a one-rep-max estimate, leaves a rep in hand, and rounds down in steps from the weight given.
 export function startingTarget(e, k, bodyKg) {
@@ -563,7 +571,7 @@ export function toMarkdown(state, today) {
     if (s.note) L.push('', s.note.replace(/\n/g, ' '));
     L.push('');
   }
-  for (const [id, days] of Object.entries(state.act || {})) if (Object.keys(days).length) L.push(`## ${SPORTS[id].name}`, '', ...Object.keys(days).sort().reverse().map(d => `- ${longDate(d)}${activityNote(state, id, d) ? `: ${flat(activityNote(state, id, d))}` : ''}`), '');
+  for (const [id, days] of Object.entries(state.act || {})) if (Object.keys(days).length) L.push(`## ${SPORTS[id].name}`, '', ...Object.keys(days).sort().reverse().map(d => { const t = [classText(state, id, d), flat(activityNote(state, id, d))].filter(Boolean).join('. '); return `- ${longDate(d)}${t ? `: ${t}` : ''}`; }), '');
   if (state.body.length) {
     L.push('## Body', '', '| Date | Weight (kg) | Waist (cm) |', '|---|---|---|');
     for (const b of [...state.body].sort((x, y) => y.date.localeCompare(x.date))) L.push(`| ${longDate(b.date)} | ${b.kg ?? ''} | ${b.waist ?? ''} |`);
@@ -580,14 +588,14 @@ const okSets = a => Array.isArray(a) && a.every(s => s && n(s.w, -500, 2000) && 
 const obj = o => (o && typeof o === 'object' && !Array.isArray(o) ? o : {});
 const goodSession = s => s && isDate(s.date) && Object.hasOwn(NAMES, s.workout) && (s.plan === undefined || goodPlan(s.plan)) && Array.isArray(s.entries) && s.entries.every(e => e && typeof e.id === 'string' && (e.sub === undefined || typeof e.sub === 'string') && okSets(e.sets));
 
-export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, fresh: null, next: null, skip: null, asked: null, known: {}, notes: {}, act: {}, actNotes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, goals: {}, side: {}, cooked: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
+export const emptyState = () => ({ app: 'workout-coach', version: 1, overrides: {}, targets: {}, steps: {}, always: {}, fresh: null, next: null, skip: null, asked: null, known: {}, notes: {}, act: {}, actNotes: {}, classes: {}, sports: ['pilates'], sportDays: {}, own: [], program: null, planFrom: null, banked: [], me: null, onboarded: false, name: '', look: cleanLook(), food: cleanFood(), mate: null, pair: null, birthday: null, dob: null, badges: null, games: {}, minis: {}, quests: {}, goals: {}, side: {}, cooked: {}, prizes: [], bought: {}, team: null, egg: null, lightWeeks: {}, cycle: null, sessions: [], body: [], plan: {}, active: null, lastBackup: null });
 
 // Would swapping one log for another lose anything that was logged?
 export function loses(old, next) {
   const sets = s => s.entries.reduce((n, e) => n + e.sets.length + (e.done ? 1 : 0), 0), all = x => [...x.sessions, ...(x.active ? [x.active] : [])];
   return all(old).some(s => sets(s) && !all(next).some(t => (t.id === s.id || t.date === s.date) && sets(t) >= sets(s))) || old.body.some(b => !next.body.some(c => c.date === b.date))
     || all(old).some(s => s.entries.some(e => e.note && !all(next).some(t => (t.id === s.id || t.date === s.date) && t.entries.some(x => x.id === e.id && x.note)))) || Object.entries(old.actNotes || {}).some(([id, d]) => Object.keys(d).some(x => !next.actNotes?.[id]?.[x]))
-    || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.notes || {}).some(k => !next.notes?.[k]) || Object.keys(old.games || {}).some(w => !next.games?.[w]) || Object.keys(old.bought || {}).some(k => !next.bought?.[k]) || Object.keys(old.cooked || {}).some(k => !next.cooked?.[k]) || Object.entries(old.side || {}).some(([w, q]) => Object.keys(q).some(id => q[id] > (next.side?.[w]?.[id] || 0))) || (old.prizes?.length || 0) > (next.prizes?.length || 0) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
+    || Object.keys(old.classes || {}).some(d => !next.classes?.[d]) || Object.entries(old.act).some(([id, d]) => Object.keys(d).some(x => !next.act[id]?.[x])) || Object.keys(old.notes || {}).some(k => !next.notes?.[k]) || Object.keys(old.games || {}).some(w => !next.games?.[w]) || Object.keys(old.bought || {}).some(k => !next.bought?.[k]) || Object.keys(old.cooked || {}).some(k => !next.cooked?.[k]) || Object.entries(old.side || {}).some(([w, q]) => Object.keys(q).some(id => q[id] > (next.side?.[w]?.[id] || 0))) || (old.prizes?.length || 0) > (next.prizes?.length || 0) || Object.keys(old.known).some(k => !next.known[k] && !historyFor(next, k).length);
 }
 
 // Two phones changed the same log while apart. Keep this phone's settings and everything either one logged.
@@ -597,7 +605,7 @@ export function merge(mine, theirs) {
   out.body.push(...theirs.body.filter(t => !mine.body.some(b => b.date === t.date)));
   for (const [id, d] of Object.entries(theirs.act)) out.act[id] = { ...d, ...out.act[id] };
   out.actNotes ||= {}; for (const [id, d] of Object.entries(theirs.actNotes || {})) out.actNotes[id] = { ...d, ...out.actNotes[id] };
-  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'minis', 'quests', 'goals', 'won', 'cooked', 'bought']) out[k] = { ...theirs[k], ...out[k] };
+  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'minis', 'quests', 'goals', 'won', 'classes', 'cooked', 'bought']) out[k] = { ...theirs[k], ...out[k] };
   for (const [from, to] of runs(theirs)) out.quests[from] ||= to;
   out.side ||= {}; for (const [w, q] of Object.entries(theirs.side || {})) for (const id of Object.keys(q)) { const mineW = out.side[w] ||= {}; mineW[id] = Math.max(mineW[id] || 0, q[id]); }
   if ((theirs.prizes?.length || 0) > (out.prizes?.length || 0)) { out.prizes = theirs.prizes; if (theirs.team?.link === out.team?.link) out.team = theirs.team; } out.egg ??= theirs.egg; out.team ??= theirs.team;
@@ -640,6 +648,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.own = Array.isArray(raw.own) ? raw.own.slice(0, 40).filter(addOwn) : [];
   s.act = Object.fromEntries(Object.entries({ ...(raw.pilates && { pilates: raw.pilates }), ...obj(raw.act) }).filter(([k]) => Object.hasOwn(SPORTS, k)).map(([k, v]) => [k, days(v)]));
   s.actNotes = Object.fromEntries(Object.entries(obj(raw.actNotes)).filter(([k]) => Object.hasOwn(SPORTS, k)).map(([k, v]) => [k, Object.fromEntries(Object.entries(obj(v)).filter(([d, t]) => isDate(d) && typeof t === 'string' && t.trim()).map(([d, t]) => [d, t.slice(0, NOTE)]))]));
+  s.classes = Object.fromEntries(Object.entries(obj(raw.classes)).filter(([d, c]) => isDate(d) && c && Object.hasOwn(CLASSES, c.kind)).map(([d, c]) => [d, { kind: c.kind, ...(c.kind === 'mat' && Array.isArray(c.kg) && { kg: HAND.filter(x => c.kg.includes(x)) }) }]));
   delete s.pilates;
   s.sports = Array.isArray(raw.sports) ? [...new Set(raw.sports)].filter(k => Object.hasOwn(SPORTS, k)) : ['pilates'];
   s.sportDays = Object.fromEntries(Object.entries(obj(raw.sportDays)).filter(([k, v]) => Object.hasOwn(SPORTS, k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(d => n(d, 0, 6))]));

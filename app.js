@@ -173,12 +173,18 @@ function alerts() {
   return out.join('');
 }
 const wrote = t => t ? `<span class="wrote">${esc(t)}</span>` : '';
+// Pilates asks which class it was, and picking one ticks it off. A mat class can add the weights used.
+const classBox = d => {
+  const c = state.classes?.[d], on = C.didActivity(state, 'pilates', d); if (!on && ui.pick !== d) return ''; const last = c?.kind === 'mat' && !c.kg && C.lastHand(state, d);
+  return `<div class="jot class-box"><p>${on ? 'Which class?' : '<b>Which class was it?</b> Pick one to tick it off.'}</p><div class="chips two-up" role="group" aria-label="Which class">${Object.entries(C.CLASSES).map(([k, l]) => `<button class="chip" data-act="class" data-k="${k}" data-d="${d}" aria-pressed="${c?.kind === k}">${l}</button>`).join('')}</div>${c?.kind === 'mat' ? `<p>What weights did you use?</p><p class="dim small">Per hand, in kg. Tap more than one if you swapped.${last ? ` Last time: ${C.kgList(last)}.` : ''}</p><div class="hands" role="group" aria-label="Weights used, in kg">${C.HAND.map(k => `<button class="chip" data-act="hand" data-v="${k}" data-d="${d}" aria-pressed="${!!c.kg?.includes(k)}" aria-label="${k} kg">${k}</button>`).join('')}<button class="chip none" data-act="hand" data-v="0" data-d="${d}" aria-pressed="${c.kg?.length === 0}">No weights</button></div>` : ''}</div>`;
+};
+const actText = (id, d) => [C.classText(state, id, d), C.activityNote(state, id, d)].filter(Boolean).join('. ');
 const activities = d => {
   if (d > today() || C.beforeStart(state, d)) return '';
   const [pal, side] = partner(), snack = F.snackFor(state, d);
   return state.sports.map(id => {
     const on = C.didActivity(state, id, d), n = C.activityInWeek(state, id, d), due = state.sportDays[id]?.includes(C.parse(d).getDay());
-    return `<button class="check" role="checkbox" aria-checked="${on}" data-act="activity" data-id="${id}" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>${SPORTS[id].name}</b><span class="dim">${on ? 'Done' : due ? 'On your plan' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${id === 'pilates' ? sprite('teaser', 'upperA', state.look, 48) + sprite('teaser', side, pal, 48, true) : sprite(poseOf(id), 'upperA', state.look, 56)}</span></button>${on ? `<label class="jot">What did you do?<textarea rows="2" maxlength="${C.NOTE}" data-actnote="${id}" data-d="${d}" placeholder="How long, how far, how it felt">${esc(C.activityNote(state, id, d))}</textarea></label>` : ''}`;
+    return `<button class="check" role="checkbox" aria-checked="${on}" data-act="activity" data-id="${id}" data-d="${d}"><span class="box">${on ? `<svg viewBox="3 6 10 8" shape-rendering="crispEdges" aria-hidden="true">${TICK}</svg>` : ''}</span><span class="grow"><b>${SPORTS[id].name}</b><span class="dim">${on ? (id === 'pilates' && state.classes?.[d] ? `${C.CLASSES[state.classes[d].kind]} done` : 'Done') : due ? 'On your plan' : 'Tick if you did it'}. ${n} this week</span></span><span class="duo">${id === 'pilates' ? sprite('teaser', 'upperA', state.look, 48) + sprite('teaser', side, pal, 48, true) : sprite(poseOf(id), 'upperA', state.look, 56)}</span></button>${id === 'pilates' ? classBox(d) : ''}${on ? `<label class="jot">What did you do?<textarea rows="2" maxlength="${C.NOTE}" data-actnote="${id}" data-d="${d}" placeholder="How long, how far, how it felt">${esc(C.activityNote(state, id, d))}</textarea></label>` : ''}`;
   }).join('') + (snack ? `<button class="link" data-act="tab" data-t="meals">Training snack: about ${Math.round(snack.kcal / 10) * 10} kcal</button>` : '');
 };
 // A workout whose day went by. It asks once for each, on this phone.
@@ -418,12 +424,13 @@ function bindCharts() {
 }
 
 /* ---------- progress ---------- */
+const classCount = () => { const l = Object.entries(C.CLASSES).map(([k, t]) => [Object.keys(state.classes || {}).filter(d => state.classes[d].kind === k && C.didActivity(state, 'pilates', d)).length, t.toLowerCase()]).filter(x => x[0]); return l.length ? `: ${l.map(x => x.join(' ')).join(', ')}` : ''; };
 const activityLog = () => Object.entries(state.act).flatMap(([id, o]) => Object.keys(o).map(d => [d, id])).sort((a, b) => b[0].localeCompare(a[0]));
 function viewProgress() {
   if (C.noLifts()) {
     const log = activityLog(), count = {}; for (const [, id] of log) count[id] = (count[id] || 0) + 1;
-    return `<div class="stack"><h1>Progress</h1>${log.length ? `<ul class="list">${Object.entries(count).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<li class="item">${sprite(poseOf(id), 'upperA', state.look)}<span class="grow"><b>${SPORTS[id].name}</b><span>${n} time${n > 1 ? 's' : ''}</span></span></li>`).join('')}</ul>
-      <div class="card"><h2>History</h2><table><tr><th>Date</th><th>Activity</th></tr>${log.slice(0, 60).map(([d, id]) => `<tr><td>${C.longDate(d).slice(0, -5)}</td><td>${SPORTS[id].name}${wrote(C.activityNote(state, id, d))}</td></tr>`).join('')}</table></div>` : '<p class="dim">Tick off an activity on Today and it shows up here.</p>'}</div>`;
+    return `<div class="stack"><h1>Progress</h1>${log.length ? `<ul class="list">${Object.entries(count).sort((a, b) => b[1] - a[1]).map(([id, n]) => `<li class="item">${sprite(poseOf(id), 'upperA', state.look)}<span class="grow"><b>${SPORTS[id].name}</b><span>${n} time${n > 1 ? 's' : ''}${id === 'pilates' ? classCount() : ''}</span></span></li>`).join('')}</ul>
+      <div class="card"><h2>History</h2><table><tr><th>Date</th><th>Activity</th></tr>${log.slice(0, 60).map(([d, id]) => `<tr><td>${C.longDate(d).slice(0, -5)}</td><td>${SPORTS[id].name}${wrote(actText(id, d))}</td></tr>`).join('')}</table></div>` : '<p class="dim">Tick off an activity on Today and it shows up here.</p>'}</div>`;
   }
   const plan = C.allExercises(state), list = [...C.loggedExercises(state).values()], extra = list.filter(x => !plan.some(p => p.id === x.id)), e = list.find(x => x.id === ui.lift) || list[0], h = C.historyFor(state, e.id), log = C.logFor(state, e.id), acts = activityLog(), bw = e.unit === 'body' ? C.latestWeight(state) : 0;
   const pts = bw == null ? [] : h.filter(x => !x.light).map(x => ({ d: x.date, v: C.strength(e, x.sets, bw) }));
@@ -435,7 +442,7 @@ function viewProgress() {
     <div class="card"><h2>History</h2><p>Next: ${targetLine(e)}</p>${best ? `<p><b>Personal best:</b> ${C.setsText(e, [best])} on ${C.longDate(best.date).slice(4)}</p>` : ''}${log.length ? `<table><tr><th>Date</th><th>Sets and notes</th></tr>${[...log].reverse().map(x => `<tr><td>${C.longDate(x.date).slice(4, -5)}</td><td>${x.sets.length ? C.setsText(e, x.sets) : x.done ? 'Done, no weight logged' : 'Not completed'}${x.light ? ' <span class="dim">(lighter week)</span>' : ''}${wrote(x.note)}</td></tr>`).join('')}</table>` : '<p class="dim">Nothing logged yet.</p>'}</div>
     <div class="card stack">${noteBox(e)}${howTo(e, true)}</div>
     <h2>Sessions</h2>${past.length ? `<ul class="list">${past.map(s => `<li><button class="item" data-act="open" data-d="${s.date}"><span><b>${sName(s.workout, s)}</b><span class="dim small">${dayName(s.date)}</span></span><span class="count">${s.entries.reduce((n, x) => n + x.sets.length, 0)} sets</span></button></li>`).join('')}</ul>` : '<p class="dim">Finished sessions show up here.</p>'}
-    ${acts.length ? `<div class="card"><h2>Activities</h2><table><tr><th>Date</th><th>Activity</th></tr>${acts.slice(0, 60).map(([d, id]) => `<tr><td>${C.longDate(d).slice(0, -5)}</td><td>${SPORTS[id].name}${wrote(C.activityNote(state, id, d))}</td></tr>`).join('')}</table></div>` : ''}
+    ${acts.length ? `<div class="card"><h2>Activities</h2><table><tr><th>Date</th><th>Activity</th></tr>${acts.slice(0, 60).map(([d, id]) => `<tr><td>${C.longDate(d).slice(0, -5)}</td><td>${SPORTS[id].name}${wrote(actText(id, d))}</td></tr>`).join('')}</table></div>` : ''}
   </div>`;
 }
 
@@ -1367,6 +1374,7 @@ $('#file').addEventListener('change', async ev => {
       for (const [id, k] of Object.entries(state.known)) if (!next.targets[id] && !next.known[id] && !C.historyFor(next, id).length) next.known[id] = k;
       for (const [k, v] of Object.entries(state.act)) next.act[k] = { ...v, ...next.act[k] };
       for (const [k, v] of Object.entries(state.actNotes)) next.actNotes[k] = { ...v, ...next.actNotes[k] };
+      next.classes = { ...state.classes, ...next.classes };
       if (!JSON.parse(raw).look) next.look = state.look;
     }
     const file = Y.clean(next.cycle); next.cycle = state.cycle; setAside(state, next); state = next; if (file) cycSet(file, false); useProgram(state.program); seedBadges(); ui.setup = null; sessionStorage.removeItem(DRAFT); broken = null; ui.day = today(); ui.tab = 'today'; ui.edit = ui.doneMsg = ui.drop = null; save(); render(true); toast('Data imported');
@@ -1699,10 +1707,13 @@ const ACT = {
     state.active = { id: s.id, date: s.date, workout: s.workout, ...(s.name && { name: s.name }), light: !!s.light, ...(s.easy && { easy: true }), note: s.note || '', ...(s.plan && { plan: s.plan }), cur: 0, restEnd: null, entries, prior: s };
     save(); render(true);
   },
+  class: d => { const on = C.didActivity(state, 'pilates', d.d); C.setClass(state, d.d, d.k); ui.pick = null; if (on) { save(); render(); } else ACT.activity({ id: 'pilates', d: d.d, picked: true }); },
+  hand: d => { C.setHand(state, d.d, +d.v); save(); render(); },
   activity: d => {
+    if (d.id === 'pilates' && !d.picked && !C.didActivity(state, 'pilates', d.d)) { ui.pick = ui.pick === d.d ? null : d.d; return render(); }
     unlockAudio();
     const was = weekFull(), had = C.quest(state), days = state.act[d.id] ||= {}, on = !days[d.d];
-    if (on) days[d.d] = true; else delete days[d.d]; C.keepWeek(state, d.d);
+    if (on) days[d.d] = true; else { delete days[d.d]; if (d.id === 'pilates') delete state.classes?.[d.d]; } C.keepWeek(state, d.d);
     const got = C.quest(state); ui.prize = on && (got.minis > had.minis || got.bosses > had.bosses);
     save(); render(); if (on && !was && weekFull() && !bossHeld()) weekWon(); else if (on) { fireworks(); activityDone(d.id, C.activityInWeek(state, d.id, d.d)); } else { fxRun++; $('#fx').hidden = true; closeParty(); }
     if (on) checkBadges();

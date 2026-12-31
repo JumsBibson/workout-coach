@@ -239,3 +239,13 @@ test('the links in emails use a code once and never leave it in the address', as
   assert.ok(take.indexOf('history.replaceState') > 0 && take.indexOf('history.replaceState') < take.indexOf('Cloud.linkFor')); assert.ok(!take.includes('confirmEmail'), 'confirming waits for a press, so mail scanners cannot use the link up');
   assert.ok(app.indexOf('\ntakeMove(); takeMail(); takeCode(); takeLink();\n') > 0);
 });
+
+test('Pilates remembers the class and the weights used in a mat class', () => {
+  const s = c.emptyState(), D = '2027-01-05'; s.act = { pilates: { [D]: true, '2027-01-07': true } }; assert.equal(c.classText(s, 'pilates', D), '');
+  c.setHand(s, D, 2); assert.deepEqual(s.classes, {}); c.setClass(s, D, 'mat'); assert.equal(c.classText(s, 'pilates', D), 'Mat'); c.setHand(s, D, 2); c.setHand(s, D, 1); assert.equal(c.classText(s, 'pilates', D), 'Mat, 1 and 2 kg'); assert.equal(c.classText(s, 'yoga', D), '');
+  assert.deepEqual(c.lastHand(s, '2027-01-07'), [1, 2]); assert.equal(c.lastHand(s, D), null); assert.deepEqual(c.validate(JSON.parse(JSON.stringify(s))).classes, s.classes);
+  const no = structuredClone(s); no.classes = {}; assert.equal(c.loses(s, no), true); assert.deepEqual(c.merge(no, s).classes, s.classes);
+  c.setHand(s, D, 0); assert.equal(c.classText(s, 'pilates', D), 'Mat, no weights'); c.setHand(s, D, 3); assert.deepEqual(s.classes[D].kg, [3]); c.setHand(s, D, 3); assert.equal(s.classes[D].kg, undefined);
+  c.setHand(s, D, 1); c.setClass(s, D, 'reformer'); assert.equal(c.classText(s, 'pilates', D), 'Reformer');
+  s.classes = { [D]: { kind: 'mat', kg: [1, 99, 'x'] }, x: { kind: 'mat' }, '2027-01-06': { kind: 'pool' } }; assert.deepEqual(c.validate(s).classes, { [D]: { kind: 'mat', kg: [1] } });
+});
