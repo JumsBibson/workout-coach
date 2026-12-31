@@ -206,6 +206,12 @@ export const goalFor = (state, date) => { const m = monday(date), k = Object.key
 // It starts next Monday, as this week's menu and shopping are already set. On a Monday with nothing logged yet it can start straight away.
 export const goalStart = (state, today) => { const m = monday(today); return today === m && !Object.values(state.act || {}).some(d => d[m]) ? m : addDays(m, 7); };
 export function setGoal(state, n, from) { state.goals ||= {}; for (const k of Object.keys(state.goals)) if (k >= from) delete state.goals[k]; state.goals[from] = n; }
+// A week won on activities stays won if the days or the goal change afterwards. state.won is { Monday: how many activities it took }, and taking one back off undoes it.
+const ticksIn = (state, m) => Object.values(state.act || {}).reduce((n, d) => n + Object.keys(d).filter(x => d[x] && monday(x) === m).length, 0);
+export function keepWeek(state, date) {
+  if (!noLifts()) return false; const m = monday(date), n = ticksIn(state, m), was = state.won?.[m];
+  if (was && n < was) delete state.won[m]; if (state.won?.[m] || !liftWeek(state, m).full) return was !== state.won?.[m]; (state.won ||= {})[m] = n; return true;
+}
 export const anyDay = state => noLifts() && !state.sports.some(id => state.sportDays?.[id]?.length);
 // From this Monday a week is full only when everything the plan asks for is done. Moving a workout is fine, resting instead of it is not.
 // Weeks before it keep the old rule, so nobody loses a level.
@@ -259,7 +265,8 @@ export function weekProgress(state, date) {
 }
 function liftWeek(state, date) {
   if (noLifts()) { // no workouts: the week is done when each activity has been done as often as planned
-    const m = monday(date), days = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => !state.planFrom || d >= state.planFrom); let done = 0, total = 0;
+    const m = monday(date), days = [...Array(7)].map((_, i) => addDays(m, i)).filter(d => !state.planFrom || d >= state.planFrom), won = state.won?.[m]; let done = 0, total = 0;
+    if (won && ticksIn(state, m) >= won) return { done: won, total: won, full: true };
     for (const id of state.sports) { const plan = days.filter(d => state.sportDays?.[id]?.includes(parse(d).getDay())).length; total += plan; done += Math.min(plan, days.filter(d => didActivity(state, id, d)).length); }
     if (anyDay(state)) { total = Math.min(goalFor(state, date), days.length); done = Math.min(total, days.reduce((n, d) => n + Object.keys(state.act || {}).filter(id => didActivity(state, id, d)).length, 0)); }
     return { done, total, full: total > 0 && done >= total };
@@ -590,7 +597,7 @@ export function merge(mine, theirs) {
   out.body.push(...theirs.body.filter(t => !mine.body.some(b => b.date === t.date)));
   for (const [id, d] of Object.entries(theirs.act)) out.act[id] = { ...d, ...out.act[id] };
   out.actNotes ||= {}; for (const [id, d] of Object.entries(theirs.actNotes || {})) out.actNotes[id] = { ...d, ...out.actNotes[id] };
-  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'minis', 'quests', 'goals', 'cooked', 'bought']) out[k] = { ...theirs[k], ...out[k] };
+  for (const k of ['known', 'notes', 'targets', 'steps', 'lightWeeks', 'overrides', 'games', 'minis', 'quests', 'goals', 'won', 'cooked', 'bought']) out[k] = { ...theirs[k], ...out[k] };
   for (const [from, to] of runs(theirs)) out.quests[from] ||= to;
   out.side ||= {}; for (const [w, q] of Object.entries(theirs.side || {})) for (const id of Object.keys(q)) { const mineW = out.side[w] ||= {}; mineW[id] = Math.max(mineW[id] || 0, q[id]); }
   if ((theirs.prizes?.length || 0) > (out.prizes?.length || 0)) { out.prizes = theirs.prizes; if (theirs.team?.link === out.team?.link) out.team = theirs.team; } out.egg ??= theirs.egg; out.team ??= theirs.team;
@@ -651,6 +658,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.minis = Object.fromEntries(Object.entries(obj(raw.minis)).filter(([w, v]) => isDate(w) && n(v, 0, 1))); s.quests = Object.fromEntries(Object.entries(obj(raw.quests)).filter(([a, b]) => isDate(a) && (b === '' || isDate(b))));
   s.cooked = Object.fromEntries(Object.entries(obj(raw.cooked)).filter(([k, id]) => isDate(k.slice(0, 10)) && /^:\w+$/.test(k.slice(10)) && Object.hasOwn(SLOTS, k.slice(11)) && MEALS.some(x => x.id === id)));
   s.goals = Object.fromEntries(Object.entries(obj(raw.goals)).filter(([d, v]) => isDate(d) && monday(d) === d && Number.isInteger(v) && n(v, 1, 7)));
+  s.won = Object.fromEntries(Object.entries(obj(raw.won)).filter(([d, v]) => isDate(d) && monday(d) === d && Number.isInteger(v) && n(v, 1, 500)));
   s.side = Object.fromEntries(Object.entries(obj(raw.side)).filter(([d]) => isDate(d) && monday(d) === d).map(([d, q]) => [d, Object.fromEntries(Object.entries(obj(q)).filter(([id, v]) => known(id) && Number.isInteger(v) && n(v, 0, 100)).slice(0, 8))]));
   s.prizes = Array.isArray(raw.prizes) ? raw.prizes.filter(g => Array.isArray(g) && n(g[0], 0, 1000)).slice(0, 500).map(g => [g[0], Object.hasOwn(LOOT, g[1]) ? g[1] : null]) : [];
   s.bought = Object.fromEntries(Object.entries(obj(raw.bought)).filter(([k, p]) => Object.hasOwn(LOOT, k) && n(p, 0, 5000)));

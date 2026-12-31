@@ -59,3 +59,12 @@ test('meals ticked as made count towards the menu quests', t => {
   Object.assign(s.cooked, { [`${day(2)}:dinner`]: 'steakwedge', [`${day(3)}:dinner`]: 'dal' }); assert.deepEqual(n(), [3, 1]); assert.deepEqual(C.validate({ ...JSON.parse(JSON.stringify(s)), cooked: { ...s.cooked, x: 'dal', [`${day(4)}:tea`]: 'dal', [`${day(4)}:lunch`]: 'nope' } }).cooked, s.cooked);
   const b = structuredClone(s); b.cooked = {}; assert.ok(C.loses(s, b)); assert.deepEqual(C.merge(b, s).cooked, s.cooked);
 });
+
+test('a week that is won stays won when the usual days change, and only taking an activity off undoes it', t => {
+  reset(t); const s = free({ act: { gym: { [day(0)]: true, [day(2)]: true, [day(3)]: true } } }), lvl = () => C.progress(s).level, before = lvl();
+  assert.ok(C.keepWeek(s, day(3))); assert.equal(C.keepWeek(s, day(3)), false); s.sportDays = { gym: [1, 2, 3, 4, 5] }; assert.equal(lvl(), before); assert.ok(C.weekProgress(s, day(3)).full);
+  assert.deepEqual(C.validate(structuredClone(s)).won, { [MON]: 3 });
+  s.act.yoga = { [day(4)]: true }; C.keepWeek(s, day(4)); delete s.act.yoga[day(4)]; C.keepWeek(s, day(4)); assert.equal(lvl(), before, 'an extra one coming off changes nothing');
+  delete s.act.gym[day(3)]; C.keepWeek(s, day(3)); assert.equal(lvl(), before - 1); assert.deepEqual(s.won, {});
+  s.act.gym[day(3)] = true; C.keepWeek(s, day(3)); assert.equal(lvl(), before - 1, 'five days are asked for now');
+});

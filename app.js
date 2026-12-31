@@ -1234,8 +1234,10 @@ function takeMove() {
   keepMoving({ bell: /^([01]\d|2[0-3]):[0-5]\d$/.test(bell || '') ? bell : null });
   const a = Cloud.account(); if (Cloud.ready() && (!a || a.out)) ui.acct = { m: INVITE ? 'mail' : 'in', email: a?.email || (/^\S+@\S+\.\S+$/.test(mail) && mail.length < 255 ? mail : ''), say: '' };
 }
+let kept = false;
 function render(top) {
   if (state.next && !broken && !state.active && !ui.setup && !ui.wk && K.startNext(state, today())) { useProgram(state.program); ui.fresh = null; if (ui.tab === 'fresh') ui.tab = 'today'; ui.lift = Object.values(PROGRAM)[0]?.ex[0].id; save(); setTimeout(() => toast('Your new week starts today'), 400); }
+  if (state.onboarded && !ui.setup && !kept) { kept = true; if (C.keepWeek(state, today())) save(); } // a week won before this was kept track of
   if (state.onboarded && !ui.setup && C.keepQuest(state, today())) save(); // activity EXP counts towards games from here on
   upBar();
   pickArt();
@@ -1698,7 +1700,7 @@ const ACT = {
   activity: d => {
     unlockAudio();
     const was = weekFull(), had = C.quest(state), days = state.act[d.id] ||= {}, on = !days[d.d];
-    if (on) days[d.d] = true; else delete days[d.d];
+    if (on) days[d.d] = true; else delete days[d.d]; C.keepWeek(state, d.d);
     const got = C.quest(state); ui.prize = on && (got.minis > had.minis || got.bosses > had.bosses);
     save(); render(); if (on && !was && weekFull()) weekWon(); else if (on) { fireworks(); activityDone(d.id, C.activityInWeek(state, d.id, d.d)); } else { fxRun++; $('#fx').hidden = true; closeParty(); }
     if (on) checkBadges();
