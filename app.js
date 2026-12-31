@@ -291,7 +291,7 @@ const cooling = a => !a.prior && a.date === today();
 const coolBox = w => `<details data-keep="cool" ${ui.open?.cool ? 'open' : ''}><summary>Cool-down and stretches, about 6 minutes</summary><ul class="list">${coolList(w).map(m => warmRow(m, w, '', 80)).join('')}</ul></details>`;
 function coolCard(a) {
   const did = a.cool || [], all = coolList(a.workout).every(m => did.includes(m.id));
-  return `<section class="card lift"><h2>${all ? 'All stretched' : 'That’s every set. Now cool down'}</h2><p class="dim">${all ? 'Finish to save the session and set your next targets.' : 'About 6 minutes, while your muscles are warm. Ease into each stretch and hold it. It should pull a little, never hurt.'}</p>
+  return `<section class="card lift"><h2>${all ? 'All stretched' : 'That’s every set. Now cool down'}</h2><p class="dim">${bossHeld() ? `<b>${esc(C.nextStage(state, today()).foe)} is waiting.</b> The fight starts once you finish. ` : ''}${all ? 'Finish to save the session and set your next targets.' : 'About 6 minutes, while your muscles are warm. Ease into each stretch and hold it. It should pull a little, never hurt.'}</p>
     <ul class="list">${coolList(a.workout).map(m => { const on = did.includes(m.id); return warmRow(m, a.workout, `<button class="tick" role="checkbox" aria-checked="${on}" aria-label="${m.name} done" data-act="cooltick" data-id="${m.id}">${tickBox(on)}</button>`, 80); }).join('')}</ul>
     <button class="btn ${did.length ? 'main' : ''}" data-act="finish">${did.length ? 'Finish session' : 'Skip and finish session'}</button></section>`;
 }
@@ -853,6 +853,8 @@ const tourLine = () => {
   const mini = m ? `${esc(m.name)} is ready to play.` : q.on ? `Next mini game in ${q.toMini} activity EXP.` : wk.full ? '' : did ? 'Mini game played. It makes your first hit harder.' : 'A mini game opens halfway through the week.';
   return `<div class="foeline">${foeArt(s.boss, 72)}<p class="grow">${boss}</p></div>${q.on && !wait ? `<div data-s="lowerA">${bar(Math.max(0, BOSS_EXP - q.toBoss) / C.XP.activity, BOSS_EXP / C.XP.activity, 'activities')}</div>` : ''}${mini ? `<p class="dim">${mini}</p>` : ''}${m ? '<button class="btn" data-act="mini">Play the mini game</button>' : ''}${wait ? '<button class="btn main" data-act="play">Fight the boss</button>' : ''}<button class="btn" data-act="map">World map</button>`; };;
 // Run a change, and celebrate if it is what finished the week.
+// Today's session has just finished off the week. The boss waits until it is saved, so the cool-down comes first.
+const bossHeld = () => { const a = state.active; if (!a || !cooling(a) || !weekFull()) return false; state.active = null; const full = C.weekProgress(state, a.date).full; state.active = a; return !full; };
 const weekFull = () => { const d = state.active?.date || ui.day; return C.weekProgress(state, d).full; };
 
 /* ---------- more ---------- */
@@ -1461,7 +1463,7 @@ const ACT = {
     if (moved) completed(i);
     if (moved && e.unit !== 'reps' && ui.doneMsg) ui.doneMsg[2] = i;
     restFrom(i);
-    save(); render(moved); if (moved) xpPop(earned(i)); if (!was && weekFull()) weekWon(); else if (won.length) bestParty(...won[0]); checkBadges();
+    save(); render(moved); if (moved) xpPop(earned(i)); if (!was && weekFull() && !bossHeld()) weekWon(); else if (won.length) bestParty(...won[0]); checkBadges();
   },
   edit: d => { ui.edit = +d.j; render(); },
   drop: d => { const a = state.active, i = +d.i, n = a.entries[i].sets.length; ui.edit = ui.doneMsg = null; ui.drop = { i, j: d.j === undefined ? n - 1 : +d.j }; a.cur = i; a.restEnd = null; save(); render(true); },
@@ -1500,7 +1502,7 @@ const ACT = {
     }
     const had = newBests(i, i + 1).length;
     fillSets(i); const won = had ? [] : newBests(i, i + 1); completed(i); a.restEnd = null; save(); render(); xpPop(earned(i));
-    if (!was && weekFull()) weekWon(); else if (won.length) bestParty(...won[0]); checkBadges();
+    if (!was && weekFull() && !bossHeld()) weekWon(); else if (won.length) bestParty(...won[0]); checkBadges();
   },
   markall: async d => {
     unlockAudio();
@@ -1520,7 +1522,7 @@ const ACT = {
   },
   testlevel: () => { unlockAudio(); levelUp(true); },
   mini: () => { unlockAudio(); test = null; const m = C.nextMini(state, today()); if (m) playMini(m); },
-  play: () => { unlockAudio(); test = null; if (C.bossesWaiting(state)) playStage(C.nextStage(state, today())); },
+  play: () => { unlockAudio(); test = null; if (bossHeld()) { ui.tab = 'today'; render(true); return toast('Cool down and finish your session first'); } if (C.bossesWaiting(state)) playStage(C.nextStage(state, today())); },
   later: () => { ui.levelNext = false; levelUp(); },
   openchest: () => { unlockAudio(); hitChest(); },
   wearloot: d => { useItem(d.v); save(); render(); ACT.chestdone(); },
@@ -1667,12 +1669,12 @@ const ACT = {
     const a = state.active, got = a.entries.some(x => x.sets.length || x.done), missing = a.entries.filter((x, i) => !isDone(i)).length;
     if (!got) return toast('Log at least one set, or discard the session.');
     if (missing && !await ask('Finish early?', `${missing} exercise${missing > 1 ? 's are' : ' is'} not complete. Targets for skipped exercises stay the same.`, 'Finish')) return;
-    const list = a.entries.map((x, i) => [activeEx(i), x.sets]).filter((x, i) => x[1].length || a.entries[i].done), best = newBests().length, name = sName(a.workout, a), count = s => sessionEx(s).reduce((n, b) => n + C.setsDone(state, s, b), 0), sets = count(a), old = a.prior ? count(a.prior) : -1;
+    const held = bossHeld(), list = a.entries.map((x, i) => [activeEx(i), x.sets]).filter((x, i) => x[1].length || a.entries[i].done), best = newBests().length, name = sName(a.workout, a), count = s => sessionEx(s).reduce((n, b) => n + C.setsDone(state, s, b), 0), sets = count(a), old = a.prior ? count(a.prior) : -1;
     state.sessions.push({ id: a.id, date: a.date, workout: a.workout, ...(a.name && { name: a.name }), ...(a.plan && { plan: a.plan }), light: a.light, ...(a.easy && { easy: true }), ...((a.prior?.cooled || coolList(a.workout).every(m => a.cool?.includes(m.id))) && { cooled: true }), note: a.note.trim(), done: true, entries: a.entries.filter(x => x.sets.length || x.done || x.note?.trim()).map(({ id, sub, sets, done, mark, note }) => ({ id, ...(sub && { sub }), sets, ...(note?.trim() && { note: note.trim() }), ...(done && { done }), ...(mark !== undefined && { mark }) })) });
     a.entries.forEach(x => { if (x.sets.length && !a.light && !a.easy && state.known[x.id]?.date <= a.date) delete state.known[x.id]; });
     state.active = null; ui.day = a.date; ui.edit = ui.doneMsg = ui.drop = null; save(); render(true);
     // Fixing an old log saves quietly. Adding to one, or finishing a new one, is worth a cheer.
-    if (sets > old) sessionDone(name, a.workout, list, sets, best, typeof then === 'function' ? then : null); else { toast('Session saved. Next targets are set.'); checkBadges(); }
+    if (sets > old) sessionDone(name, a.workout, list, sets, best, typeof then === 'function' ? then : held ? weekWon : null); else { toast('Session saved. Next targets are set.'); checkBadges(); }
   },
   discard: async () => {
     const a = state.active;
@@ -1702,7 +1704,7 @@ const ACT = {
     const was = weekFull(), had = C.quest(state), days = state.act[d.id] ||= {}, on = !days[d.d];
     if (on) days[d.d] = true; else delete days[d.d]; C.keepWeek(state, d.d);
     const got = C.quest(state); ui.prize = on && (got.minis > had.minis || got.bosses > had.bosses);
-    save(); render(); if (on && !was && weekFull()) weekWon(); else if (on) { fireworks(); activityDone(d.id, C.activityInWeek(state, d.id, d.d)); } else { fxRun++; $('#fx').hidden = true; closeParty(); }
+    save(); render(); if (on && !was && weekFull() && !bossHeld()) weekWon(); else if (on) { fireworks(); activityDone(d.id, C.activityInWeek(state, d.id, d.d)); } else { fxRun++; $('#fx').hidden = true; closeParty(); }
     if (on) checkBadges();
   },
   sportday: d => {
