@@ -170,7 +170,7 @@ export function historyFor(state, id) {
 export const logFor = (state, id) => finished(state).flatMap(s => s.entries.filter(x => x.id === id && (x.sets.length || x.done || x.note)).slice(0, 1).map(x => ({ date: s.date, light: !!(s.light || s.easy), sets: x.sets, done: !!x.done, note: x.note || '' })));
 export const activityNote = (state, id, d) => state.actNotes?.[id]?.[d] || '';
 // Which Pilates class it was. state.classes is { date: { kind, kg: weights used in a mat class } }. No kg means they haven't said, and an empty list means none.
-export const CLASSES = { reformer: 'Reformer', mat: 'Mat' }, HAND = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5];
+export const CLASSES = { reformer: 'Reformer', mat: 'Mat' }, HAND = [1, 2, 3, 4, 5, 6];
 export const kgList = l => !l.length ? 'no weights' : `${l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]} kg`;
 export const classText = (state, id, d) => { const c = id === 'pilates' && state.classes?.[d]; return c ? `${CLASSES[c.kind]}${c.kg ? `, ${kgList(c.kg)}` : ''}` : ''; };
 export function setClass(state, d, kind) { const was = (state.classes ||= {})[d]; if (was?.kind !== kind) state.classes[d] = { kind }; }
