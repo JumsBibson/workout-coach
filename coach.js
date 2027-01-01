@@ -169,14 +169,16 @@ export function historyFor(state, id) {
 // Everything done or written down for one exercise, one row per session, oldest first.
 export const logFor = (state, id) => finished(state).flatMap(s => s.entries.filter(x => x.id === id && (x.sets.length || x.done || x.note)).slice(0, 1).map(x => ({ date: s.date, light: !!(s.light || s.easy), sets: x.sets, done: !!x.done, note: x.note || '' })));
 export const activityNote = (state, id, d) => state.actNotes?.[id]?.[d] || '';
-// Which Pilates class it was. state.classes is { date: { kind, kg: weights used in a mat class } }. No kg means they haven't said, and an empty list means none.
-export const CLASSES = { reformer: 'Reformer', mat: 'Mat' }, HAND = [1, 2, 3, 4, 5, 6];
-export const kgList = l => !l.length ? 'no weights' : `${l.length > 1 ? `${l.slice(0, -1).join(', ')} and ${l.at(-1)}` : l[0]} kg`;
-export const classText = (state, id, d) => { const c = id === 'pilates' && state.classes?.[d]; return c ? `${CLASSES[c.kind]}${c.kg ? `, ${kgList(c.kg)}` : ''}` : ''; };
-export function setClass(state, d, kind) { const was = (state.classes ||= {})[d]; if (was?.kind !== kind) state.classes[d] = { kind }; }
-// They might use more than one weight in a class. 0 means none at all.
-export function setHand(state, d, kg) { const c = state.classes?.[d]; if (c?.kind !== 'mat') return; const l = c.kg || []; c.kg = !kg ? [] : l.includes(kg) ? l.filter(x => x !== kg) : [...l, kg].sort((a, b) => a - b); if (kg && !c.kg.length) delete c.kg; }
-export const lastHand = (state, d) => { const k = Object.keys(state.classes || {}).filter(x => x < d && state.classes[x].kg).sort().pop(); return k ? state.classes[k].kg : null; };
+// Which Pilates class it was. state.classes is { date: { kind, light, heavy } }, with the dumbbells used in kg. An empty kg list means none were used, and
+// a list with weights in it is from before light and heavy were asked for, so it is shown as it was logged.
+export const CLASSES = { reformer: 'Reformer', mat: 'Mat' }, LOADS = { light: 'Light', heavy: 'Heavy' }, HAND = [1, 2, 3, 4, 5, 6];
+const loads = c => Object.keys(LOADS).filter(k => c[k]).map(k => `${c[k]} kg ${k}`);
+export const handText = c => loads(c).join(' and ') || (!c.kg ? '' : !c.kg.length ? 'no dumbbells' : `${c.kg.length > 1 ? `${c.kg.slice(0, -1).join(', ')} and ${c.kg.at(-1)}` : c.kg[0]} kg`);
+export const classText = (state, id, d) => { const c = id === 'pilates' && state.classes?.[d]; return c ? [CLASSES[c.kind], handText(c)].filter(Boolean).join(', ') : ''; };
+export function setClass(state, d, kind) { (state.classes ||= {})[d] = { ...state.classes[d], kind }; }
+// Pressing the same weight again takes it off. No load means no dumbbells at all.
+export function setHand(state, d, load, kg) { const c = state.classes?.[d]; if (!c) return; const on = load && c[load] !== kg, none = !load && c.kg?.length !== 0; delete c.kg; if (!load) { delete c.light; delete c.heavy; if (none) c.kg = []; } else if (on) c[load] = kg; else delete c[load]; }
+export const lastHand = (state, d) => { const kind = state.classes?.[d]?.kind, k = Object.keys(state.classes || {}).filter(x => x < d && state.classes[x].kind === kind && handText(state.classes[x])).sort().pop(); return k ? handText(state.classes[k]) : ''; };
 // A weight and reps typed in by hand -> a starting target across all sets.
 // Uses a one-rep-max estimate, leaves a rep in hand, and rounds down in steps from the weight given.
 export function startingTarget(e, k, bodyKg) {
@@ -648,7 +650,7 @@ const days = o => Object.fromEntries(Object.entries(obj(o)).filter(([d, v]) => i
   s.own = Array.isArray(raw.own) ? raw.own.slice(0, 40).filter(addOwn) : [];
   s.act = Object.fromEntries(Object.entries({ ...(raw.pilates && { pilates: raw.pilates }), ...obj(raw.act) }).filter(([k]) => Object.hasOwn(SPORTS, k)).map(([k, v]) => [k, days(v)]));
   s.actNotes = Object.fromEntries(Object.entries(obj(raw.actNotes)).filter(([k]) => Object.hasOwn(SPORTS, k)).map(([k, v]) => [k, Object.fromEntries(Object.entries(obj(v)).filter(([d, t]) => isDate(d) && typeof t === 'string' && t.trim()).map(([d, t]) => [d, t.slice(0, NOTE)]))]));
-  s.classes = Object.fromEntries(Object.entries(obj(raw.classes)).filter(([d, c]) => isDate(d) && c && Object.hasOwn(CLASSES, c.kind)).map(([d, c]) => [d, { kind: c.kind, ...(c.kind === 'mat' && Array.isArray(c.kg) && { kg: HAND.filter(x => c.kg.includes(x)) }) }]));
+  s.classes = Object.fromEntries(Object.entries(obj(raw.classes)).filter(([d, c]) => isDate(d) && c && Object.hasOwn(CLASSES, c.kind)).map(([d, c]) => [d, { kind: c.kind, ...Object.fromEntries(Object.keys(LOADS).filter(k => HAND.includes(c[k])).map(k => [k, c[k]])), ...(Array.isArray(c.kg) && { kg: HAND.filter(x => c.kg.includes(x)) }) }]));
   delete s.pilates;
   s.sports = Array.isArray(raw.sports) ? [...new Set(raw.sports)].filter(k => Object.hasOwn(SPORTS, k)) : ['pilates'];
   s.sportDays = Object.fromEntries(Object.entries(obj(raw.sportDays)).filter(([k, v]) => Object.hasOwn(SPORTS, k) && Array.isArray(v)).map(([k, v]) => [k, v.filter(d => n(d, 0, 6))]));

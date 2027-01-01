@@ -173,10 +173,10 @@ function alerts() {
   return out.join('');
 }
 const wrote = t => t ? `<span class="wrote">${esc(t)}</span>` : '';
-// Pilates asks which class it was, and picking one ticks it off. A mat class can add the weights used.
+// Pilates asks which class it was, and picking one ticks it off. Both can add the dumbbells used, light and heavy.
 const classBox = d => {
-  const c = state.classes?.[d], on = C.didActivity(state, 'pilates', d); if (!on && ui.pick !== d) return ''; const last = c?.kind === 'mat' && !c.kg && C.lastHand(state, d);
-  return `<div class="jot class-box"><p>${on ? 'Which class?' : '<b>Which class was it?</b> Pick one to tick it off.'}</p><div class="chips two-up" role="group" aria-label="Which class">${Object.entries(C.CLASSES).map(([k, l]) => `<button class="chip" data-act="class" data-k="${k}" data-d="${d}" aria-pressed="${c?.kind === k}">${l}</button>`).join('')}</div>${c?.kind === 'mat' ? `<p>What weights did you use?</p><p class="dim small">Per hand, in kg. Tap more than one if you swapped.${last ? ` Last time: ${C.kgList(last)}.` : ''}</p><div class="hands" role="group" aria-label="Weights used, in kg">${C.HAND.map(k => `<button class="chip" data-act="hand" data-v="${k}" data-d="${d}" aria-pressed="${!!c.kg?.includes(k)}" aria-label="${k} kg">${k}</button>`).join('')}<button class="chip none" data-act="hand" data-v="0" data-d="${d}" aria-pressed="${c.kg?.length === 0}">No weights</button></div>` : ''}</div>`;
+  const c = state.classes?.[d], on = C.didActivity(state, 'pilates', d); if (!on && ui.pick !== d) return ''; const said = c && C.handText(c), last = c && !said && C.lastHand(state, d);
+  return `<div class="jot class-box"><p>${on ? 'Which class?' : '<b>Which class was it?</b> Pick one to tick it off.'}</p><div class="chips two-up" role="group" aria-label="Which class">${Object.entries(C.CLASSES).map(([k, l]) => `<button class="chip" data-act="class" data-k="${k}" data-d="${d}" aria-pressed="${c?.kind === k}">${l}</button>`).join('')}</div>${c ? `<p>What dumbbells did you use?</p><p class="dim small">In kg, for each hand.${last ? ` Last time: ${last}.` : c.kg?.length ? ` You logged ${said} before.` : ''}</p>${Object.entries(C.LOADS).map(([l, name]) => `<p class="dim">${name}</p><div class="hands" role="group" aria-label="${name} dumbbells, in kg">${C.HAND.map(k => `<button class="chip" data-act="hand" data-l="${l}" data-v="${k}" data-d="${d}" aria-pressed="${c[l] === k}" aria-label="${name}, ${k} kg">${k}</button>`).join('')}</div>`).join('')}<div class="chips"><button class="chip" data-act="hand" data-d="${d}" aria-pressed="${c.kg?.length === 0}">No dumbbells</button></div>` : ''}</div>`;
 };
 const actText = (id, d) => [C.classText(state, id, d), C.activityNote(state, id, d)].filter(Boolean).join('. ');
 const activities = d => {
@@ -1708,7 +1708,7 @@ const ACT = {
     save(); render(true);
   },
   class: d => { const on = C.didActivity(state, 'pilates', d.d); C.setClass(state, d.d, d.k); ui.pick = null; if (on) { save(); render(); } else ACT.activity({ id: 'pilates', d: d.d, picked: true }); },
-  hand: d => { C.setHand(state, d.d, +d.v); save(); render(); },
+  hand: d => { C.setHand(state, d.d, d.l, +d.v); save(); render(); },
   activity: d => {
     if (d.id === 'pilates' && !d.picked && !C.didActivity(state, 'pilates', d.d)) { ui.pick = ui.pick === d.d ? null : d.d; return render(); }
     unlockAudio();

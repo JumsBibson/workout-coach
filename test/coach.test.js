@@ -240,12 +240,12 @@ test('the links in emails use a code once and never leave it in the address', as
   assert.ok(app.indexOf('\ntakeMove(); takeMail(); takeCode(); takeLink();\n') > 0);
 });
 
-test('Pilates remembers the class and the weights used in a mat class', () => {
-  const s = c.emptyState(), D = '2027-01-05'; s.act = { pilates: { [D]: true, '2027-01-07': true } }; assert.equal(c.classText(s, 'pilates', D), '');
-  c.setHand(s, D, 2); assert.deepEqual(s.classes, {}); c.setClass(s, D, 'mat'); assert.equal(c.classText(s, 'pilates', D), 'Mat'); c.setHand(s, D, 2); c.setHand(s, D, 1); assert.equal(c.classText(s, 'pilates', D), 'Mat, 1 and 2 kg'); assert.equal(c.classText(s, 'yoga', D), '');
-  assert.deepEqual(c.lastHand(s, '2027-01-07'), [1, 2]); assert.equal(c.lastHand(s, D), null); assert.deepEqual(c.validate(JSON.parse(JSON.stringify(s))).classes, s.classes);
-  const no = structuredClone(s); no.classes = {}; assert.equal(c.loses(s, no), true); assert.deepEqual(c.merge(no, s).classes, s.classes);
-  c.setHand(s, D, 0); assert.equal(c.classText(s, 'pilates', D), 'Mat, no weights'); c.setHand(s, D, 3); assert.deepEqual(s.classes[D].kg, [3]); c.setHand(s, D, 3); assert.equal(s.classes[D].kg, undefined);
-  c.setHand(s, D, 1); c.setClass(s, D, 'reformer'); assert.equal(c.classText(s, 'pilates', D), 'Reformer');
-  s.classes = { [D]: { kind: 'mat', kg: [1, 99, 'x'] }, x: { kind: 'mat' }, '2027-01-06': { kind: 'pool' } }; assert.deepEqual(c.validate(s).classes, { [D]: { kind: 'mat', kg: [1] } });
+test('Pilates remembers the class and the light and heavy dumbbells', () => {
+  const s = c.emptyState(), D = '2027-01-05', E = '2027-01-07', say = (d = D) => c.classText(s, 'pilates', d); s.act = { pilates: { [D]: true, [E]: true } }; assert.equal(say(), '');
+  c.setHand(s, D, 'light', 2); assert.deepEqual(s.classes, {}); c.setClass(s, D, 'reformer'); assert.equal(say(), 'Reformer'); c.setHand(s, D, 'heavy', 4); assert.equal(say(), 'Reformer, 4 kg heavy'); c.setHand(s, D, 'light', 2); assert.equal(say(), 'Reformer, 2 kg light and 4 kg heavy');
+  assert.equal(c.classText(s, 'yoga', D), ''); c.setClass(s, E, 'reformer'); assert.equal(c.lastHand(s, E), '2 kg light and 4 kg heavy'); c.setClass(s, E, 'mat'); assert.equal(c.lastHand(s, E), '', 'only from the same kind of class');
+  assert.deepEqual(c.validate(JSON.parse(JSON.stringify(s))).classes, s.classes); const no = structuredClone(s); no.classes = {}; assert.equal(c.loses(s, no), true); assert.deepEqual(c.merge(no, s).classes, s.classes);
+  c.setClass(s, D, 'mat'); assert.equal(say(), 'Mat, 2 kg light and 4 kg heavy', 'fixing the class keeps the weights'); c.setHand(s, D, 'light', 2); assert.equal(say(), 'Mat, 4 kg heavy'); c.setHand(s, D); assert.equal(say(), 'Mat, no dumbbells'); c.setHand(s, D, 'light', 1); assert.equal(say(), 'Mat, 1 kg light');
+  s.classes = { [D]: { kind: 'mat', kg: [1, 2, 99] }, x: { kind: 'mat' }, '2027-01-06': { kind: 'pool' }, [E]: { kind: 'mat', light: 9, heavy: 3 } }; s.classes = c.validate(s).classes; assert.deepEqual(s.classes, { [D]: { kind: 'mat', kg: [1, 2] }, [E]: { kind: 'mat', heavy: 3 } });
+  assert.equal(say(), 'Mat, 1 and 2 kg', 'logged before light and heavy'); c.setHand(s, D, 'heavy', 2); assert.deepEqual(s.classes[D], { kind: 'mat', heavy: 2 });
 });
